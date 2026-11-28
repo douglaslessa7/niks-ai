@@ -10,12 +10,13 @@ import { useAppStore } from '../../store/onboarding';
 import { useMixpanel } from '../../lib/mixpanel/MixpanelProvider';
 import {
   armSuppressReapresentar,
-  canShowDownsell,
-  consumeSuppressReapresentar,
   consumeNextPlacement,
-  downsellPlacementPara,
-  markDownsellShown,
+  decidirAbandonoDaCompra,
+  decidirAoFechar,
+  decidirPaywallNaoApareceu,
+  ehDownsell,
   nextPaywallPlacement,
+  placementDeReferencia,
   requestDownsell,
   subscribeDownsellRequest,
 } from '../../lib/paywallFlow';
@@ -97,7 +98,11 @@ export default function PaywallSoft() {
   const [pergunta, setPergunta] = useState(false);
   // Convite válido no onboarding, ainda sem conta: paywall da convidada, com X e sem downsell.
   const grupoConvite = useRef<string | null>(null);
-  const placementBase = () => grupoConvite.current !== null ? 'paywall_convidada' : 'paywall_onboarding';
+  // 28/nov/2026: o downsell que a convidada já pediu nesta tela. Daí em diante ele é a base
+  // dela (fechar → cadastro de convidada; nunca volta ao `paywall_convidada`).
+  const downsellDaConvidada = useRef<string | null>(null);
+  const ehConvidada = () => grupoConvite.current !== null;
+  const placementBase = () => placementDeReferencia({ convidada: ehConvidada(), downsellDaConvidada: downsellDaConvidada.current });
   // Último placement pedido (vai nos eventos de compra).
   const ultimoPlacement = useRef<string | null>(null);
   const [confirmando, setConfirmando] = useState<Confirmando>(null);
@@ -111,6 +116,8 @@ export default function PaywallSoft() {
   // registerPlacement (nunca lança, segura no máx. 1,5 s — ver "Paywallo" no README).
   // `isCancelled`: o blur da tela não alcança um sync já em voo.
   const present = async (placement: string, motivo: string, isCancelled?: () => boolean) => {
+    // Marca ANTES da espera do Paywallo: um fechamento nesse meio-tempo já vê o downsell pedido.
+    if (ehConvidada() && ehDownsell(placement)) downsellDaConvidada.current = placement;
     await syncSuperwallAttributes({ timeoutMs: 1500 });
     if (isCancelled?.()) return;
     try {
@@ -126,6 +133,7 @@ export default function PaywallSoft() {
   // MAX_FALHAS_SEGUIDAS para e mostra "Tentar de novo". NUNCA consulta o RevenueCat
   // para liberar — o cadastro só abre por compra/restauração confirmada.
   const paywallNaoApareceu = async (placement: string, motivo: string) => {
+    if (await convidadaSemDownsell(motivo)) return;
     falhasRef.current += 1;
     if (falhasRef.current > MAX_FALHAS_SEGUIDAS) {
       await pwDecisao(motivo, 'PARADO em "Não conseguimos carregar agora"', 'parado',
@@ -138,6 +146,27 @@ export default function PaywallSoft() {
         ? 'O Superwall não mostrou este paywall porque a campanha só aparece para quem ele vê SEM assinatura no Apple ID (downsell e cupom). Confira "Superwall vê".'
         : undefined);
     setTimeout(() => { void present(placement, motivo); }, 600);
+  };
+
+  // Convidada (28/nov/2026): o downsell não apareceu (sem público no Superwall, erro). Ela já
+  // recusou o paywall dela, então segue como antes do downsell existir: cadastro de convidada.
+  // Nunca reabre o `paywall_convidada` em ciclo. Fora desse caso, devolve false.
+  const convidadaSemDownsell = async (motivo: string): Promise<boolean> => {
+    const convidadaViuDownsell = downsellDaConvidada.current !== null;
+    if (decidirPaywallNaoApareceu({ convidada: ehConvidada(), convidadaViuDownsell }) !== 'cadastro_convidada') return false;
+    track('convidada_paywall_fechado', { origem: 'onboarding', etapa: 'downsell_nao_apareceu' });
+    await pwDecisao(motivo, 'CADASTRO da convidada (o downsell não apareceu)', 'cadastro',
+      `Placement pedido: ${downsellDaConvidada.current}. Ela já tinha recusado o paywall_convidada.`);
+    irAoCadastroDaConvidada();
+    return true;
+  };
+
+  // Cadastro de convidada, uma vez só (dois callbacks seguidos não empilham a tela).
+  const foiAoCadastro = useRef(false);
+  const irAoCadastroDaConvidada = () => {
+    if (foiAoCadastro.current || !telaViva.current) return;
+    foiAoCadastro.current = true;
+    router.replace('/(onboarding)/signup');
   };
 
   // Compra ou restauração dentro do paywall: SÓ aqui o RevenueCat é consultado
@@ -267,42 +296,52 @@ export default function PaywallSoft() {
       setSemPaywall(false);
     },
     onDismiss: async (info, result?: PaywallResult) => {
-      // Fechamento causado pelo botão "TENHO CUPOM" ou pelo cancelamento da folha da
-      // Apple (que pede o downsell): pula ESTA reapresentação (uso único).
-      if (consumeSuppressReapresentar()) {
-        return;
+      // A decisão é pura (`decidirAoFechar`, lib/paywallFlow.ts — testada), nesta ordem:
+      // 1. supressão (cupom / folha da Apple pedindo o downsell): ignora, uso único;
+      // 2. compra ou restauração: pós-compra — nunca downsell, nem para a convidada;
+      // 3. convidada (28/nov/2026): 1º fechamento sem pagar → o downsell do paywall que ela
+      //    viu ("Novo Convidada" → `paywall_downsell_149`); fechar o downsell de qualquer
+      //    jeito → cadastro de convidada (o cadastro só abre com o downsell já fechado);
+      // 4. usuária normal: na 1ª saída da sessão o downsell, depois o `paywall_onboarding`.
+      //    Qual downsell sai do paywall visto: "Paywall OG 149" → paywall_downsell_149;
+      //    senão, paywall_downsell. Nada de RevenueCat nem restore automático.
+      const convidada = ehConvidada();
+      const acao = decidirAoFechar({
+        resultado: result?.type ?? null,
+        paywallVisto: info?.identifier ?? null,
+        convidada,
+        convidadaViuDownsell: downsellDaConvidada.current !== null,
+      });
+      const gatilho = `onDismiss(${result?.type ?? 'sem resultado'})${convidada ? ' — convidada' : ''}`;
+      switch (acao.tipo) {
+        case 'ignorar':
+          return;
+        case 'pos_compra':
+          await confirmarESeguir(acao.compra, {
+            paywall: info?.identifier ?? null,
+            produto: result?.type === 'purchased' ? result.productId ?? null : null,
+          });
+          return;
+        case 'cadastro_convidada':
+          track('convidada_paywall_fechado', { origem: 'onboarding', etapa: acao.etapa });
+          await pwDecisao(gatilho, 'CADASTRO da convidada', 'cadastro', `Fechou ${acao.etapa === 'downsell' ? 'o downsell' : 'o paywall'} sem pagar: entra só no grupo.`);
+          irAoCadastroDaConvidada();
+          return;
+        case 'apresentar':
+          if (convidada && ehDownsell(acao.placement)) {
+            track('convidada_paywall_fechado', { origem: 'onboarding', etapa: 'paywall', proximo: acao.placement });
+          }
+          await pwDecisao(gatilho, `PAYWALL de novo (${acao.placement})`, 'paywall', `Paywall que ela viu: ${info?.identifier ?? '?'}`);
+          void present(acao.placement, convidada ? 'dismiss_convidada' : 'dismiss_recusou');
+          return;
       }
-      if (result?.type === 'purchased' || result?.type === 'restored') {
-        await confirmarESeguir(result.type, {
-          paywall: info?.identifier ?? null,
-          produto: result.type === 'purchased' ? result.productId ?? null : null,
-        });
-        return;
-      }
-      // Convidada fechou no X: cria a conta e entra só no grupo. Sem downsell.
-      if (grupoConvite.current !== null && result?.type === 'declined') {
-        track('convidada_paywall_fechado', { origem: 'onboarding' });
-        router.replace('/(onboarding)/signup');
-        return;
-      }
-      if (grupoConvite.current !== null) {
-        void present(placementBase(), 'dismiss_convidada');
-        return;
-      }
-      // Recusou (X) ou resultado desconhecido: nada de RevenueCat, nada de restore
-      // automático. Paywall de novo — na 1ª saída da sessão, o downsell (mesmo flag
-      // do cancelamento da folha da Apple). Qual downsell sai do paywall que ela viu
-      // (`info.identifier`): "Paywall OG 149" → paywall_downsell_149; senão, paywall_downsell.
-      const placement = nextPaywallPlacement(info?.identifier);
-      await pwDecisao(`onDismiss(${result?.type ?? 'sem resultado'}) — fechou sem pagar`, `PAYWALL de novo (${placement})`, 'paywall',
-        `Paywall que ela viu: ${info?.identifier ?? '?'}`);
-      void present(placement, 'dismiss_recusou');
     },
     onSkip: (reason) => {
       // Superwall não apresentou (holdout, sem público — ex.: o downsell para quem o
       // Superwall vê com assinatura no Apple ID). Antes liberava se o RevenueCat
-      // dissesse premium; agora é sempre paywall (restaurar é pelo botão).
-      void paywallNaoApareceu(grupoConvite.current !== null ? placementBase() : nextPaywallPlacement(), `onSkip(${reason?.type ?? '?'})`);
+      // dissesse premium; agora é sempre paywall (restaurar é pelo botão). Convidada que
+      // pediu o downsell: cadastro de convidada (`convidadaSemDownsell`).
+      void paywallNaoApareceu(ehConvidada() ? placementBase() : nextPaywallPlacement(), `onSkip(${reason?.type ?? '?'})`);
     },
     onError: (error) => {
       void paywallNaoApareceu(placementBase(), `onError(${String(error)})`);
@@ -337,17 +376,16 @@ export default function PaywallSoft() {
     // marcado e nada acontece — ela segue no paywall.
     onSuperwallEvent: async (eventInfo) => {
       if (eventInfo?.event?.event !== 'transactionAbandon') return;
-      if (grupoConvite.current !== null) return;
-      if (!canShowDownsell()) {
-        return;
-      }
-      // Qual downsell: o do paywall em que ela desistiu ("Paywall OG 149" →
-      // paywall_downsell_149; qualquer outro → paywall_downsell). Lido ANTES do dismiss.
+      // Convidada (28/nov/2026): também ganha o downsell ("Novo Convidada" →
+      // `paywall_downsell_149`). Os cadeados de dentro do app (AvisoCadeado) não passam
+      // por aqui: esta tela já saiu da pilha (`router.replace`) quando ela entra no app.
+      // Qual downsell: o do paywall em que ela desistiu ("Paywall OG 149" e "Novo Convidada"
+      // → paywall_downsell_149; qualquer outro → paywall_downsell). Lido ANTES do dismiss.
+      // `null` = downsell já usado (inclusive cancelar DENTRO dele): segue no paywall aberto.
       const ev = eventInfo.event as { paywallInfo?: { identifier?: string } };
       const paywallVisto = ev.paywallInfo?.identifier;
-      const placement = downsellPlacementPara(paywallVisto);
-      markDownsellShown();
-      armSuppressReapresentar();
+      const placement = decidirAbandonoDaCompra(paywallVisto);
+      if (placement === null) return;
       try { await Superwall.shared.dismiss(); } catch {}
       await pwDecisao('transactionAbandon — desistiu na folha da Apple', `DOWNSELL (${placement})`, 'paywall',
         `Paywall que ela viu: ${paywallVisto ?? '?'}`);

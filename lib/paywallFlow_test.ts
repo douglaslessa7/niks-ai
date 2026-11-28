@@ -1,0 +1,267 @@
+// Testes das decisões do paywall do onboarding (Deno): deno test --no-lock lib/paywallFlow_test.ts
+// Simula os callbacks do Superwall (onDismiss com declined/purchased/restored/sem resultado,
+// transactionAbandon, paywall que não aparece) sobre as funções REAIS de lib/paywallFlow.ts.
+// `novaTela` repete a ligação de `(onboarding)/paywall-soft.tsx`: o que a tela faz com cada
+// decisão (apresentar, pós-compra, cadastro). Mudou a ligação lá, mude aqui.
+import { assert, assertEquals } from 'jsr:@std/assert@1';
+import {
+  PAYWALL_CONVIDADA_IDENTIFIER,
+  PAYWALL_OG_149_IDENTIFIER,
+  _zerarEstadoParaTestes,
+  decidirAbandonoDaCompra,
+  decidirAoFechar,
+  decidirPaywallNaoApareceu,
+  downsellPlacementPara,
+  ehDownsell,
+  nextPaywallPlacement,
+  placementDeReferencia,
+  requestDownsell,
+  subscribeDownsellRequest,
+} from './paywallFlow.ts';
+import { aberturaDoCadastro, transferirNoCadastro } from './regraCompra.ts';
+
+// Identifiers dos paywalls (PaywallInfo.identifier). Os do Paywall OG e dos downsells só
+// precisam ser diferentes dos dois mapeados para o 149.
+const NOVO_CONVIDADA = PAYWALL_CONVIDADA_IDENTIFIER;
+const OG_149 = PAYWALL_OG_149_IDENTIFIER;
+const PAYWALL_OG = 'teste-anual-12990-paywall-og';
+const DOWNSELL_149 = 'downsell-149-roleta';
+const DOWNSELL_ANTIGO = 'downsell-antigo';
+
+type Destino = null | 'pos_compra' | 'cadastro_convidada';
+
+function novaTela(convidada: boolean) {
+  _zerarEstadoParaTestes();
+  const t = {
+    pedidos: [] as string[],
+    destino: null as Destino,
+    compra: null as null | 'purchased' | 'restored',
+    idasAoCadastro: 0,
+    downsellDaConvidada: null as string | null,
+  };
+  const base = () => placementDeReferencia({ convidada, downsellDaConvidada: t.downsellDaConvidada });
+  // `present()`: marca o downsell da convidada antes de pedir.
+  const present = (placement: string) => {
+    if (convidada && ehDownsell(placement)) t.downsellDaConvidada = placement;
+    t.pedidos.push(placement);
+  };
+  const irAoCadastro = () => {
+    if (t.destino === 'cadastro_convidada') return; // `foiAoCadastro`: uma vez só
+    t.destino = 'cadastro_convidada';
+    t.idasAoCadastro++;
+  };
+  subscribeDownsellRequest(present);
+  const tela = {
+    t,
+    abrir: () => present(base()),
+    /** onDismiss do Superwall. */
+    fechar(resultado: string | null, paywallVisto: string | null) {
+      const a = decidirAoFechar({ resultado, paywallVisto, convidada, convidadaViuDownsell: t.downsellDaConvidada !== null });
+      if (a.tipo === 'pos_compra') { t.destino = 'pos_compra'; t.compra = a.compra; }
+      else if (a.tipo === 'cadastro_convidada') irAoCadastro();
+      else if (a.tipo === 'apresentar') present(a.placement);
+      return a;
+    },
+    /** transactionAbandon: decide, `dismiss()` (que gera um onDismiss sem resultado) e pede. */
+    abandonar(paywallVisto: string) {
+      const p = decidirAbandonoDaCompra(paywallVisto);
+      if (p === null) return null;
+      const aoFechar = tela.fechar(null, paywallVisto);
+      assertEquals(aoFechar.tipo, 'ignorar', 'o dismiss() do abandono não pode navegar');
+      requestDownsell(p);
+      return p;
+    },
+    /** onSkip / onError / register que lança. */
+    naoApareceu() {
+      const d = decidirPaywallNaoApareceu({ convidada, convidadaViuDownsell: t.downsellDaConvidada !== null });
+      if (d === 'cadastro_convidada') { irAoCadastro(); return d; }
+      present(convidada ? base() : nextPaywallPlacement());
+      return d;
+    },
+  };
+  return tela;
+}
+
+const vezesDownsell = (pedidos: string[]) => pedidos.filter(ehDownsell).length;
+
+// ── A) Convidada recusa tudo ────────────────────────────────────────────────
+Deno.test('A) convidada recusa tudo: paywall_convidada → paywall_downsell_149 → cadastro; downsell 1 vez', () => {
+  const tela = novaTela(true);
+  tela.abrir();
+  assertEquals(tela.t.pedidos, ['paywall_convidada']);
+  tela.fechar('declined', NOVO_CONVIDADA);
+  assertEquals(tela.t.pedidos, ['paywall_convidada', 'paywall_downsell_149']);
+  assertEquals(tela.t.destino, null, 'com o downsell aberto, ainda não vai ao cadastro');
+  tela.fechar('declined', DOWNSELL_149);
+  assertEquals(tela.t.destino, 'cadastro_convidada');
+  assertEquals(tela.t.idasAoCadastro, 1);
+  assertEquals(vezesDownsell(tela.t.pedidos), 1);
+  assertEquals(tela.t.pedidos.filter((p) => p === 'paywall_convidada').length, 1);
+});
+
+// ── B) Cancelar a folha da Apple no paywall_convidada ────────────────────────
+Deno.test('B) convidada cancela a folha da Apple no paywall_convidada → paywall_downsell_149', () => {
+  const tela = novaTela(true);
+  tela.abrir();
+  assertEquals(tela.abandonar(NOVO_CONVIDADA), 'paywall_downsell_149');
+  assertEquals(tela.t.pedidos, ['paywall_convidada', 'paywall_downsell_149']);
+  assertEquals(tela.t.destino, null);
+  // Cancela a Apple DE NOVO, dentro do downsell: nada muda (segue no downsell aberto).
+  assertEquals(tela.abandonar(DOWNSELL_149), null);
+  assertEquals(vezesDownsell(tela.t.pedidos), 1);
+  // Fecha o downsell → cadastro de convidada.
+  tela.fechar('declined', DOWNSELL_149);
+  assertEquals(tela.t.destino, 'cadastro_convidada');
+});
+
+// ── C) Compra no paywall_convidada ───────────────────────────────────────────
+Deno.test('C) convidada compra no paywall_convidada → pós-compra, sem downsell', () => {
+  const tela = novaTela(true);
+  tela.abrir();
+  const a = tela.fechar('purchased', NOVO_CONVIDADA);
+  assertEquals(a, { tipo: 'pos_compra', compra: 'purchased' });
+  assertEquals(tela.t.pedidos, ['paywall_convidada']);
+  assertEquals(vezesDownsell(tela.t.pedidos), 0);
+  // O cadastro abre como quem pagou e liga a compra à conta nova.
+  assertEquals(aberturaDoCadastro('compra', true), 'pagou');
+  assertEquals(transferirNoCadastro('compra'), 'compra');
+});
+
+// ── D) Compra no downsell ────────────────────────────────────────────────────
+Deno.test('D) convidada compra no downsell → pós-compra; cadastro abre como "pagou" (entra no grupo como assinante)', () => {
+  const tela = novaTela(true);
+  tela.abrir();
+  tela.fechar('declined', NOVO_CONVIDADA);
+  const a = tela.fechar('purchased', DOWNSELL_149);
+  assertEquals(a, { tipo: 'pos_compra', compra: 'purchased' });
+  assertEquals(tela.t.destino, 'pos_compra');
+  assertEquals(tela.t.idasAoCadastro, 0, 'não vai ao cadastro de convidada');
+  // No cadastro: o sinal de compra vence o convite (abre "pagou", não "convidada"); depois da
+  // conta, `entrarNoGrupoGuardado()` usa o mesmo código e o banco grava `tipo = 'assinante'`
+  // (`entrar_grupo_codigo` → `assinante()`, que não olha o produto).
+  assertEquals(aberturaDoCadastro('compra', true), 'pagou');
+  assertEquals(aberturaDoCadastro(null, true), 'convidada');
+});
+
+// ── E) Fechar o downsell arrastando / sem resultado ──────────────────────────
+Deno.test('E) convidada fecha o downsell arrastando / sem resultado → cadastro, nunca reabre paywall_convidada', () => {
+  for (const resultado of [null, 'declined', 'qualquer_outro']) {
+    const tela = novaTela(true);
+    tela.abrir();
+    tela.fechar('declined', NOVO_CONVIDADA);
+    const a = tela.fechar(resultado, DOWNSELL_149);
+    assertEquals(a, { tipo: 'cadastro_convidada', etapa: 'downsell' }, `resultado ${resultado}`);
+    assertEquals(tela.t.pedidos, ['paywall_convidada', 'paywall_downsell_149']);
+  }
+  // Fechar o PAYWALL DA CONVIDADA sem resultado (arrastar) também abre o downsell.
+  const tela = novaTela(true);
+  tela.abrir();
+  tela.fechar(null, NOVO_CONVIDADA);
+  assertEquals(tela.t.pedidos, ['paywall_convidada', 'paywall_downsell_149']);
+  // Depois do downsell, a base da tela ("Tentar de novo", volta do cupom, compra sem
+  // confirmação) é o downsell, não o paywall_convidada.
+  assertEquals(placementDeReferencia({ convidada: true, downsellDaConvidada: 'paywall_downsell_149' }), 'paywall_downsell_149');
+});
+
+// ── F) Downsell não aparece ──────────────────────────────────────────────────
+Deno.test('F) downsell não aparece (erro / sem público) → cadastro, sem ciclo', () => {
+  const tela = novaTela(true);
+  tela.abrir();
+  tela.fechar('declined', NOVO_CONVIDADA);
+  assertEquals(tela.naoApareceu(), 'cadastro_convidada');
+  assertEquals(tela.t.destino, 'cadastro_convidada');
+  // Um segundo callback (onSkip e onError juntos) não empilha o cadastro nem pede paywall.
+  tela.naoApareceu();
+  assertEquals(tela.t.idasAoCadastro, 1);
+  assertEquals(tela.t.pedidos, ['paywall_convidada', 'paywall_downsell_149']);
+  // Pelo caminho da Apple também.
+  const t2 = novaTela(true);
+  t2.abrir();
+  t2.abandonar(NOVO_CONVIDADA);
+  assertEquals(t2.naoApareceu(), 'cadastro_convidada');
+  // O paywall_convidada que não aparece (antes do downsell) continua no "pede de novo".
+  const t3 = novaTela(true);
+  t3.abrir();
+  assertEquals(t3.naoApareceu(), 'tentar_de_novo');
+  assertEquals(t3.t.pedidos, ['paywall_convidada', 'paywall_convidada']);
+});
+
+// ── G) Usuária normal: igual a antes ─────────────────────────────────────────
+// A regra antiga de `downsellPlacementPara`, para comparar.
+const downsellAntes = (id?: string | null) => (id === OG_149 ? 'paywall_downsell_149' : 'paywall_downsell');
+
+Deno.test('G) usuária normal: OG 149 → paywall_downsell_149; Paywall OG → paywall_downsell; depois, paywall_onboarding', () => {
+  const og149 = novaTela(false);
+  og149.abrir();
+  assertEquals(og149.t.pedidos, ['paywall_onboarding']);
+  og149.fechar('declined', OG_149);
+  assertEquals(og149.t.pedidos.at(-1), 'paywall_downsell_149');
+  og149.fechar('declined', DOWNSELL_149);
+  assertEquals(og149.t.pedidos.at(-1), 'paywall_onboarding');
+  og149.fechar(null, OG_149);
+  assertEquals(og149.t.pedidos.at(-1), 'paywall_onboarding');
+  assertEquals(og149.t.destino, null, 'nunca vai ao cadastro sem pagar');
+
+  const og = novaTela(false);
+  og.abrir();
+  og.fechar('declined', PAYWALL_OG);
+  assertEquals(og.t.pedidos, ['paywall_onboarding', 'paywall_downsell', ]);
+  og.fechar('declined', DOWNSELL_ANTIGO);
+  assertEquals(og.t.pedidos.at(-1), 'paywall_onboarding');
+
+  // Folha da Apple: mesmo resultado de antes.
+  const apple = novaTela(false);
+  apple.abrir();
+  assertEquals(apple.abandonar(OG_149), 'paywall_downsell_149');
+  assertEquals(apple.abandonar(DOWNSELL_149), null);
+  const apple2 = novaTela(false);
+  apple2.abrir();
+  assertEquals(apple2.abandonar(PAYWALL_OG), 'paywall_downsell');
+
+  // Paywall que não aparece: "pede de novo" (nunca cadastro).
+  const skip = novaTela(false);
+  skip.abrir();
+  assertEquals(skip.naoApareceu(), 'tentar_de_novo');
+  assertEquals(skip.t.pedidos, ['paywall_onboarding', 'paywall_downsell']);
+});
+
+Deno.test('G) o mapa de downsell só mudou para o Novo Convidada', () => {
+  for (const id of [OG_149, PAYWALL_OG, DOWNSELL_149, DOWNSELL_ANTIGO, '', null, undefined, 'example-paywall-outro']) {
+    assertEquals(downsellPlacementPara(id), downsellAntes(id), `identifier ${id}`);
+  }
+  assertEquals(downsellPlacementPara(NOVO_CONVIDADA), 'paywall_downsell_149');
+  assertEquals(downsellAntes(NOVO_CONVIDADA), 'paywall_downsell');
+});
+
+// ── H) Restaurar ─────────────────────────────────────────────────────────────
+Deno.test('H) convidada restaura (no paywall_convidada ou no downsell) → pós-compra, sem downsell', () => {
+  const tela = novaTela(true);
+  tela.abrir();
+  assertEquals(tela.fechar('restored', NOVO_CONVIDADA), { tipo: 'pos_compra', compra: 'restored' });
+  assertEquals(vezesDownsell(tela.t.pedidos), 0);
+  const t2 = novaTela(true);
+  t2.abrir();
+  t2.fechar('declined', NOVO_CONVIDADA);
+  assertEquals(t2.fechar('restored', DOWNSELL_149), { tipo: 'pos_compra', compra: 'restored' });
+  assertEquals(t2.t.idasAoCadastro, 0);
+  assertEquals(aberturaDoCadastro('restaurar', true), 'pagou');
+});
+
+// ── Extras ───────────────────────────────────────────────────────────────────
+Deno.test('supressão (cupom / folha da Apple) vence até a compra: o fechamento é nosso', () => {
+  const tela = novaTela(true);
+  tela.abrir();
+  tela.abandonar(NOVO_CONVIDADA); // arma e consome a supressão
+  // Sem supressão pendente, um purchased volta a ser pós-compra.
+  assertEquals(tela.fechar('purchased', DOWNSELL_149).tipo, 'pos_compra');
+});
+
+Deno.test('convidada com o downsell já usado na sessão (por outro caminho): como antes do downsell', () => {
+  const tela = novaTela(true);
+  // Outro caminho já gastou o flag (ex.: abandono num paywall anterior da sessão).
+  assert(decidirAbandonoDaCompra(PAYWALL_OG) !== null);
+  decidirAoFechar({ resultado: null, convidada: true, convidadaViuDownsell: false }); // consome a supressão
+  tela.abrir();
+  assertEquals(tela.fechar('declined', NOVO_CONVIDADA), { tipo: 'cadastro_convidada', etapa: 'paywall' });
+  assertEquals(vezesDownsell(tela.t.pedidos), 0);
+});

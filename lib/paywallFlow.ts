@@ -60,11 +60,20 @@ export function markDownsellShown(): void {
 // ⚠️ Se o "Paywall OG 149" for DUPLICADO ou recriado, o novo terá outro identifier —
 // atualizar aqui, senão as usuárias dele caem no downsell antigo (nunca sem paywall).
 export const PAYWALL_OG_149_IDENTIFIER = 'example-paywall-2ac3-2026-11-24';
+// 28/nov/2026: o "Novo Convidada" (292376, placement `paywall_convidada`) também vai para o
+// `paywall_downsell_149` — a convidada que recusa no onboarding passa pelo mesmo funil do
+// padrão. Mesmo aviso do OG 149: paywall duplicado ou recriado = outro identifier.
+export const PAYWALL_CONVIDADA_IDENTIFIER = 'example-paywall-f1b2-2026-11-13';
+const PAYWALLS_DOWNSELL_149: ReadonlySet<string> = new Set([PAYWALL_OG_149_IDENTIFIER, PAYWALL_CONVIDADA_IDENTIFIER]);
 
 /** O placement de downsell que corresponde ao paywall de onde ela saiu. */
 export function downsellPlacementPara(paywallIdentifier?: string | null): string {
-  return paywallIdentifier === PAYWALL_OG_149_IDENTIFIER ? 'paywall_downsell_149' : 'paywall_downsell';
+  return paywallIdentifier && PAYWALLS_DOWNSELL_149.has(paywallIdentifier) ? 'paywall_downsell_149' : 'paywall_downsell';
 }
+
+/** Placement de downsell (qualquer um dos dois). */
+export const ehDownsell = (placement: string | null | undefined) =>
+  placement === 'paywall_downsell' || placement === 'paywall_downsell_149';
 
 /**
  * O placement a registrar quando a usuária sai do paywall SEM assinar.
@@ -118,4 +127,91 @@ export function consumeNextPlacement(): string | null {
   const p = _nextPlacement;
   _nextPlacement = null;
   return p;
+}
+
+// ── Decisões do paywall do onboarding (`(onboarding)/paywall-soft.tsx`) ──────
+// 28/nov/2026: o que fazer em cada callback do Superwall sai daqui; a tela só executa
+// (apresentar, ir ao pós-compra, ir ao cadastro). Fora o flag do downsell e a supressão
+// deste arquivo, não há estado. Testadas em `lib/paywallFlow.test.ts`
+// (`deno test --unstable-sloppy-imports lib/`).
+
+/** O que a tela faz quando um paywall fecha (`onDismiss`). */
+export type AcaoAoFechar =
+  /** Fechamento causado por nós (cupom, folha da Apple): não faz nada. */
+  | { tipo: 'ignorar' }
+  /** Comprou ou restaurou: confirma e segue o pós-compra. Nunca abre downsell. */
+  | { tipo: 'pos_compra'; compra: 'purchased' | 'restored' }
+  | { tipo: 'apresentar'; placement: string }
+  /** Convidada sem pagar: cria a conta e entra só no grupo. */
+  | { tipo: 'cadastro_convidada'; etapa: 'paywall' | 'downsell' };
+
+export function decidirAoFechar(p: {
+  /** `PaywallResult.type` (`purchased` | `restored` | `declined`), ou nada. */
+  resultado?: string | null;
+  /** `PaywallInfo.identifier` do paywall que fechou. */
+  paywallVisto?: string | null;
+  /** Onboarding com código de grupo guardado e sem conta. */
+  convidada: boolean;
+  /** A convidada já pediu um downsell nesta tela. */
+  convidadaViuDownsell: boolean;
+}): AcaoAoFechar {
+  // Supressão primeiro (uso único): o fechamento é nosso, não dela.
+  if (consumeSuppressReapresentar()) return { tipo: 'ignorar' };
+  // Compra e restauração antes de qualquer regra da convidada: nunca abrem downsell.
+  if (p.resultado === 'purchased' || p.resultado === 'restored') return { tipo: 'pos_compra', compra: p.resultado };
+  if (p.convidada) {
+    // Fechou o downsell, de qualquer jeito (X, arrastar, sem resultado): cadastro de
+    // convidada. Nunca volta ao `paywall_convidada`.
+    if (p.convidadaViuDownsell) return { tipo: 'cadastro_convidada', etapa: 'downsell' };
+    // 1º fechamento sem pagar: o downsell do paywall que ela viu (Novo Convidada → 149).
+    if (canShowDownsell()) {
+      markDownsellShown();
+      return { tipo: 'apresentar', placement: downsellPlacementPara(p.paywallVisto) };
+    }
+    // Downsell já usado nesta sessão (por outro caminho): como antes dele existir.
+    if (p.resultado === 'declined') return { tipo: 'cadastro_convidada', etapa: 'paywall' };
+    return { tipo: 'apresentar', placement: 'paywall_convidada' };
+  }
+  // Usuária normal: igual a antes — 1ª saída, o downsell do paywall visto; depois, o normal.
+  return { tipo: 'apresentar', placement: nextPaywallPlacement(p.paywallVisto) };
+}
+
+/**
+ * Cancelou a folha de pagamento da Apple (`transactionAbandon`). Devolve o downsell a pedir
+ * (já marca o flag e arma a supressão do `onDismiss` que o `dismiss()` vai causar) ou `null`:
+ * downsell já usado — inclusive cancelar DENTRO do downsell —, ela segue no paywall aberto.
+ * Igual para a convidada e para a usuária normal.
+ */
+export function decidirAbandonoDaCompra(paywallVisto?: string | null): string | null {
+  if (!canShowDownsell()) return null;
+  const placement = downsellPlacementPara(paywallVisto);
+  markDownsellShown();
+  armSuppressReapresentar();
+  return placement;
+}
+
+/**
+ * O paywall pedido não apareceu (`onSkip`, `onError`, `register` que lança). Convidada que já
+ * pediu o downsell vai ao cadastro de convidada (ela já recusou o paywall dela): sem ciclo e
+ * sem voltar ao `paywall_convidada`. O resto, o "pede de novo" de sempre.
+ */
+export function decidirPaywallNaoApareceu(p: { convidada: boolean; convidadaViuDownsell: boolean }): 'cadastro_convidada' | 'tentar_de_novo' {
+  return p.convidada && p.convidadaViuDownsell ? 'cadastro_convidada' : 'tentar_de_novo';
+}
+
+/**
+ * Placement "de referência" da tela (abertura, "Tentar de novo", volta do cupom, compra sem
+ * confirmação). Convidada que já viu o downsell fica nele: nunca volta ao `paywall_convidada`.
+ */
+export function placementDeReferencia(p: { convidada: boolean; downsellDaConvidada: string | null }): string {
+  if (!p.convidada) return 'paywall_onboarding';
+  return p.downsellDaConvidada ?? 'paywall_convidada';
+}
+
+/** SÓ para testes: volta todo o estado em memória deste arquivo ao inicial. */
+export function _zerarEstadoParaTestes(): void {
+  _suppressReapresentar = false;
+  _downsellShown = false;
+  _downsellListener = null;
+  _nextPlacement = null;
 }
