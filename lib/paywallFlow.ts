@@ -208,6 +208,13 @@ export function placementDeReferencia(p: { convidada: boolean; downsellDaConvida
   return p.downsellDaConvidada ?? 'paywall_convidada';
 }
 
+/**
+ * 1ª tela depois da compra confirmada SEM conta (`tipo: 'pos_compra'`): o pós-compra v2
+ * (lib/posCompraV2.ts). Igual para a usuária normal e para a convidada que pagou no
+ * `paywall_convidada` ou no downsell — não há desvio por convite no pós-compra.
+ */
+export const INICIO_DO_POS_COMPRA = '/(onboarding)/pc-boas-vindas';
+
 /** SÓ para testes: volta todo o estado em memória deste arquivo ao inicial. */
 export function _zerarEstadoParaTestes(): void {
   _suppressReapresentar = false;

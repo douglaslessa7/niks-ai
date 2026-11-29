@@ -5,6 +5,7 @@
 // decisão (apresentar, pós-compra, cadastro). Mudou a ligação lá, mude aqui.
 import { assert, assertEquals } from 'jsr:@std/assert@1';
 import {
+  INICIO_DO_POS_COMPRA,
   PAYWALL_CONVIDADA_IDENTIFIER,
   PAYWALL_OG_149_IDENTIFIER,
   _zerarEstadoParaTestes,
@@ -19,6 +20,7 @@ import {
   subscribeDownsellRequest,
 } from './paywallFlow.ts';
 import { aberturaDoCadastro, transferirNoCadastro } from './regraCompra.ts';
+import { planoDoProduto } from './planoDoProduto.ts';
 
 // Identifiers dos paywalls (PaywallInfo.identifier). Os do Paywall OG e dos downsells só
 // precisam ser diferentes dos dois mapeados para o 149.
@@ -36,6 +38,8 @@ function novaTela(convidada: boolean) {
     pedidos: [] as string[],
     destino: null as Destino,
     compra: null as null | 'purchased' | 'restored',
+    /** Tela aberta depois da compra confirmada sem conta (`confirmarESeguir`). */
+    telaPosCompra: null as string | null,
     idasAoCadastro: 0,
     downsellDaConvidada: null as string | null,
   };
@@ -57,7 +61,7 @@ function novaTela(convidada: boolean) {
     /** onDismiss do Superwall. */
     fechar(resultado: string | null, paywallVisto: string | null) {
       const a = decidirAoFechar({ resultado, paywallVisto, convidada, convidadaViuDownsell: t.downsellDaConvidada !== null });
-      if (a.tipo === 'pos_compra') { t.destino = 'pos_compra'; t.compra = a.compra; }
+      if (a.tipo === 'pos_compra') { t.destino = 'pos_compra'; t.compra = a.compra; t.telaPosCompra = INICIO_DO_POS_COMPRA; }
       else if (a.tipo === 'cadastro_convidada') irAoCadastro();
       else if (a.tipo === 'apresentar') present(a.placement);
       return a;
@@ -264,4 +268,70 @@ Deno.test('convidada com o downsell já usado na sessão (por outro caminho): co
   tela.abrir();
   assertEquals(tela.fechar('declined', NOVO_CONVIDADA), { tipo: 'cadastro_convidada', etapa: 'paywall' });
   assertEquals(vezesDownsell(tela.t.pedidos), 0);
+});
+
+// ── Bug da 1.67 (1): Apple ID com assinatura ativa ───────────────────────────
+// TestFlight, 28/nov 23:42 BRT: o Superwall viu `pro` ativo (compra sandbox antiga do Apple ID)
+// e respondeu `no_rule_match` ao `paywall_downsell_149` (audiência `activeEntitlements == 0`).
+Deno.test('bug 1.67 (1): downsell sem público (Apple ID com assinatura) → cadastro, sem ciclo nem paywall_convidada', () => {
+  const tela = novaTela(true);
+  tela.abrir();
+  assertEquals(tela.abandonar(NOVO_CONVIDADA), 'paywall_downsell_149'); // ela cancelou a folha da Apple
+  assertEquals(tela.naoApareceu(), 'cadastro_convidada'); // onSkip(NoAudienceMatch)
+  assertEquals(tela.t.idasAoCadastro, 1);
+  assertEquals(tela.t.pedidos, ['paywall_convidada', 'paywall_downsell_149']);
+});
+
+// ── Parte 2: pós-compra da convidada que paga ────────────────────────────────
+Deno.test('P2-a) convidada compra no paywall_convidada → mesmo pós-compra (pc-boas-vindas) da usuária normal', () => {
+  const conv = novaTela(true);
+  conv.abrir();
+  conv.fechar('purchased', NOVO_CONVIDADA);
+  const normal = novaTela(false);
+  normal.abrir();
+  normal.fechar('purchased', OG_149);
+  assertEquals(conv.t.telaPosCompra, '/(onboarding)/pc-boas-vindas');
+  assertEquals(conv.t.telaPosCompra, normal.t.telaPosCompra);
+  assertEquals(conv.t.idasAoCadastro, 0, 'não pula para o cadastro de convidada');
+});
+
+Deno.test('P2-b) convidada compra no downsell (roleta ou presente) → mesmo pós-compra; pelo X e pela folha da Apple', () => {
+  for (const caminho of ['x', 'apple'] as const) {
+    const tela = novaTela(true);
+    tela.abrir();
+    if (caminho === 'x') tela.fechar('declined', NOVO_CONVIDADA);
+    else tela.abandonar(NOVO_CONVIDADA);
+    assertEquals(tela.t.pedidos.at(-1), 'paywall_downsell_149');
+    assertEquals(tela.fechar('purchased', DOWNSELL_149), { tipo: 'pos_compra', compra: 'purchased' }, caminho);
+    assertEquals(tela.t.telaPosCompra, '/(onboarding)/pc-boas-vindas', caminho);
+    assertEquals(tela.t.idasAoCadastro, 0, caminho);
+  }
+});
+
+Deno.test('P2-c) "Você entrou": plano certo para anual.149, mensal.v2, com.niksai.anual129 e anual.99', () => {
+  assertEquals(planoDoProduto('br.com.niksai.app.anual.149'), 'anual');
+  assertEquals(planoDoProduto('br.com.niksai.app.mensal.v2'), 'mensal');
+  assertEquals(planoDoProduto('com.niksai.anual129'), 'anual');
+  assertEquals(planoDoProduto('br.com.niksai.app.anual.99'), 'anual');
+  // Os outros do app continuam iguais.
+  assertEquals(planoDoProduto('br.com.niksai.app.mensal.39'), 'mensal');
+  assertEquals(planoDoProduto('br.com.niksai.app.anual.promo10'), 'anual');
+  assertEquals(planoDoProduto('br.com.niksai.app.anual.notrial'), 'anual');
+  assertEquals(planoDoProduto('br.com.niksai.app.mensal.notrial'), 'mensal');
+  // Sem dado ou id desconhecido: nunca um plano chutado.
+  assertEquals(planoDoProduto(undefined), null);
+  assertEquals(planoDoProduto(''), null);
+  assertEquals(planoDoProduto('br.com.niksai.app.semanal.10'), null);
+});
+
+Deno.test('P2-d) convidada que pagou: cadastro abre como "pagou" e manda a compra ao servidor antes de entrar no grupo', () => {
+  // O sinal de compra vence o convite (paywall ou downsell); a compra vai junto (`enviarComprovantes`)
+  // e só então `entrarNoGrupoGuardado()` → `entrar_grupo` → `tipo_de_entrada` = 'assinante'.
+  for (const sinal of ['compra', 'restaurar'] as const) {
+    assertEquals(aberturaDoCadastro(sinal, true), 'pagou');
+    assertEquals(transferirNoCadastro(sinal), sinal);
+  }
+  // Quem não pagou: cadastro de convidada, sem transferir nada.
+  assertEquals(aberturaDoCadastro(null, true), 'convidada');
+  assertEquals(transferirNoCadastro(null), undefined);
 });

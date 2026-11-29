@@ -15,6 +15,7 @@ import {
   decidirAoFechar,
   decidirPaywallNaoApareceu,
   ehDownsell,
+  INICIO_DO_POS_COMPRA,
   nextPaywallPlacement,
   placementDeReferencia,
   requestDownsell,
@@ -37,10 +38,9 @@ import { marcarCompraNestaSessao } from '../../lib/sinalCompra';
 import { registrarAceiteNaCompra } from '../../lib/aceiteTermos';
 import PerguntaAssinatura, { PERGUNTA_ASSINATURA_LIGADA } from '../../components/assinatura/PerguntaAssinatura';
 
-// 1ª tela depois da compra confirmada: o pós-compra v2 (lib/posCompraV2.ts, 26/nov/2026).
-function inicioDasBoasVindas(): string {
-  return '/(onboarding)/pc-boas-vindas';
-}
+// 1ª tela depois da compra confirmada: o pós-compra v2 (lib/posCompraV2.ts, 26/nov/2026). A
+// mesma para todas, inclusive a convidada que paga (no paywall dela ou no downsell).
+const inicioDasBoasVindas = (): string => INICIO_DO_POS_COMPRA;
 
 // Compra confirmada (06/nov/2026): a análise completa e a rotina só rodam a partir daqui.
 // Se há um scan do onboarding na memória, guarda a foto e o estado no aparelho (para o app
@@ -154,7 +154,9 @@ export default function PaywallSoft() {
   const convidadaSemDownsell = async (motivo: string): Promise<boolean> => {
     const convidadaViuDownsell = downsellDaConvidada.current !== null;
     if (decidirPaywallNaoApareceu({ convidada: ehConvidada(), convidadaViuDownsell }) !== 'cadastro_convidada') return false;
-    track('convidada_paywall_fechado', { origem: 'onboarding', etapa: 'downsell_nao_apareceu' });
+    // `motivo` (ex.: `onSkip(NoAudienceMatch)`): o Superwall só mostra os downsells para quem ele
+    // vê SEM assinatura no Apple ID — no TestFlight, uma compra sandbox antiga basta para pular.
+    track('convidada_paywall_fechado', { origem: 'onboarding', etapa: 'downsell_nao_apareceu', motivo, placement: downsellDaConvidada.current });
     await pwDecisao(motivo, 'CADASTRO da convidada (o downsell não apareceu)', 'cadastro',
       `Placement pedido: ${downsellDaConvidada.current}. Ela já tinha recusado o paywall_convidada.`);
     irAoCadastroDaConvidada();
