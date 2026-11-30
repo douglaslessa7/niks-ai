@@ -608,6 +608,24 @@ O `repair` não é opcional: sem ele a migration continua marcada como pendente 
 
 As migrations das cartas e do motor foram testadas assim (dezenas de casos) antes de ir para produção.
 
+**Testes PGlite guardados no repositório (desde a 1.67 (3)):** `supabase/tests/pglite/`, com `package.json` próprio (o `node_modules` dela fica fora do git). Hoje: `produtos_casa_ex_convidada.mjs`, para as migrations `20261231120000_produtos_casa` e `20261231130000_boas_vindas_ex_convidada`. São 16 verificações: aplicar 2×, teto de 7 produtos, repetido, "outro", corpo, vencido e de outra conta não contam, conta antiga recusada, ex-convidada recém-assinante aceita, permissões. O script lê as migrations por caminho relativo.
+```bash
+cd supabase/tests/pglite && npm install && node produtos_casa_ex_convidada.mjs   # termina com "Tudo certo" (exit 0)
+```
+Teste novo de migration: um `.mjs` nesta pasta, criando à mão só o esquema mínimo que a migration usa (como neste).
+
+**Testes do app e das funções no Deno: dois flags que não podem faltar.**
+```bash
+# Pasta lib/ inteira (67 testes na 1.67 (3)). --unstable-sloppy-imports: lib/regraProdutoCasa.ts
+# importa './productMatch' sem a extensão (estilo do app). --allow-net: o esperaDaRotina_test sobe um servidor local.
+deno test --no-lock --no-config --unstable-sloppy-imports --allow-net=0.0.0.0,127.0.0.1,localhost lib/
+
+# Funções: rodar de supabase/functions com o deno.json de lá. --allow-env: o
+# analisar-produto/extrair_test lê variáveis de ambiente ao importar.
+cd supabase/functions && deno test --no-lock --config deno.json --allow-env analisar-produto/extrair_test.ts
+```
+Sem o flag, o teste falha ao carregar, não por erro do código: não confunda com regressão.
+
 **Conferir em produção sem gravar nada:**
 - **RLS "como outra usuária":** como só volta o resultado do último comando, faça a contagem sair no erro:
   ```
