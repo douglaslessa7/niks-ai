@@ -19,7 +19,8 @@
 -- O que NÃO passa: conta antiga que nunca foi convidada; ex-convidada que não assinou;
 -- ex-convidada que assinou há mais de 7 dias.
 --
--- Só muda o miolo de `boas_vindas` (mesma assinatura); o teto de produtos padrão (sem config)
+-- Parte da `boas_vindas` de produção (= 20261228120000_boas_vindas_cortesia, conferida no ar em
+-- 30/nov/2026). Só muda o miolo (mesma assinatura); o teto de produtos padrão (sem config)
 -- passa de 10 para 7, como na config (migration 20261231120000).
 -- ─────────────────────────────────────────────────────────────────────────────
 
@@ -45,7 +46,8 @@ as $$
           where a.user_id = p_uid
             and a.status in ('ativa', 'cancelada', 'problema_cobranca')
             and a.expira_em > p_agora
-            and e.tipo in ('INITIAL_PURCHASE', 'RENEWAL', 'UNCANCELLATION', 'PRODUCT_CHANGE')
+            -- `loja_eventos.tipo` fica em minúsculas em produção (`initial_purchase`); lower() por segurança.
+            and lower(e.tipo) in ('initial_purchase', 'renewal', 'uncancellation', 'product_change')
             and e.ocorrido_em >= p_agora - interval '7 days')
      );
 $$;
@@ -75,7 +77,8 @@ begin
     raise log 'boas_vindas recusada: desligada uid=%', p_uid;
     return jsonb_build_object('ok', false, 'motivo', 'desligada');
   end if;
-  if exists (select 1 from public.pontos_eventos where user_id = p_uid and acao = 'boas_vindas') then
+  -- Quem já ganhou a cortesia de boas-vindas (26/nov) também já recebeu (como na 20261228120000).
+  if exists (select 1 from public.pontos_eventos where user_id = p_uid and acao in ('boas_vindas', 'boas_vindas_cortesia')) then
     raise log 'boas_vindas recusada: ja_recebeu uid=%', p_uid;
     return jsonb_build_object('ok', false, 'motivo', 'ja_recebeu');
   end if;
