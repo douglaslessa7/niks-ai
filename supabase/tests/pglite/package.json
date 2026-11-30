@@ -1,0 +1,12 @@
+{
+  "name": "niks-testes-pglite",
+  "private": true,
+  "type": "module",
+  "description": "Testes de migrations num Postgres local (PGlite), sem tocar em produção.",
+  "scripts": {
+    "test": "node produtos_casa_ex_convidada.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.3.14"
+  }
+}
