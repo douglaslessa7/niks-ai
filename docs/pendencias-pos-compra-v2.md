@@ -20,7 +20,8 @@ Design: `design-handoff/pos-compra-v2/` (fora do git).
 ## Produtos de casa: ponto só por produto reconhecido e único (30/nov/2026, branch `scan-produtos`)
 - Câmera identifica cada foto na hora (`identificar-produto-casa`, Haiku); repetido avisa e sai do lote; não reconhecido / corpo / "outro" ficam no lote sem ponto; falha de rede → "Tentar de novo" na miniatura. Teto 7 (+140). Sons: obturador, pontos, recompensa (`lib/sons.ts`).
 - O cadastro manda os ids (`produtos_ids`); o servidor confere e credita (`boas_vindas_com_produtos`, migration `20261231120000_produtos_casa`). Builds até a 1.67 mandam o número: continua valendo, com teto 7.
-- [ ] **Publicar, só com OK e nesta ordem**: migrations `20261231120000_produtos_casa` e `20261231130000_boas_vindas_ex_convidada` → função nova `identificar-produto-casa` → `cartas` (a partir da versão do ar).
+- [x] **Publicado em 30/nov/2026 (com OK)**: migrations `20261231120000_produtos_casa` e `20261231130000_boas_vindas_ex_convidada` (sozinhas, registradas no histórico) → `identificar-produto-casa` v1 (`verify_jwt = true`) → `cartas` v18 (`--no-verify-jwt`; a v17 do ar era igual ao repo). Identificação medida no ar: 2,8 s por foto na ponta (IA ~1,9 s), ~US$ 0,0002 por foto. Backup, pastas publicadas e `DESFAZER.sql`: `~/Developer/niks-ai-backups/2026-11-30_produtos_casa/`.
+- [ ] **App**: a build nova (câmera, sons, ex-convidada) ainda não saiu — até lá, as versões da loja seguem no formato antigo, com teto 7.
 - [ ] Mixpanel: `produto_casa_identificado` (resultado, categoria/motivo) no tracking-plan; `boas_vindas_creditada`/`_recusada` ganharam a origem `ex_convidada`.
 - [ ] Limpeza de `pos_compra_produtos` sem dona com mais de 30 dias (hoje fica; a tabela é pequena).
 
