@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { marcarConviteVisto, URL_SOS_ESPINHA, useBalaoEspinha } from '../../../lib/espinhaAcompanhamento';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar } from '../../../components/StatusBarDaTela';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';

@@ -10,7 +10,7 @@
 import { useEffect } from 'react';
 import { View, Text, TouchableOpacity, BackHandler, useWindowDimensions, type ViewStyle, type StyleProp } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar } from '../StatusBarDaTela';
 import { Stack, usePathname, useRouter } from 'expo-router';
 import { useMixpanel } from '../../lib/mixpanel/MixpanelProvider';
 import Svg, { Defs, RadialGradient, Stop, Circle, Path } from 'react-native-svg';

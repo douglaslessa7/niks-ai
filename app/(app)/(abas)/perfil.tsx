@@ -31,7 +31,7 @@ import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar } from '../../../components/StatusBarDaTela';
 import { BlurView } from 'expo-blur';
 import Constants from 'expo-constants';
 import {

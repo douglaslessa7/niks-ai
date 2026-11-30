@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, useWindowDimensions } from 'react-native';
 import { useRouter, Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar } from '../../components/StatusBarDaTela';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMixpanel } from '../../lib/mixpanel/MixpanelProvider';
 import { Screen2, Screen3, Screen4, Screen5 } from '../../components/onboarding/welcomeSlides';

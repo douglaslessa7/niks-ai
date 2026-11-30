@@ -1,6 +1,6 @@
 import { Image, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar } from '../../components/StatusBarDaTela';
 import Svg, { Path } from 'react-native-svg';
 import { haptics } from '../../lib/haptics';
 import { t } from '../../lib/i18n';

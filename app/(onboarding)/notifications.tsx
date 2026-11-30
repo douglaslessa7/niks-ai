@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View, Text, Image, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar } from '../../components/StatusBarDaTela';
 import Svg, { Defs, LinearGradient, Stop, Path, Circle } from 'react-native-svg';
 import { haptics } from '../../lib/haptics';
 import * as ExpoNotifications from 'expo-notifications';

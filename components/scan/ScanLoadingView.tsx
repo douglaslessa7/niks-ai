@@ -16,7 +16,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View, Text, Animated, Easing, useWindowDimensions } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar } from '../StatusBarDaTela';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Line, Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { OB, ObPillButton, useObFrame } from '../onboarding/kit';
