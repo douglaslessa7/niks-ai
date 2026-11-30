@@ -12,7 +12,7 @@ import { trackFora } from './mixpanel/MixpanelProvider';
 import {
   aguardarAnaliseCompleta, iniciarAnaliseCompleta, saveOnboardingProtocol, usarAnaliseRapidaRestaurada, usarRotinaRestaurada,
 } from './onboardingPrefetch';
-import { concluirBoasVindas } from './boasVindas';
+import { creditarBoasVindas } from './boasVindas';
 import { limparPosCompraV2 } from './posCompraV2';
 import { ligarFilaAConta, tentarEnviarFila } from './filaProdutosCasa';
 import { comprovantesApple, dataDaCompraMaisRecente } from './comprovanteApple';
@@ -115,8 +115,9 @@ async function executar(): Promise<FimDaCompra> {
     await tentarEnviarFila(uid);
 
     if (abandonada()) return interrompida;
-    // 3b. Boas-vindas pós-pagamento (se ela selou o pacto). Nunca segura a tela.
-    await concluirBoasVindas(uid, await lerCompraPendente());
+    // 3b. Boas-vindas pós-pagamento (se ela selou o pacto): o mesmo crédito da ex-convidada
+    // (`creditarBoasVindas`, lib/creditoBoasVindas.ts). Nunca segura a tela nem credita duas vezes.
+    await creditarBoasVindas(uid, await lerCompraPendente(), 'cadastro');
 
     // 4. Nada fica no aparelho.
     await apagarCompraPendente();

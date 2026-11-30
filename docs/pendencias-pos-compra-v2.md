@@ -15,7 +15,14 @@ Design: `design-handoff/pos-compra-v2/` (fora do git).
 - [ ] **Mixpanel**: nomes das telas `pc-*` em `lib/mixpanel/useScreenTracking.ts`; eventos novos no `docs/tracking-plan.md` — `bv_exclusivo_vista`, `boas_vindas_aviso_scan`, `boas_vindas_dicas`, `boas_vindas_sequencia`, `produtos_casa_descartados`, e `lote_enviado` / `lote_erro` com `origem: 'pos_compra_v2'`, `boas_vindas_recusada` (motivo) e `boas_vindas_creditada`.
 - [ ] **Caixas da tela 5** ("Sua rotina está pronta"): "Me avisar na hora de escanear a pele" e "Receber dicas pra minha pele" só ficam na tela e no Mixpanel; não há preferência guardada. Só "Me lembrar da rotina" grava (`setLembreteBoasVindas`).
 - [ ] **Limpeza das telas antigas**: `bv-entrou`, `bv-rotina`, `bv-foto`, `bv-projecao`, `bv-recompensa`, `bv-sequencia`, `bv-nivel` ficaram sem uso (mantidas nesta build para voltar atrás fácil). A `bv-pacto` continua em uso. Junto: os ramos `usePosCompraV2.ativo` dentro delas e as listas `SEM_GESTO`/`TELAS_SEM_GESTO`.
-- [ ] **Ex-convidada e os pontos**: a função `boas_vindas` só credita conta NOVA (`conta_antiga`); a ex-convidada vê a recompensa, mas não recebe os pontos (igual ao fluxo antigo). Decidir se a tela muda para ela.
+- [x] **Ex-convidada e os pontos** (30/nov/2026, branch `scan-produtos`): `creditarBoasVindas` (lib/boasVindas.ts, núcleo em lib/creditoBoasVindas.ts) credita também na saída da ex-convidada (`sairDasBoasVindas`); migration `20261231130000_boas_vindas_ex_convidada` abre a exceção à "conta antiga" só para quem entrou como convidada, é assinante e começou a assinatura nos últimos 7 dias.
+
+## Produtos de casa: ponto só por produto reconhecido e único (30/nov/2026, branch `scan-produtos`)
+- Câmera identifica cada foto na hora (`identificar-produto-casa`, Haiku); repetido avisa e sai do lote; não reconhecido / corpo / "outro" ficam no lote sem ponto; falha de rede → "Tentar de novo" na miniatura. Teto 7 (+140). Sons: obturador, pontos, recompensa (`lib/sons.ts`).
+- O cadastro manda os ids (`produtos_ids`); o servidor confere e credita (`boas_vindas_com_produtos`, migration `20261231120000_produtos_casa`). Builds até a 1.67 mandam o número: continua valendo, com teto 7.
+- [ ] **Publicar, só com OK e nesta ordem**: migrations `20261231120000_produtos_casa` e `20261231130000_boas_vindas_ex_convidada` → função nova `identificar-produto-casa` → `cartas` (a partir da versão do ar).
+- [ ] Mixpanel: `produto_casa_identificado` (resultado, categoria/motivo) no tracking-plan; `boas_vindas_creditada`/`_recusada` ganharam a origem `ex_convidada`.
+- [ ] Limpeza de `pos_compra_produtos` sem dona com mais de 30 dias (hoje fica; a tabela é pequena).
 
 ## Cortesia de boas-vindas (26/nov/2026)
 - [x] Crédito de +100 às 633 contas (migration `20261228120000`, `scripts/boas-vindas-cortesia/creditar.sql`).

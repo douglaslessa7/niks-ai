@@ -230,8 +230,9 @@ async function historicoLocal() {
   return Object.entries(hist).map(([dia, v]) => ({ dia, am: !!v?.am, pm: !!v?.pm }));
 }
 
-/** Boas-vindas pós-pagamento que não chegaram ao servidor (sem rede na tela de espera):
- *  guarda `{ uid, produtos }` (antes: só o uid); `estadoCartas` tenta de novo. Ver `lib/boasVindas.ts`. */
+/** Boas-vindas pós-pagamento que não chegaram ao servidor (sem rede): guarda `{ uid, produtos_ids }`
+ *  (desde 30/nov/2026; antes `{ uid, produtos }` ou só o uid); `estadoCartas` tenta de novo.
+ *  Ver `lib/boasVindas.ts` (`creditarBoasVindas`). */
 export const BOAS_VINDAS_PENDENTE = 'boas_vindas_pendente';
 
 /** Estado das cartas e da sequência. Sobe o histórico (1ª vez) e a fila offline. */
@@ -246,19 +247,22 @@ export function estadoCartas(): Promise<EstadoCartas> {
 
 async function buscarEstado(): Promise<EstadoCartas> {
   const pendenteBv = await AsyncStorage.getItem(BOAS_VINDAS_PENDENTE).catch(() => null);
-  // `{ uid, produtos }` (pós-compra v2); registro antigo = só o uid.
-  let bv: { uid: string; produtos: number } | null = null;
+  // `{ uid, produtos_ids }` (desde 30/nov/2026); `{ uid, produtos }` (pós-compra v2 até a 1.67);
+  // registro antigo = só o uid.
+  let bv: { uid: string; corpo: Record<string, unknown>; n: number } | null = null;
   if (pendenteBv) {
     try {
       const j = pendenteBv.startsWith('{') ? JSON.parse(pendenteBv) : { uid: pendenteBv, produtos: 0 };
-      bv = { uid: String(j.uid), produtos: Number(j.produtos) || 0 };
+      bv = Array.isArray(j.produtos_ids)
+        ? { uid: String(j.uid), corpo: { produtos_ids: j.produtos_ids }, n: j.produtos_ids.length }
+        : { uid: String(j.uid), corpo: { produtos: Number(j.produtos) || 0 }, n: Number(j.produtos) || 0 };
     } catch { bv = null; }
   }
   if (bv && bv.uid === (await getUserId())) {
     try {
-      const r = await chamar<{ ok?: boolean; motivo?: string; pontos?: number }>({ acao: 'boas_vindas', produtos: bv.produtos });
+      const r = await chamar<{ ok?: boolean; motivo?: string; pontos?: number }>({ acao: 'boas_vindas', ...bv.corpo });
       const { registrarRespostaBoasVindas } = await import('./boasVindas');
-      registrarRespostaBoasVindas(r, bv.produtos, 'nova_tentativa');
+      registrarRespostaBoasVindas(r, bv.n, 'nova_tentativa');
       await AsyncStorage.removeItem(BOAS_VINDAS_PENDENTE).catch(() => {});
     } catch { /* tenta de novo no próximo estado */ }
   }

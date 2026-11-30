@@ -8,9 +8,10 @@
 //   • a FOTO DE PARTIDA (tela 3) — arquivo no cache do app com o prefixo `scan-compra-`,
 //     apagado junto com a foto do scan;
 //   • quando ela SELOU O PACTO (tela 5);
-//   • pós-compra v2: quantos PRODUTOS DE CASA ela fotografou (+20 cada, até 7 — o servidor
-//     credita junto com o pacto; ver migration 20261225120000_boas_vindas_produtos).
-// Depois do cadastro, a tela de espera chama `concluirBoasVindas`: a foto vira a Foto do
+//   • pós-compra v2: os PRODUTOS DE CASA reconhecidos e únicos (ids de `identificar-produto-casa`,
+//     +20 cada, até 7 — o servidor confere e credita junto com o pacto, migration 20261231120000).
+// Depois da conta, `creditarBoasVindas` (núcleo em lib/creditoBoasVindas.ts, com testes) — pela
+// tela de espera do cadastro OU, para a ex-convidada, na saída das boas-vindas: a foto vira a Foto do
 // dia 1 (bucket `routine-photos`) e a foto de perfil (`users.foto_home_url`, se ainda não
 // houver uma), e o servidor credita os +100 NIKS
 // Points (Nível 2) e a sequência de 1 dia (`cartas` → `boas_vindas`, migration
@@ -25,11 +26,14 @@ import { supabase } from './supabase';
 import { invalidateCache } from './cache';
 import { uploadScanPhoto } from '../store/onboarding';
 import { trackFora } from './mixpanel/MixpanelProvider';
+import {
+  creditarBoasVindasCom, PRODUTOS_MAX_CREDITO,
+  type DadosBoasVindas, type OrigemCredito, type PedidoBoasVindas, type RespostaBoasVindas,
+} from './creditoBoasVindas';
 
-type Estado = { fotoUri: string | null; pactoEm: string | null; produtos?: number };
-const estado: Estado = { fotoUri: null, pactoEm: null, produtos: 0 };
-/** Limite de produtos pontuados (o mesmo do servidor, `cartas_config.boas_vindas.produtos_max`). */
-const PRODUTOS_MAX = 7;
+type Estado = DadosBoasVindas;
+const vazio = (): Estado => ({ fotoUri: null, pactoEm: null, produtos: 0, produtosIds: [] });
+const estado: Estado = vazio();
 /** Lembrete do 1º skincare (tela 7). Por enquanto só visual — ver o README. */
 let lembrete = true;
 
@@ -41,13 +45,12 @@ export function setLembreteBoasVindas(v: boolean) {
   lembrete = v;
 }
 
-/** O que a função `cartas` (ação `boas_vindas`) devolve. */
-export type RespostaBoasVindas = { ok?: boolean; motivo?: string; pontos?: number } | null | undefined;
+export type { RespostaBoasVindas };
 
 /** Recusa não passa em silêncio (26/nov/2026): de 12 a 26/nov a regra de "conta nova" recusava
  *  quase toda conta e ninguém viu. Manda ao Mixpanel o resultado; o servidor também loga o motivo
  *  (`raise log` na função `boas_vindas`, migration 20261226120000). */
-export function registrarRespostaBoasVindas(r: RespostaBoasVindas, produtos: number, origem: 'tela_espera' | 'nova_tentativa') {
+export function registrarRespostaBoasVindas(r: RespostaBoasVindas, produtos: number, origem: 'tela_espera' | 'nova_tentativa' | 'ex_convidada') {
   if (r && r.ok === false) {
     console.warn('[boasVindas] recusada:', r.motivo);
     trackFora('boas_vindas_recusada', { motivo: r.motivo ?? 'desconhecido', produtos, origem });
@@ -56,9 +59,10 @@ export function registrarRespostaBoasVindas(r: RespostaBoasVindas, produtos: num
   }
 }
 
-/** Pós-compra v2: quantos produtos de casa ela fotografou (0 = "Não tenho produtos agora"). */
-export async function registrarProdutosBoasVindas(n: number) {
-  estado.produtos = Math.max(0, Math.min(PRODUTOS_MAX, Math.trunc(n) || 0));
+/** Pós-compra v2: os ids dos produtos de casa aceitos na câmera ([] = "Não tenho produtos agora"). */
+export async function registrarProdutosBoasVindas(ids: string[]) {
+  estado.produtosIds = [...new Set(ids)].slice(0, PRODUTOS_MAX_CREDITO);
+  estado.produtos = estado.produtosIds.length;
   await atualizarCompraPendente({ boasVindas: { ...estado } });
 }
 
@@ -105,36 +109,49 @@ async function usarComoFotoDePerfil(uid: string, base64: string) {
   }
 }
 
-/** Depois do cadastro (tela de espera), ANTES de apagar o registro da compra. Nunca lança. */
-export async function concluirBoasVindas(uid: string, reg: CompraPendente | null) {
+/** Pendente de crédito (sem rede): `{ uid, produtos_ids }` (app novo) ou `{ uid, produtos }`.
+ *  `cartasServidor.estadoCartas` tenta de novo. */
+async function guardarPendente(p: { uid: string; pedido: PedidoBoasVindas }) {
+  const { acao: _, ...resto } = p.pedido;
+  await AsyncStorage.setItem(BOAS_VINDAS_PENDENTE, JSON.stringify({ uid: p.uid, ...resto })).catch(() => {});
+}
+
+async function subirFotoPartida(uid: string, fotoUri: string) {
+  try {
+    const f = new File(fotoUri);
+    if (!f.exists) return;
+    const base64 = await f.base64();
+    await saveRoutinePhoto(uid, base64).catch((e) => console.warn('[boasVindas] foto de partida não subiu:', e));
+    await usarComoFotoDePerfil(uid, base64);
+  } catch (e) {
+    console.warn('[boasVindas] foto de partida não subiu:', e);
+  }
+}
+
+/**
+ * Crédito das boas-vindas — o MESMO para os dois caminhos (ver lib/creditoBoasVindas.ts):
+ *   • 'cadastro': tela de espera (lib/concluirCompra.ts), ANTES de apagar o registro da compra;
+ *   • 'ex_convidada': saída das boas-vindas de quem era convidada e assinou
+ *     (components/boasVindas/sairDasBoasVindas.ts) — ela não passa pelo cadastro.
+ * `reg` = registro da compra pendente (sobrevive a fechar o app); sem ele, o que está na memória.
+ * Nunca lança; nunca credita duas vezes a mesma conta (memória + `ja_recebeu` no servidor).
+ */
+export async function creditarBoasVindas(uid: string, reg: CompraPendente | null, origem: OrigemCredito) {
   const bv = reg?.boasVindas ?? estado;
-  if (!bv?.pactoEm) return;
-
-  if (bv.fotoUri) {
-    try {
-      const f = new File(bv.fotoUri);
-      if (f.exists) {
-        const base64 = await f.base64();
-        await saveRoutinePhoto(uid, base64).catch((e) => console.warn('[boasVindas] foto de partida não subiu:', e));
-        await usarComoFotoDePerfil(uid, base64);
-      }
-    } catch (e) {
-      console.warn('[boasVindas] foto de partida não subiu:', e);
-    }
+  const r = await creditarBoasVindasCom({
+    chamarCartas: (pedido) => chamarCartas<RespostaBoasVindas>(pedido),
+    subirFotoPartida,
+    guardarPendente,
+    limparPendente: () => AsyncStorage.removeItem(BOAS_VINDAS_PENDENTE).catch(() => {}),
+    invalidar: invalidarCartas,
+    registrarResposta: (resp, produtos, o) => registrarRespostaBoasVindas(resp, produtos, o === 'cadastro' ? 'tela_espera' : 'ex_convidada'),
+  }, uid, bv, origem);
+  if (r === 'sem_pacto' || r === 'ja_feito') return r;
+  // Usado: a memória volta ao começo (a próxima conta no aparelho não herda o pacto). A foto de
+  // partida da ex-convidada não está no registro da compra (que a limpeza apaga): apaga aqui.
+  if (origem === 'ex_convidada' && bv.fotoUri) {
+    try { new File(bv.fotoUri).delete(); } catch { /* segue */ }
   }
-
-  const produtos = Math.max(0, Math.min(PRODUTOS_MAX, bv.produtos ?? 0));
-  for (let i = 0; i < 2; i++) {
-    try {
-      const r = await chamarCartas<RespostaBoasVindas>({ acao: 'boas_vindas', produtos });
-      registrarRespostaBoasVindas(r, produtos, 'tela_espera');
-      await AsyncStorage.removeItem(BOAS_VINDAS_PENDENTE).catch(() => {});
-      await invalidarCartas();
-      return;
-    } catch (e) {
-      console.warn(`[boasVindas] pontos não creditados (tentativa ${i + 1}):`, e);
-    }
-  }
-  // Sem rede agora: o próximo estado das cartas tenta de novo (ver `estadoCartas`).
-  await AsyncStorage.setItem(BOAS_VINDAS_PENDENTE, JSON.stringify({ uid, produtos })).catch(() => {});
+  Object.assign(estado, vazio());
+  return r;
 }

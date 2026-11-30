@@ -54,7 +54,7 @@ export const usePosCompraV2 = create<Estado>(() => ({ ativo: false, aceitos: [],
 /** 1ª tela do fluxo novo: começa do zero. */
 export function comecarPosCompraV2() {
   usePosCompraV2.setState({ ativo: true, aceitos: [], semProdutos: false, qtdProdutos: 0 });
-  void registrarProdutosBoasVindas(0);
+  void registrarProdutosBoasVindas([]);
 }
 
 /** Fluxo de sempre (bv-entrou): garante que nada do v2 vale. */
@@ -92,7 +92,7 @@ export function zerarProdutosAceitos() {
 export function escolherSemProdutos() {
   usePosCompraV2.setState({ semProdutos: true, aceitos: [], qtdProdutos: 0 });
   void descartarFila();
-  void registrarProdutosBoasVindas(0);
+  void registrarProdutosBoasVindas([]);
 }
 
 /** "Concluir" na câmera: as imagens vão para a fila do aparelho (lib/filaProdutosCasa.ts), que
@@ -102,7 +102,7 @@ export async function guardarProdutosDeCasa(lote: ProdutoLote[]): Promise<void> 
   if (!qtd && lote.length) throw new Error('não guardou nenhum produto');
   usePosCompraV2.setState({ qtdProdutos: qtd, semProdutos: false });
   // Os produtos que a barra pontuou (reconhecidos e únicos, até 7) vão para o servidor com o pacto.
-  await registrarProdutosBoasVindas(Math.min(usePosCompraV2.getState().aceitos.length, PRODUTOS_PONTUADOS_MAX));
+  await registrarProdutosBoasVindas(usePosCompraV2.getState().aceitos.slice(0, PRODUTOS_PONTUADOS_MAX).map((a) => a.id));
 }
 
 /** Conta salva: zera o que é desta compra (a fila segue até o envio dar certo). */
