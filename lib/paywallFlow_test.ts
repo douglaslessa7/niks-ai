@@ -16,7 +16,6 @@ import {
   decidirPaywallNaoApareceu,
   downsellPlacementPara,
   ehDownsell,
-  nextPaywallPlacement,
   placementDeReferencia,
   requestDownsell,
   subscribeDownsellRequest,
@@ -81,7 +80,8 @@ function novaTela(convidada: boolean) {
     naoApareceu() {
       const d = decidirPaywallNaoApareceu({ convidada, convidadaViuDownsell: t.downsellDaConvidada !== null });
       if (d === 'cadastro_convidada') { irAoCadastro(); return d; }
-      present(convidada ? base() : nextPaywallPlacement());
+      // 1.67 (3): o paywall de referência, para todas (nunca o downsell).
+      present(base());
       return d;
     },
   };
@@ -224,11 +224,23 @@ Deno.test('G) usuária normal: OG 149 → paywall_downsell_149; Paywall OG → p
   apple2.abrir();
   assertEquals(apple2.abandonar(PAYWALL_OG), 'paywall_downsell');
 
-  // Paywall que não aparece: "pede de novo" (nunca cadastro).
+  // Paywall que não aparece: "pede de novo" o MESMO paywall (nunca cadastro, nunca downsell).
   const skip = novaTela(false);
   skip.abrir();
   assertEquals(skip.naoApareceu(), 'tentar_de_novo');
-  assertEquals(skip.t.pedidos, ['paywall_onboarding', 'paywall_downsell']);
+  assertEquals(skip.t.pedidos, ['paywall_onboarding', 'paywall_onboarding']);
+});
+
+Deno.test('1.67 (3): "não apareceu" não gasta o downsell — o 1º X de verdade ainda leva ao downsell certo', () => {
+  const tela = novaTela(false);
+  tela.abrir();
+  tela.naoApareceu(); // onSkip
+  tela.naoApareceu(); // onError
+  assertEquals(tela.t.pedidos, ['paywall_onboarding', 'paywall_onboarding', 'paywall_onboarding']);
+  assertEquals(vezesDownsell(tela.t.pedidos), 0, 'nenhum downsell pedido por paywall que não apareceu');
+  tela.fechar('declined', OG_149);
+  assertEquals(tela.t.pedidos.at(-1), 'paywall_downsell_149', 'braço OG 149: o downsell 149, não o antigo');
+  assertEquals(tela.t.destino, null);
 });
 
 Deno.test('G) o mapa de downsell só mudou para o Novo Convidada', () => {

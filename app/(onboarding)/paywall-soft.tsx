@@ -16,7 +16,6 @@ import {
   decidirPaywallNaoApareceu,
   ehDownsell,
   INICIO_DO_POS_COMPRA,
-  nextPaywallPlacement,
   placementDeReferencia,
   requestDownsell,
   subscribeDownsellRequest,
@@ -328,7 +327,10 @@ export default function PaywallSoft() {
       // Superwall vê com assinatura no Apple ID). Antes liberava se o RevenueCat
       // dissesse premium; agora é sempre paywall (restaurar é pelo botão). Convidada que
       // pediu o downsell: cadastro de convidada (`convidadaSemDownsell`).
-      void paywallNaoApareceu(ehConvidada() ? placementBase() : nextPaywallPlacement(), `onSkip(${reason?.type ?? '?'})`);
+      // 1.67 (3): "não apareceu" NUNCA vira downsell, também para a usuária comum: pede de novo o
+      // paywall de referência. Antes era `nextPaywallPlacement()` sem o identifier, que gastava o
+      // downsell e pedia o antigo (`paywall_downsell`, 99/129) até no braço do OG 149.
+      void paywallNaoApareceu(placementBase(), `onSkip(${reason?.type ?? '?'})`);
     },
     onError: (error) => {
       void paywallNaoApareceu(placementBase(), `onError(${String(error)})`);
