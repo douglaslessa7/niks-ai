@@ -18,6 +18,13 @@ enabled = true
 verify_jwt = true
 entrypoint = "./functions/analise-rapida/index.ts"
 
+[functions.identificar-produto-casa]
+enabled = true
+# Pós-compra v2 (30/nov/2026): identifica cada produto de casa na hora da foto, ANTES da conta.
+# Como a analise-rapida: o app chama com a anon key (JWT válido) e a trava é o limite por IP.
+verify_jwt = true
+entrypoint = "./functions/identificar-produto-casa/index.ts"
+
 [functions.revenuecat-webhook]
 enabled = true
 verify_jwt = false
