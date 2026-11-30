@@ -9,6 +9,8 @@ import {
   PAYWALL_CONVIDADA_IDENTIFIER,
   PAYWALL_OG_149_IDENTIFIER,
   _zerarEstadoParaTestes,
+  armSuppressReapresentar,
+  consumeSuppressReapresentar,
   decidirAbandonoDaCompra,
   decidirAoFechar,
   decidirPaywallNaoApareceu,
@@ -252,12 +254,35 @@ Deno.test('H) convidada restaura (no paywall_convidada ou no downsell) → pós-
 });
 
 // ── Extras ───────────────────────────────────────────────────────────────────
-Deno.test('supressão (cupom / folha da Apple) vence até a compra: o fechamento é nosso', () => {
+Deno.test('supressão consumida pelo dismiss() do abandono: o purchased seguinte é pós-compra', () => {
   const tela = novaTela(true);
   tela.abrir();
   tela.abandonar(NOVO_CONVIDADA); // arma e consome a supressão
   // Sem supressão pendente, um purchased volta a ser pós-compra.
   assertEquals(tela.fechar('purchased', DOWNSELL_149).tipo, 'pos_compra');
+});
+
+Deno.test('1.67 (3): supressão armada SEM onDismiss (dismiss falhou) não engole a compra', () => {
+  for (const compra of ['purchased', 'restored'] as const) {
+    for (const convidada of [false, true]) {
+      const tela = novaTela(convidada);
+      tela.abrir();
+      armSuppressReapresentar(); // cupom ou folha da Apple; o dismiss() falha e não vem onDismiss
+      assertEquals(tela.fechar(compra, OG_149), { tipo: 'pos_compra', compra }, `${compra}, convidada=${convidada}`);
+      assertEquals(tela.t.telaPosCompra, INICIO_DO_POS_COMPRA);
+      // A supressão foi descartada: o próximo fechamento dela NÃO é ignorado.
+      assertEquals(consumeSuppressReapresentar(), false, 'supressão não pode ficar armada depois da compra');
+    }
+  }
+});
+
+Deno.test('supressão armada continua ignorando o fechamento sem compra (cupom)', () => {
+  const tela = novaTela(false);
+  tela.abrir();
+  armSuppressReapresentar();
+  assertEquals(tela.fechar('declined', OG_149), { tipo: 'ignorar' });
+  assertEquals(tela.t.pedidos, ['paywall_onboarding'], 'não reapresenta nem gasta o downsell');
+  assertEquals(tela.fechar('declined', OG_149).tipo, 'apresentar', 'uso único');
 });
 
 Deno.test('convidada com o downsell já usado na sessão (por outro caminho): como antes do downsell', () => {

@@ -155,10 +155,17 @@ export function decidirAoFechar(p: {
   /** A convidada já pediu um downsell nesta tela. */
   convidadaViuDownsell: boolean;
 }): AcaoAoFechar {
-  // Supressão primeiro (uso único): o fechamento é nosso, não dela.
+  // Compra e restauração PRIMEIRO, antes até da supressão (1.67 (3)): uma compra nunca pode ser
+  // ignorada. Se a supressão ficou armada sem o `onDismiss` que ela esperava (o `dismiss()` do
+  // cupom ou da folha da Apple falhou em silêncio), ela é descartada aqui. Antes, a supressão
+  // vinha primeiro e o fechamento seguinte, MESMO sendo uma compra, virava "ignorar": ela pagava
+  // e ficava no carregamento. Nunca abrem downsell.
+  if (p.resultado === 'purchased' || p.resultado === 'restored') {
+    consumeSuppressReapresentar();
+    return { tipo: 'pos_compra', compra: p.resultado };
+  }
+  // Supressão (uso único): o fechamento é nosso (cupom, folha da Apple), não dela.
   if (consumeSuppressReapresentar()) return { tipo: 'ignorar' };
-  // Compra e restauração antes de qualquer regra da convidada: nunca abrem downsell.
-  if (p.resultado === 'purchased' || p.resultado === 'restored') return { tipo: 'pos_compra', compra: p.resultado };
   if (p.convidada) {
     // Fechou o downsell, de qualquer jeito (X, arrastar, sem resultado): cadastro de
     // convidada. Nunca volta ao `paywall_convidada`.
