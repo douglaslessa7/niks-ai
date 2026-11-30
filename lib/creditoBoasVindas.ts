@@ -56,10 +56,55 @@ const qtd = (p: PedidoBoasVindas) => ('produtos_ids' in p ? p.produtos_ids.lengt
 
 export type ResultadoCredito = 'sem_pacto' | 'ja_feito' | 'creditado' | 'recusado' | 'pendente';
 
+// ── Pendente no aparelho (AsyncStorage `boas_vindas_pendente`) ───────────────────────────
+// Gravado (a) quando o crédito não chega ao servidor (sem rede) e (b) desde 30/nov/2026, JÁ NO
+// PACTO da ex-convidada: ela tem conta, mas o crédito só acontece na saída das boas-vindas; se o
+// app fechar entre o pacto e a saída, a próxima abertura credita (`estadoCartas`), uma vez só.
+// `ex: true` = gravado no pacto da ex-convidada: enquanto ela ainda está no fluxo nesta abertura
+// (`fluxoExAberto`), a nova tentativa espera — quem credita é a saída.
+
+export type PendenteBoasVindas = { uid: string; corpo: { produtos_ids: string[] } | { produtos: number }; n: number; ex: boolean };
+
+export function pendenteSerializado(uid: string, pedido: PedidoBoasVindas, ex = false): string {
+  const { acao: _, ...resto } = pedido;
+  return JSON.stringify({ uid, ...resto, ...(ex ? { ex: true } : {}) });
+}
+
+/** Lê o pendente nos 3 formatos: `{ uid, produtos_ids }` (desde 30/nov), `{ uid, produtos }`
+ *  (pós-compra v2 até a 1.67) e só o uid (antes). Ilegível → null. */
+export function lerPendenteBoasVindas(bruto: string | null | undefined): PendenteBoasVindas | null {
+  if (!bruto) return null;
+  try {
+    const j = bruto.startsWith('{') ? JSON.parse(bruto) : { uid: bruto, produtos: 0 };
+    if (!j?.uid) return null;
+    const ex = j.ex === true;
+    if (Array.isArray(j.produtos_ids)) {
+      const ids = [...new Set((j.produtos_ids as unknown[]).filter((x): x is string => typeof x === 'string' && !!x))].slice(0, PRODUTOS_MAX_CREDITO);
+      return { uid: String(j.uid), corpo: { produtos_ids: ids }, n: ids.length, ex };
+    }
+    const n = Math.max(0, Math.min(PRODUTOS_MAX_CREDITO, Math.trunc(Number(j.produtos)) || 0));
+    return { uid: String(j.uid), corpo: { produtos: n }, n, ex };
+  } catch {
+    return null;
+  }
+}
+
+let fluxoEx = false;
+/** A ex-convidada selou o pacto e ainda não saiu das boas-vindas NESTA abertura do app. */
+export function fluxoExAberto(): boolean { return fluxoEx; }
+export function marcarFluxoEx(aberto: boolean) { fluxoEx = aberto; }
+
+/** A nova tentativa (`estadoCartas`) manda este pendente agora? Só da conta aberta, e o do pacto
+ *  da ex-convidada só depois que o fluxo dela acabou (ou o app foi fechado e reaberto). */
+export function deveReenviarPendente(p: PendenteBoasVindas | null, uidAtual: string | null): boolean {
+  if (!p || !uidAtual || p.uid !== uidAtual) return false;
+  return !(p.ex && fluxoEx);
+}
+
 /** Contas já creditadas nesta abertura do app (a 2ª chamada — tela de espera de novo, ex-convidada
  *  que depois cai na tela de espera — não faz nada). */
 const feitas = new Set<string>();
-export function _zerarCreditoParaTestes() { feitas.clear(); }
+export function _zerarCreditoParaTestes() { feitas.clear(); fluxoEx = false; }
 
 export async function creditarBoasVindasCom(
   deps: DepsCredito, uid: string, bv: DadosBoasVindas | null | undefined, origem: OrigemCredito,
@@ -67,6 +112,7 @@ export async function creditarBoasVindasCom(
   if (!bv?.pactoEm) return 'sem_pacto';
   if (feitas.has(uid)) return 'ja_feito';
   feitas.add(uid); // já na entrada: duas chamadas ao mesmo tempo não creditam as duas
+  if (origem === 'ex_convidada') fluxoEx = false; // a saída credita: a nova tentativa pode seguir depois
 
   if (bv.fotoUri) await deps.subirFotoPartida(uid, bv.fotoUri);
 

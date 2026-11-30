@@ -26,8 +26,10 @@ import { supabase } from './supabase';
 import { invalidateCache } from './cache';
 import { uploadScanPhoto } from '../store/onboarding';
 import { trackFora } from './mixpanel/MixpanelProvider';
+import { useAcesso } from './acesso';
+import { getUserId } from './currentUser';
 import {
-  creditarBoasVindasCom, PRODUTOS_MAX_CREDITO,
+  creditarBoasVindasCom, marcarFluxoEx, pedidoDasBoasVindas, pendenteSerializado, PRODUTOS_MAX_CREDITO,
   type DadosBoasVindas, type OrigemCredito, type PedidoBoasVindas, type RespostaBoasVindas,
 } from './creditoBoasVindas';
 
@@ -64,6 +66,26 @@ export async function registrarProdutosBoasVindas(ids: string[]) {
   estado.produtosIds = [...new Set(ids)].slice(0, PRODUTOS_MAX_CREDITO);
   estado.produtos = estado.produtosIds.length;
   await atualizarCompraPendente({ boasVindas: { ...estado } });
+  await guardarPendenteDaExConvidada();
+}
+
+/**
+ * Ex-convidada (já tem conta, não passa pelo cadastro): a partir do pacto, o crédito fica
+ * gravado no aparelho como PENDENTE (`boas_vindas_pendente`, com os ids dos produtos). A saída
+ * das boas-vindas credita e apaga; se o app fechar antes, a próxima abertura credita pelo
+ * `estadoCartas`, uma vez só (o servidor recusa a 2ª com `ja_recebeu`). Na mesma abertura, a nova
+ * tentativa espera a saída (`fluxoExAberto`). Nunca lança.
+ */
+async function guardarPendenteDaExConvidada() {
+  try {
+    if (!estado.pactoEm || !useAcesso.getState().boasVindasEx) return;
+    const uid = await getUserId();
+    if (!uid) return;
+    marcarFluxoEx(true);
+    await AsyncStorage.setItem(BOAS_VINDAS_PENDENTE, pendenteSerializado(uid, pedidoDasBoasVindas(estado), true));
+  } catch (e) {
+    console.warn('[boasVindas] pendente da ex-convidada não gravou:', e);
+  }
 }
 
 /** Tela 3: guarda a foto de partida (JPEG em base64, já reduzida). */
@@ -87,6 +109,7 @@ export async function registrarFotoPartida(base64: string): Promise<string | nul
 export async function selarPacto() {
   estado.pactoEm = new Date().toISOString();
   await atualizarCompraPendente({ boasVindas: { ...estado } });
+  await guardarPendenteDaExConvidada();
 }
 
 /**
@@ -112,8 +135,7 @@ async function usarComoFotoDePerfil(uid: string, base64: string) {
 /** Pendente de crédito (sem rede): `{ uid, produtos_ids }` (app novo) ou `{ uid, produtos }`.
  *  `cartasServidor.estadoCartas` tenta de novo. */
 async function guardarPendente(p: { uid: string; pedido: PedidoBoasVindas }) {
-  const { acao: _, ...resto } = p.pedido;
-  await AsyncStorage.setItem(BOAS_VINDAS_PENDENTE, JSON.stringify({ uid: p.uid, ...resto })).catch(() => {});
+  await AsyncStorage.setItem(BOAS_VINDAS_PENDENTE, pendenteSerializado(p.uid, p.pedido)).catch(() => {});
 }
 
 async function subirFotoPartida(uid: string, fotoUri: string) {

@@ -25,6 +25,7 @@ import { getRoutineHistory, type RoutinePeriod } from './routineProgress';
 import { useCachedQuery, invalidateCache, writeCache, peekCache } from './cache';
 import { getUserId, useUserId } from './currentUser';
 import { trackFora } from './mixpanel/MixpanelProvider';
+import { deveReenviarPendente, lerPendenteBoasVindas } from './creditoBoasVindas';
 import { perfilNivelSequencia } from './mixpanel/perfil';
 import { ajustarMedalhas } from './niveis';
 import { t, emIngles, horaEn, MESES_CURTOS_EN } from './i18n';
@@ -247,18 +248,10 @@ export function estadoCartas(): Promise<EstadoCartas> {
 
 async function buscarEstado(): Promise<EstadoCartas> {
   const pendenteBv = await AsyncStorage.getItem(BOAS_VINDAS_PENDENTE).catch(() => null);
-  // `{ uid, produtos_ids }` (desde 30/nov/2026); `{ uid, produtos }` (pós-compra v2 até a 1.67);
-  // registro antigo = só o uid.
-  let bv: { uid: string; corpo: Record<string, unknown>; n: number } | null = null;
-  if (pendenteBv) {
-    try {
-      const j = pendenteBv.startsWith('{') ? JSON.parse(pendenteBv) : { uid: pendenteBv, produtos: 0 };
-      bv = Array.isArray(j.produtos_ids)
-        ? { uid: String(j.uid), corpo: { produtos_ids: j.produtos_ids }, n: j.produtos_ids.length }
-        : { uid: String(j.uid), corpo: { produtos: Number(j.produtos) || 0 }, n: Number(j.produtos) || 0 };
-    } catch { bv = null; }
-  }
-  if (bv && bv.uid === (await getUserId())) {
+  // Formatos e regra em lib/creditoBoasVindas.ts (`lerPendenteBoasVindas`, `deveReenviarPendente`):
+  // inclui o pendente gravado no PACTO da ex-convidada (app fechado antes da saída).
+  const bv = lerPendenteBoasVindas(pendenteBv);
+  if (deveReenviarPendente(bv, bv ? await getUserId() : null) && bv) {
     try {
       const r = await chamar<{ ok?: boolean; motivo?: string; pontos?: number }>({ acao: 'boas_vindas', ...bv.corpo });
       const { registrarRespostaBoasVindas } = await import('./boasVindas');

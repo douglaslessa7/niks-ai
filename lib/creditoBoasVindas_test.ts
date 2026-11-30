@@ -109,3 +109,95 @@ Deno.test('sem foto de partida: credita igual', async () => {
   assertEquals(await creditarBoasVindasCom(d, 'u1', bv({ fotoUri: null }), 'ex_convidada'), 'creditado');
   assertEquals(d.fotos.length, 0);
 });
+
+// ── Pendente persistido (ex-convidada: app fechado entre o pacto e a saída) ─────────────────
+import {
+  deveReenviarPendente, fluxoExAberto, lerPendenteBoasVindas, marcarFluxoEx, pendenteSerializado,
+} from './creditoBoasVindas.ts';
+
+/** Simula o AsyncStorage + a nova tentativa do `estadoCartas` (lib/cartasServidor.ts). */
+function aparelho() {
+  let guardado: string | null = null;
+  const d = deps();
+  const depsComDisco: DepsCredito = {
+    ...d,
+    chamarCartas: (p) => d.chamarCartas(p), // delega: o teste pode trocar a de `d` depois
+    guardarPendente: async (p) => { guardado = pendenteSerializado(p.uid, p.pedido); },
+    limparPendente: async () => { guardado = null; },
+  };
+  return {
+    d, depsComDisco,
+    get guardado() { return guardado; },
+    pacto(uid: string, dados: DadosBoasVindas) { // o que `selarPacto` grava para a ex-convidada
+      marcarFluxoEx(true);
+      guardado = pendenteSerializado(uid, pedidoDasBoasVindas(dados), true);
+    },
+    async novaTentativa(uidAtual: string | null) { // `buscarEstado` do estadoCartas
+      const p = lerPendenteBoasVindas(guardado);
+      if (!deveReenviarPendente(p, uidAtual) || !p) return false;
+      await d.chamarCartas({ acao: 'boas_vindas', ...p.corpo } as PedidoBoasVindas);
+      guardado = null;
+      return true;
+    },
+    reabrirApp() { _zerarCreditoParaTestes(); }, // memória volta ao começo; o disco fica
+  };
+}
+
+Deno.test('ex-convidada: o pacto grava o pendente com os ids (sobrevive a fechar o app)', () => {
+  _zerarCreditoParaTestes();
+  const a = aparelho();
+  a.pacto('ex', bv());
+  const p = lerPendenteBoasVindas(a.guardado);
+  assertEquals(p, { uid: 'ex', corpo: { produtos_ids: [ID1, ID2] }, n: 2, ex: true });
+});
+
+Deno.test('ex-convidada: app fechado entre o pacto e a saída → a próxima abertura credita, uma vez só', async () => {
+  _zerarCreditoParaTestes();
+  const a = aparelho();
+  a.pacto('ex', bv());
+  a.reabrirApp();
+  assertEquals(fluxoExAberto(), false);
+  assertEquals(await a.novaTentativa('ex'), true);
+  assertEquals(a.d.pedidos, [{ acao: 'boas_vindas', produtos_ids: [ID1, ID2] }]);
+  assertEquals(await a.novaTentativa('ex'), false); // nada mais guardado
+  assertEquals(a.d.pedidos.length, 1);
+});
+
+Deno.test('ex-convidada: na MESMA abertura a nova tentativa espera; a saída credita e apaga o pendente', async () => {
+  _zerarCreditoParaTestes();
+  const a = aparelho();
+  a.pacto('ex', bv());
+  assertEquals(await a.novaTentativa('ex'), false); // ainda no fluxo: não credita antes da hora
+  assertEquals(await creditarBoasVindasCom(a.depsComDisco, 'ex', bv(), 'ex_convidada'), 'creditado');
+  assertEquals(a.guardado, null);
+  assertEquals(await a.novaTentativa('ex'), false);
+  assertEquals(a.d.pedidos.length, 1);
+});
+
+Deno.test('ex-convidada: saída sem rede → pendente normal, que a nova tentativa manda depois', async () => {
+  _zerarCreditoParaTestes();
+  const a = aparelho();
+  a.d.chamarCartas = async () => { throw new Error('sem rede'); };
+  a.pacto('ex', bv());
+  assertEquals(await creditarBoasVindasCom(a.depsComDisco, 'ex', bv(), 'ex_convidada'), 'pendente');
+  assertEquals(lerPendenteBoasVindas(a.guardado)?.ex, false);
+  assertEquals(fluxoExAberto(), false);
+});
+
+Deno.test('pendente de outra conta no aparelho não é enviado', async () => {
+  _zerarCreditoParaTestes();
+  const a = aparelho();
+  a.pacto('ex', bv());
+  a.reabrirApp();
+  assertEquals(await a.novaTentativa('outra'), false);
+  assertEquals(await a.novaTentativa(null), false);
+});
+
+Deno.test('leitura do pendente: formatos antigos e lixo', () => {
+  assertEquals(lerPendenteBoasVindas('u-antigo'), { uid: 'u-antigo', corpo: { produtos: 0 }, n: 0, ex: false });
+  assertEquals(lerPendenteBoasVindas('{"uid":"u","produtos":10}'), { uid: 'u', corpo: { produtos: 7 }, n: 7, ex: false });
+  assertEquals(lerPendenteBoasVindas('{"uid":"u","produtos_ids":["a","a",3,"b"]}'), { uid: 'u', corpo: { produtos_ids: ['a', 'b'] }, n: 2, ex: false });
+  assertEquals(lerPendenteBoasVindas('{quebrado'), null);
+  assertEquals(lerPendenteBoasVindas(null), null);
+  assertEquals(lerPendenteBoasVindas('{"produtos":3}'), null);
+});
