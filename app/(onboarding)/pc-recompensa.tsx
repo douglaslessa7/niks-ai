@@ -16,6 +16,7 @@ import Medalha from '../../components/medalhas/Medalha';
 import { PC, PcBotao, usePcFrame } from '../../components/posCompra/pcKit';
 import { PONTOS_BOAS_VINDAS, pontosDoPacto, pontosDosProdutos, usePosCompraV2 } from '../../lib/posCompraV2';
 import { TABELA_NIVEIS, fracaoNivel, nivelDe } from '../../lib/niveis';
+import { criarAgendaDaTela } from '../../lib/agendaDaTela';
 
 // Pós-compra v2 · tela 9 "Recompensa" (design-handoff/pos-compra-v2/09-recompensa.html).
 // "+<total>" NIKS Points, a medalha do nível atingido (a de verdade do app, components/medalhas),
@@ -101,13 +102,15 @@ export default function PcRecompensa() {
 
   useEffect(() => {
     let foi = false;
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    const depois = (ms: number, fn: () => void) => { timers.push(setTimeout(fn, ms)); };
+    // Timers morrem com a tela: a promessa abaixo pode resolver depois da limpeza.
+    const agenda = criarAgendaDaTela();
+    const depois = agenda.depois;
     prepararSons(['recompensa']);
     const comecar = () => {
       if (foi) return;
       foi = true;
       AccessibilityInfo.isReduceMotionEnabled().then((reduzir) => {
+        if (!agenda.viva()) return; // saiu da tela antes de a promessa resolver
         if (reduzir) {
           for (const v of [numeroIn, conta, legenda, queda, titulo, linha1, linha2, barraBloco, barraV, botao]) v.value = 1;
           // Som não é movimento: com "Reduzir movimento" ele toca uma vez, com a tela já pronta.
@@ -148,7 +151,7 @@ export default function PcRecompensa() {
     };
     const t1 = setTimeout(comecar, 700);
     const sai = navigation.addListener('transitionEnd' as never, () => { clearTimeout(t1); comecar(); });
-    return () => { clearTimeout(t1); timers.forEach(clearTimeout); sai(); };
+    return () => { clearTimeout(t1); agenda.encerrar(); sai(); };
   }, []);
 
   // ── Estilos animados ──
