@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, ActivityIndicator, InteractionManager, TouchableOpacity } from 'react-native';
+import { View, Text, ActivityIndicator, InteractionManager } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { usePlacement, useSuperwallEvents } from 'expo-superwall';
 import type { PaywallResult } from 'expo-superwall';
@@ -37,6 +37,8 @@ import { deveriaPerguntar } from '../../lib/regraCompra';
 import { marcarCompraNestaSessao } from '../../lib/sinalCompra';
 import { registrarAceiteNaCompra } from '../../lib/aceiteTermos';
 import PerguntaAssinatura, { PERGUNTA_ASSINATURA_LIGADA } from '../../components/assinatura/PerguntaAssinatura';
+import ConfirmandoPagamento from '../../components/assinatura/ConfirmandoPagamento';
+import { deveEsperarServidor, esperarConfirmacao, type Confirmando } from '../../lib/esperaCompra';
 
 // 1ª tela depois da compra confirmada: o pós-compra v2 (lib/posCompraV2.ts, 26/nov/2026). A
 // mesma para todas, inclusive a convidada que paga (no paywall dela ou no downsell).
@@ -54,15 +56,10 @@ async function liberarAnaliseCompleta(): Promise<boolean> {
   return true;
 }
 
-// Compra que o aparelho não confirma (correção 2b, 26/nov/2026): o Superwall disse "comprou",
-// mas nem ele nem o RevenueCat confirmam no aparelho. Em vez de voltar ao paywall na hora, a tela
-// "Estamos confirmando seu pagamento" pergunta ao servidor (o webhook da loja chega em ~10 s,
-// função `confirmar-compra`) a cada 3 s, por até 30 s. Não confirmou → "Restaurar compra" e
-// "Voltar aos planos". Eventos: `compra_sem_confirmacao` (o portão não confirmou na hora) e
-// `compra_confirmada` (de onde veio a confirmação).
-const ESPERA_CONFIRMACAO_MS = 30000;
-const INTERVALO_CONFIRMACAO_MS = 3000;
-type Confirmando = null | 'esperando' | 'falhou';
+// Compra que o aparelho não confirma (correção 2b, 26/nov/2026): regra e laço em
+// lib/esperaCompra.ts (o mesmo do cadeado da convidada). Não confirmou em 30 s → "Restaurar
+// compra" e "Voltar aos planos". Eventos: `compra_sem_confirmacao` (o portão não confirmou na
+// hora) e `compra_confirmada` (de onde veio a confirmação).
 type DadosDaCompra = { paywall: string | null; produto: string | null };
 
 /** Propriedades dos eventos de compra a partir do resultado do portão. */
@@ -192,7 +189,7 @@ export default function PaywallSoft() {
     let fonte: string | null = r.fonte;
     if (!ok) track('compra_sem_confirmacao', { ...dadosEvento, ...propsDoPortao(r) });
     // 2b: comprou, o aparelho não confirmou e a compra não é de outra conta → espera o servidor.
-    if (!ok && tipo === 'purchased' && !transferenciaFalhou && !r.tentativas.some((x) => x.outra_conta)) {
+    if (!ok && deveEsperarServidor({ tipo, transferenciaFalhou, outraConta: r.tentativas.some((x) => x.outra_conta) })) {
       const espera = await esperarConfirmacaoDoServidor();
       if (espera.ok) {
         ok = true;
@@ -254,25 +251,13 @@ export default function PaywallSoft() {
   // 2b: "Estamos confirmando seu pagamento". A cada 3 s, por até 30 s: o servidor (webhook da
   // loja com o id deste aparelho; com conta, ele também liga a compra) e o portão de sempre
   // (o Superwall pode ficar ativo nesse meio-tempo). Nunca libera por tempo: só por confirmação.
-  const esperarConfirmacaoDoServidor = async (): Promise<{ ok: boolean; fonte: string | null; ms: number; consultas: number; servidorRespondeu: boolean }> => {
+  const esperarConfirmacaoDoServidor = () => {
     setConfirmando('esperando');
-    const inicio = Date.now();
-    let consultas = 0;
-    let servidorRespondeu = false;
-    while (Date.now() - inicio < ESPERA_CONFIRMACAO_MS && telaViva.current) {
-      consultas++;
-      const [srv, portao] = await Promise.all([compraRecenteNoServidor('compra'), conferirPortao()]);
-      if (srv) servidorRespondeu = true;
-      if (portao.confirmado) return { ok: true, fonte: 'portao_na_espera', ms: Date.now() - inicio, consultas, servidorRespondeu };
-      // Sem conta: a compra saiu deste aparelho há pouco. Com conta: ela já é assinante.
-      if (srv?.confirmado && (srv.assinante === undefined || srv.assinante)) {
-        return { ok: true, fonte: 'servidor', ms: Date.now() - inicio, consultas, servidorRespondeu };
-      }
-      const resta = ESPERA_CONFIRMACAO_MS - (Date.now() - inicio);
-      if (resta <= 0) break;
-      await new Promise((res) => setTimeout(res, Math.min(INTERVALO_CONFIRMACAO_MS, resta)));
-    }
-    return { ok: false, fonte: null, ms: Date.now() - inicio, consultas, servidorRespondeu };
+    return esperarConfirmacao({
+      servidor: () => compraRecenteNoServidor('compra'),
+      portao: () => conferirPortao(),
+      viva: () => telaViva.current,
+    });
   };
 
   // Depois dos 30 s sem confirmação.
@@ -495,29 +480,12 @@ export default function PaywallSoft() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 }}>
-      {confirmando === 'esperando' ? (
-        <>
-          <ActivityIndicator color={OB.pink} />
-          <Text style={{ marginTop: 24, fontSize: 20, lineHeight: 26, fontWeight: '700', color: OB.ink, textAlign: 'center' }}>
-            {t('Estamos confirmando seu pagamento')}
-          </Text>
-          <Text style={{ marginTop: 8, fontSize: 16, lineHeight: 22, color: OB.sub, textAlign: 'center' }}>
-            {t('Isso costuma levar alguns segundos.')}
-          </Text>
-        </>
-      ) : confirmando === 'falhou' ? (
-        <>
-          <Text style={{ fontSize: 20, lineHeight: 26, fontWeight: '700', color: OB.ink, textAlign: 'center' }}>
-            {t('Ainda não recebemos a confirmação da Apple')}
-          </Text>
-          <Text style={{ marginTop: 8, marginBottom: 28, fontSize: 16, lineHeight: 22, color: OB.sub, textAlign: 'center' }}>
-            {t('Se o valor já foi cobrado, toque em "Restaurar compra". Você não paga de novo.')}
-          </Text>
-          <ObPillButton label={t('Restaurar compra')} onPress={restaurarDepoisDaEspera} />
-          <TouchableOpacity onPress={voltarAosPlanos} activeOpacity={0.7} style={{ marginTop: 18, paddingVertical: 8, paddingHorizontal: 16 }}>
-            <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '600', color: OB.sub, textAlign: 'center' }}>{t('Voltar aos planos')}</Text>
-          </TouchableOpacity>
-        </>
+      {confirmando ? (
+        <ConfirmandoPagamento
+          estado={confirmando}
+          onRestaurar={restaurarDepoisDaEspera}
+          secundario={{ label: t('Voltar aos planos'), onPress: voltarAosPlanos }}
+        />
       ) : pergunta ? (
         <PerguntaAssinatura onUsar={() => { void usarAssinatura(); }} onAgoraNao={recusarAssinatura} />
       ) : semPaywall ? (
