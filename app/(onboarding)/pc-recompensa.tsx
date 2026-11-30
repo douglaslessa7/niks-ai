@@ -8,6 +8,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { haptics } from '../../lib/haptics';
+import { prepararSons, tocar } from '../../lib/sons';
 import { t } from '../../lib/i18n';
 import { BvScreen } from '../../components/boasVindas/kit';
 import { Confete, Odometro } from '../../components/boasVindas/comemoracao';
@@ -101,12 +102,16 @@ export default function PcRecompensa() {
     let foi = false;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const depois = (ms: number, fn: () => void) => { timers.push(setTimeout(fn, ms)); };
+    prepararSons(['recompensa']);
     const comecar = () => {
       if (foi) return;
       foi = true;
       AccessibilityInfo.isReduceMotionEnabled().then((reduzir) => {
         if (reduzir) {
           for (const v of [numeroIn, conta, legenda, queda, titulo, linha1, linha2, barraBloco, barraV, botao]) v.value = 1;
+          // Som não é movimento: com "Reduzir movimento" ele toca uma vez, com a tela já pronta.
+          haptics.success();
+          tocar('recompensa');
           return;
         }
         // 0 — número
@@ -121,6 +126,7 @@ export default function PcRecompensa() {
         queda.value = withDelay(T_MEDALHA, withTiming(1, { duration: 500, easing: SAI }));
         depois(T_POUSO, () => {
           haptics.success();
+          tocar('recompensa'); // som da recompensa no pouso da medalha, junto com a vibração
           setFesta(true);
           onda.value = withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) });
           faiscas.value = withSequence(withTiming(1, { duration: 350 }), withDelay(500, withTiming(0, { duration: 500 })));

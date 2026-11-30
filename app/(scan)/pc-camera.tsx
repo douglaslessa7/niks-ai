@@ -13,9 +13,9 @@
 // "Concluir" (a partir do 1º produto) guarda as imagens e segue para o loading; o lote real
 // só é enviado depois do cadastro. No simulador (sem câmera), o disparador abre a galeria.
 // ─────────────────────────────────────────────────────────────────────────────
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { View, Text, Image, TouchableOpacity, Alert, ActivityIndicator, StyleSheet } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -25,6 +25,7 @@ import Svg, { Path } from 'react-native-svg';
 import Sensivel from '../../components/Sensivel';
 import { useScanConsentGate } from '../../hooks/useScanConsentGate';
 import { haptics } from '../../lib/haptics';
+import { prepararSons, tocar } from '../../lib/sons';
 import { t } from '../../lib/i18n';
 import { MAX_PRODUTOS_LOTE, montarProduto, useLote } from '../../lib/loteProdutos';
 import { ganhouPontos } from '../../lib/pontosAnimacao';
@@ -48,6 +49,9 @@ export default function PcCamera() {
   const [branco, setBranco] = useState(false);
   const [terminando, setTerminando] = useState(false);
 
+  // Modo de áudio dos efeitos (respeita o silencioso, não para a música) a cada foco.
+  useFocusEffect(useCallback(() => { prepararSons(['obturador', 'pontos']); }, []));
+
   const count = produtos.length;
   const cheio = count >= MAX_PRODUTOS_LOTE;
 
@@ -56,7 +60,7 @@ export default function PcCamera() {
       const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9, exif: false });
       return r.canceled ? null : r.assets[0]?.uri ?? null;
     }
-    const foto = await cam.current?.takePictureAsync({ quality: 0.9, base64: false });
+    const foto = await cam.current?.takePictureAsync({ quality: 0.9, base64: false, shutterSound: false });
     return foto?.uri ?? null;
   };
 
@@ -70,7 +74,10 @@ export default function PcCamera() {
 
   const disparar = async () => {
     if (ocupado || cheio || terminando) return;
+    // Obturador: o NOSSO som (lib/sons, respeita o silencioso) junto com a vibração; o do
+    // sistema fica desligado (`shutterSound: false`) para não tocar dois.
     haptics.action();
+    tocar('obturador');
     setOcupado(true);
     try {
       const uri = await fotografar();
