@@ -19,7 +19,7 @@ import { TABELA_NIVEIS, fracaoNivel, nivelDe } from '../../lib/niveis';
 
 // Pós-compra v2 · tela 9 "Recompensa" (design-handoff/pos-compra-v2/09-recompensa.html).
 // "+<total>" NIKS Points, a medalha do nível atingido (a de verdade do app, components/medalhas),
-// "Ponto de partida", o extrato (produtos escaneados × 20 e pacto selado +100) e a barra do nível
+// "Ponto de partida", o extrato (produtos reconhecidos × 20, até 7, e pacto selado +100) e a barra do nível
 // atingido ao próximo, pela curva de verdade (lib/niveis.ts).
 //
 // ANIMAÇÃO (26/nov/2026, pedido do produto: "a animação dessa tela tá muito fraca"). Começa quando
@@ -69,7 +69,8 @@ export default function PcRecompensa() {
   const router = useRouter();
   const navigation = useNavigation();
   const { top, bottom } = usePcFrame();
-  const [{ fotos, semProdutos }] = useState(() => usePosCompraV2.getState());
+  const [{ aceitos, semProdutos }] = useState(() => usePosCompraV2.getState());
+  const fotos = aceitos.length; // produtos reconhecidos e únicos (os que deram ponto)
   const total = pontosDoPacto();
   const nivel = nivelDe(total, TABELA_NIVEIS);
   const fracao = fracaoNivel(total, nivel.piso, nivel.teto);

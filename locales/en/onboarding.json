@@ -1897,5 +1897,11 @@
   "Ainda não recebemos a confirmação da Apple": "We haven't received Apple's confirmation yet",
   "Se o valor já foi cobrado, toque em \"Restaurar compra\". Você não paga de novo.": "If you've already been charged, tap \"Restore purchase\". You won't be charged again.",
   "Restaurar compra": "Restore purchase",
-  "Voltar aos planos": "Back to plans"
+  "Voltar aos planos": "Back to plans",
+  "Você já escaneou esse produto": "You've already scanned this product",
+  "Não reconheci esse produto. Ele entra na sua rotina, mas sem pontos.": "I couldn't recognize this product. It goes into your routine, but without points.",
+  "Esse não parece um produto de skincare para o rosto. Ele entra na sua rotina, sem pontos.": "This doesn't look like a facial skincare product. It goes into your routine, without points.",
+  "Não deu para ler o produto. Toque na foto para tentar de novo.": "Couldn't read the product. Tap the photo to try again.",
+  "Toque na foto para tentar de novo": "Tap the photo to try again",
+  "Lendo o produto…": "Reading the product…"
 }

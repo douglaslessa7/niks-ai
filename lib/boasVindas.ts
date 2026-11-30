@@ -8,7 +8,7 @@
 //   • a FOTO DE PARTIDA (tela 3) — arquivo no cache do app com o prefixo `scan-compra-`,
 //     apagado junto com a foto do scan;
 //   • quando ela SELOU O PACTO (tela 5);
-//   • pós-compra v2: quantos PRODUTOS DE CASA ela fotografou (+20 cada, até 10 — o servidor
+//   • pós-compra v2: quantos PRODUTOS DE CASA ela fotografou (+20 cada, até 7 — o servidor
 //     credita junto com o pacto; ver migration 20261225120000_boas_vindas_produtos).
 // Depois do cadastro, a tela de espera chama `concluirBoasVindas`: a foto vira a Foto do
 // dia 1 (bucket `routine-photos`) e a foto de perfil (`users.foto_home_url`, se ainda não
@@ -29,7 +29,7 @@ import { trackFora } from './mixpanel/MixpanelProvider';
 type Estado = { fotoUri: string | null; pactoEm: string | null; produtos?: number };
 const estado: Estado = { fotoUri: null, pactoEm: null, produtos: 0 };
 /** Limite de produtos pontuados (o mesmo do servidor, `cartas_config.boas_vindas.produtos_max`). */
-const PRODUTOS_MAX = 10;
+const PRODUTOS_MAX = 7;
 /** Lembrete do 1º skincare (tela 7). Por enquanto só visual — ver o README. */
 let lembrete = true;
 
