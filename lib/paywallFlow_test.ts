@@ -16,7 +16,11 @@ import {
   decidirPaywallNaoApareceu,
   downsellPlacementPara,
   ehDownsell,
+  falhasAoApresentar,
+  falhouAoCarregar,
+  MAX_FALHAS_SEGUIDAS,
   placementDeReferencia,
+  registrarFalha,
   requestDownsell,
   subscribeDownsellRequest,
 } from './paywallFlow.ts';
@@ -43,11 +47,17 @@ function novaTela(convidada: boolean) {
     telaPosCompra: null as string | null,
     idasAoCadastro: 0,
     downsellDaConvidada: null as string | null,
+    /** `falhasRef`, `falhouAoCarregarRef`, `semPaywall` e `ultimoPlacement` da tela. */
+    falhas: 0,
+    falhouCarregar: false,
+    semPaywall: false,
+    ultimo: null as string | null,
   };
   const base = () => placementDeReferencia({ convidada, downsellDaConvidada: t.downsellDaConvidada });
   // `present()`: marca o downsell da convidada antes de pedir.
   const present = (placement: string) => {
     if (convidada && ehDownsell(placement)) t.downsellDaConvidada = placement;
+    t.ultimo = placement;
     t.pedidos.push(placement);
   };
   const irAoCadastro = () => {
@@ -60,9 +70,12 @@ function novaTela(convidada: boolean) {
     t,
     abrir: () => present(base()),
     /** onDismiss do Superwall. */
-    fechar(resultado: string | null, paywallVisto: string | null) {
-      const a = decidirAoFechar({ resultado, paywallVisto, convidada, convidadaViuDownsell: t.downsellDaConvidada !== null });
-      if (a.tipo === 'pos_compra') { t.destino = 'pos_compra'; t.compra = a.compra; t.telaPosCompra = INICIO_DO_POS_COMPRA; }
+    fechar(resultado: string | null, paywallVisto: string | null, closeReason: string | null = null) {
+      t.falhouCarregar = falhouAoCarregar(closeReason);
+      const a = decidirAoFechar({ resultado, closeReason, paywallVisto, convidada, convidadaViuDownsell: t.downsellDaConvidada !== null });
+      if (a.tipo !== 'nao_apareceu') t.falhas = 0;
+      if (a.tipo === 'nao_apareceu') tela.naoApareceu(t.ultimo ?? base());
+      else if (a.tipo === 'pos_compra') { t.destino = 'pos_compra'; t.compra = a.compra; t.telaPosCompra = INICIO_DO_POS_COMPRA; }
       else if (a.tipo === 'cadastro_convidada') irAoCadastro();
       else if (a.tipo === 'apresentar') present(a.placement);
       return a;
@@ -77,12 +90,27 @@ function novaTela(convidada: boolean) {
       return p;
     },
     /** onSkip / onError / register que lança. */
-    naoApareceu() {
+    naoApareceu(placement: string = base()): 'cadastro_convidada' | 'tentar_de_novo' | 'parado' {
       const d = decidirPaywallNaoApareceu({ convidada, convidadaViuDownsell: t.downsellDaConvidada !== null });
       if (d === 'cadastro_convidada') { irAoCadastro(); return d; }
+      const f = registrarFalha(t.falhas);
+      t.falhas = f.falhas;
+      if (f.parar) { t.semPaywall = true; return 'parado'; }
       // 1.67 (3): o paywall de referência, para todas (nunca o downsell).
-      present(base());
+      present(placement);
       return d;
+    },
+    /** onPresent do Superwall. */
+    apresentou() {
+      t.falhas = falhasAoApresentar(t.falhas, t.falhouCarregar);
+      t.semPaywall = false;
+    },
+    /** Botão "Tentar de novo". */
+    tentarDeNovo() {
+      t.falhas = 0;
+      t.falhouCarregar = false;
+      t.semPaywall = false;
+      present(base());
     },
   };
   return tela;
@@ -371,4 +399,84 @@ Deno.test('P2-d) convidada que pagou: cadastro abre como "pagou" e manda a compr
   // Quem não pagou: cadastro de convidada, sem transferir nada.
   assertEquals(aberturaDoCadastro(null, true), 'convidada');
   assertEquals(transferirNoCadastro(null), undefined);
+});
+
+// ── Página do paywall que não carrega (`webViewFailedToLoad`, varredura 01/dez/2026) ──
+// Antes: o fechamento por falha de carregamento era um "X", o paywall reabria na hora e o
+// `onPresent` zerava as falhas — 17 usuárias em loop (até 643 reaberturas), nenhuma compra.
+Deno.test('webViewFailedToLoad: 3 seguidas → "Tentar de novo", sem loop e sem gastar o downsell', () => {
+  const tela = novaTela(false);
+  tela.abrir();
+  for (let i = 1; i <= 10; i++) {
+    if (tela.t.semPaywall) break;
+    tela.apresentou(); // onPresent vem ANTES da falha de carregamento
+    const a = tela.fechar(null, OG_149, 'webViewFailedToLoad');
+    assertEquals(a, { tipo: 'nao_apareceu' });
+  }
+  assertEquals(tela.t.semPaywall, true, 'mostra "Não conseguimos carregar agora"');
+  assertEquals(tela.t.falhas, MAX_FALHAS_SEGUIDAS);
+  // abertura + 2 novas tentativas; a 3ª falha para (antes: pedia sem fim)
+  assertEquals(tela.t.pedidos, ['paywall_onboarding', 'paywall_onboarding', 'paywall_onboarding']);
+  assertEquals(vezesDownsell(tela.t.pedidos), 0, 'não carregar não é recusa: o downsell fica guardado');
+  // "Tentar de novo": zera e pede de novo; carregou e ela fechou no X → downsell, como sempre.
+  tela.tentarDeNovo();
+  assertEquals(tela.t.semPaywall, false);
+  tela.apresentou();
+  assertEquals(tela.fechar('declined', OG_149, 'manualClose'), { tipo: 'apresentar', placement: 'paywall_downsell_149' });
+  assertEquals(tela.t.falhas, 0);
+});
+
+Deno.test('webViewFailedToLoad: carregar no meio zera a sequência; a falha refaz o placement que falhou', () => {
+  const tela = novaTela(false);
+  tela.abrir();
+  tela.apresentou();
+  tela.fechar(null, OG_149, 'webViewFailedToLoad');
+  tela.apresentou();
+  tela.fechar(null, OG_149, 'webViewFailedToLoad');
+  assertEquals(tela.t.falhas, 2);
+  // Abriu e carregou: ela fecha no X → downsell. A sequência de falhas recomeça.
+  tela.apresentou();
+  tela.fechar('declined', OG_149, 'manualClose');
+  assertEquals(tela.t.falhas, 0);
+  // O downsell não carrega: pede o MESMO downsell de novo (não volta ao paywall normal).
+  tela.apresentou();
+  tela.fechar(null, DOWNSELL_149, 'webViewFailedToLoad');
+  assertEquals(tela.t.pedidos.at(-1), 'paywall_downsell_149');
+  assertEquals(tela.t.semPaywall, false);
+});
+
+Deno.test('webViewFailedToLoad: compra e convidada', () => {
+  // Compra vence qualquer closeReason.
+  const t1 = novaTela(false);
+  t1.abrir();
+  assertEquals(t1.fechar('purchased', OG_149, 'webViewFailedToLoad'), { tipo: 'pos_compra', compra: 'purchased' });
+  // Convidada cujo downsell não carrega: cadastro de convidada (como o downsell que não aparece).
+  const t2 = novaTela(true);
+  t2.abrir();
+  t2.fechar('declined', NOVO_CONVIDADA);
+  t2.apresentou();
+  t2.fechar(null, DOWNSELL_149, 'webViewFailedToLoad');
+  assertEquals(t2.t.destino, 'cadastro_convidada');
+  // Convidada cujo paywall_convidada não carrega: tenta de novo o paywall dela, nunca o downsell.
+  const t3 = novaTela(true);
+  t3.abrir();
+  t3.apresentou();
+  t3.fechar(null, NOVO_CONVIDADA, 'webViewFailedToLoad');
+  assertEquals(t3.t.pedidos, ['paywall_convidada', 'paywall_convidada']);
+  // Supressão esquecida (dismiss do cupom que falhou em silêncio) não engole a falha.
+  const t4 = novaTela(false);
+  t4.abrir();
+  armSuppressReapresentar();
+  assertEquals(t4.fechar(null, OG_149, 'webViewFailedToLoad'), { tipo: 'nao_apareceu' });
+  assertEquals(consumeSuppressReapresentar(), false);
+});
+
+Deno.test('contador de falhas (puro)', () => {
+  assertEquals(registrarFalha(0), { falhas: 1, parar: false });
+  assertEquals(registrarFalha(2), { falhas: 3, parar: true });
+  assertEquals(falhasAoApresentar(2, true), 2);
+  assertEquals(falhasAoApresentar(2, false), 0);
+  assertEquals(falhouAoCarregar('webViewFailedToLoad'), true);
+  assertEquals(falhouAoCarregar('manualClose'), false);
+  assertEquals(falhouAoCarregar(null), false);
 });

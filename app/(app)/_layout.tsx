@@ -720,7 +720,9 @@ export default function AppLayout() {
           no push dele. Irmão da navbar pelo mesmo motivo: fica por cima de qualquer aba. */}
       {!showCoachMarks && !showProdutosCoachMarks && !guiaAtiva && !tutorialGruposAtivo && <AvisoLote />}
       {/* Cortesia de boas-vindas (26/nov/2026): "Seus 100 NIKS Points chegaram" — components/AvisoCortesia.tsx */}
-      {!showCoachMarks && !showProdutosCoachMarks && !guiaAtiva && !tutorialGruposAtivo && <AvisoCortesia />}
+      {/* Sempre montado (01/dez/2026): desmontar a cada troca destas flags fazia o aviso vibrar e
+          contar `cortesia_aviso_visto` de novo a cada ~3 s. Agora só esconde. */}
+      <AvisoCortesia oculto={!!(showCoachMarks || showProdutosCoachMarks || guiaAtiva || tutorialGruposAtivo)} />
       {/* Convite de grupo aberto pelo link (lib/convitePendente.ts): só depois do guard. */}
       {!showCoachMarks && !showProdutosCoachMarks && !guiaAtiva && !tutorialGruposAtivo && <ConvitePendente />}
       {/* Toque em qualquer push (inclusive o que abriu o app) → lib/pushToque.ts. Fora do

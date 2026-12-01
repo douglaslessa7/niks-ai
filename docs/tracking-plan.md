@@ -1,7 +1,7 @@
 # Plano de tracking — Mixpanel (NIKS)
 
 > Fonte única de quais eventos o app manda ao Mixpanel. **Mudou um evento no código, mude aqui.**
-> Última atualização: 01/dez/2026 (propriedades de diagnóstico em erro_tela, transaction_failed, scan_failed, lote_erro e sos_erro — ver docs/bugs-2026-12-01.md).
+> Última atualização: 01/dez/2026 (propriedades de diagnóstico em erro_tela, transaction_failed, scan_failed, lote_erro e sos_erro — ver docs/bugs-2026-12-01.md; 2ª rodada: `bv_tela_vista` só no foco, `compra_confirmada.primeira`, `webViewFailedToLoad` e os eventos que faltavam no plano — ver docs/varredura-2026-12-01.md).
 
 ## Compras e assinaturas: Superwall (principal). RevenueCat: configurado como reserva no portão de acesso; não remover sem decisão
 
@@ -99,7 +99,13 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 
 | Evento | Quando dispara | Propriedades | Arquivo |
 |---|---|---|---|
-| `bv_tela_vista` | Cada tela `bv-*` (único evento de visualização) | `tela` (pathname), `numero` (1–8), `nome`, `dor` (telas 2 e 4) | `components/boasVindas/kit.tsx` |
+| `bv_tela_vista` | Cada tela das boas-vindas e do pós-compra v2 (`BvScreen`) **ao ganhar foco** (único evento de visualização). ⚠️ Até a 1.67, o evento dependia do `usePathname()` global: toda `BvScreen` ainda montada na pilha disparava de novo a cada navegação, com a rota nova. Resultado: 72% de cópias, e eventos com `tela = /home`, `/protocolo`… sem `numero`. Desde a 1.68, a rota é a da montagem da tela e sai 1× por foco. Para dados anteriores, contar usuárias únicas por `tela` | `tela` (pathname), `numero` (1–8; 101–112 no pós-compra v2), `nome`, `dor` (telas 2 e 4) | `components/boasVindas/kit.tsx` |
+| `bv_exclusivo_vista` | Cada página do carrossel "Exclusivos" do pós-compra v2 | `pagina`, `fluxo: 'pos_compra_v2'` | `app/(onboarding)/pc-exclusivos.tsx` |
+| `boas_vindas_sequencia` | "Sequência" do pós-compra v2 concluída | `fluxo`, `lembrete` (ligou o lembrete diário) | `app/(onboarding)/pc-sequencia.tsx` |
+| `boas_vindas_dicas` / `boas_vindas_aviso_scan` | Liga ou desliga, na "Rotina pronta", as dicas / o aviso para escanear | `ativo` | `app/(onboarding)/pc-rotina-pronta.tsx` |
+| `boas_vindas_creditada` | O servidor creditou os NIKS Points das boas-vindas (uma vez por conta) | `pontos`, `produtos` (escaneados no pós-compra), `origem` (ex.: `tela_espera`) | `lib/boasVindas.ts` |
+| `boas_vindas_recusada` | O servidor recusou o crédito | `motivo`: `ja_recebeu` (trava contra crédito em dobro) \| `conta_antiga` \| …, `produtos`, `origem` | `lib/boasVindas.ts` |
+| `produtos_casa_descartados` | A fila de produtos de casa (pós-compra) foi descartada sem enviar | `motivo`: `outra_conta` \| `vencida`, `tentativas` (vencida) | `lib/filaProdutosCasa.ts` |
 | `boas_vindas_foto` | Foto tirada ou pulada | `tirou` | `bv-foto.tsx` |
 | `boas_vindas_pacto` | Pacto selado | `selado_em` | `bv-pacto.tsx` |
 | `boas_vindas_lembrete` | Liga/desliga lembrete | `ativo` | `bv-sequencia.tsx` |
@@ -141,6 +147,19 @@ Todos os eventos desta tabela, exceto os de cupom e de pergunta, saem de `lib/mi
 > **Conversão do trial em pago NÃO sai do app:** ela acontece na renovação, na Apple, sem o app aberto, e o SDK do Superwall não emite evento para isso (o `subscriptionStart` é a compra paga direta, não a conversão). Vem dos eventos `sw_*` do servidor do Superwall (seção abaixo).
 >
 > ⚠️ Até 25/nov/2026, `paywall_viewed` saía do corpo da `paywall-soft` (a cada render, inflado) com `screen: 'soft'`, e havia eventos `purchase_*` (com `plan`) que nunca dispararam. Comparar períodos com cuidado.
+
+#### Confirmação da compra (fora do `superwallBridge`)
+
+Depois do "comprou" do Superwall, o portão (`lib/subscriptionGate.ts`) e o servidor confirmam a compra. Estes eventos saem das telas, não da ponte.
+
+| Evento | Quando dispara | Propriedades | Arquivo |
+|---|---|---|---|
+| `compra_confirmada` | Compra ou restauração confirmada (paywall, cadastro, reabertura do app, cadeado da convidada). **Sai mais de uma vez para a mesma compra**: o portão confirma de novo, por exemplo na reabertura. Compras novas = `primeira = true` | `primeira` (1.68+: `true` só no 1º deste aparelho/instalação, `false` nos seguintes), `tipo` (`purchased` \| `restored` \| `retomada` \| `cadastro`; no cadeado: `compra` \| `restaurar`), `fonte` (`portao` \| `servidor` \| `sinal` \| …), `com_sessao`, `tentativas`, `ms_total`, `paywall`, `produto`, `placement`, `origem: 'cadeado'`, `servidor_compra` | todas por `lib/mixpanel/compraConfirmada.ts`: `paywall-soft.tsx`, `signup.tsx`, `app/index.tsx`, `components/trava/AvisoCadeado.tsx` |
+| `compra_sem_confirmacao` | O Superwall disse que comprou, mas o portão e o servidor não confirmaram | `tipo`, `fonte: null`, `com_sessao`, `servidor`, `servidor_compra`, `servidor_ligada` | `signup.tsx`, `app/index.tsx`, `paywall-soft.tsx` |
+| `compra_confirmacao_esgotada` | 30 s esperando a confirmação sem resposta: mostra "Restaurar compra" / "Voltar aos planos" | paywall + `ms_espera`, `consultas`, `servidor_respondeu` | `paywall-soft.tsx` |
+| `compra_confirmacao_voltou` | Tocou em "Voltar aos planos" depois da espera | — | `paywall-soft.tsx` |
+
+> **Página do paywall que não carrega (1.68+):** um `paywall_closed` com `close_reason = webViewFailedToLoad` conta como "não apareceu". Na 3ª seguida, a tela mostra "Não conseguimos carregar agora / Tentar de novo" (`Screen Viewed` continua "Paywall") em vez de reabrir em loop. Até a 1.67 reabria sem fim (varredura de 01/dez: 17 usuárias, até 643 reaberturas). Para conferir: `paywall_closed` com `webViewFailedToLoad`, no máximo 3 seguidos por usuária.
 
 ### Convidada
 
@@ -187,6 +206,9 @@ Todos os eventos desta tabela, exceto os de cupom e de pergunta, saem de `lib/mi
 | `carta_raspada` | Carta raspada | `pontos`, `rara`, `origem`, `tipo` | `lib/cartasServidor.ts` |
 | `nivel_subiu` | Subiu de nível ao raspar | `nivel`, `origem` | `lib/cartasServidor.ts` |
 | `semana1_recompensa` | Recompensa da 1ª semana | `dia`, `tipo`, `fallback` | `lib/cartasServidor.ts` |
+| `cortesia_aviso_visto` | Aviso "Seus 100 NIKS Points chegaram" apareceu (cortesia de 26/nov). 1.68+: 1× por conta por sessão do app; até a 1.67 repetia a cada remontagem do aviso, até 68× | `pontos` | `components/AvisoCortesia.tsx` |
+| `cortesia_aberta` | Tocou em "Ver" no aviso ou no push da cortesia → Caminhada | `origem`: `aviso` \| `push` | `components/AvisoCortesia.tsx` |
+| `cortesia_dispensada` | Deslizou o aviso para cima | — | `components/AvisoCortesia.tsx` |
 
 ### Chat (NIKS)
 

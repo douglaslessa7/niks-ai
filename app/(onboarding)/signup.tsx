@@ -16,6 +16,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useAppStore } from '../../store/onboarding';
 import { supabase } from '../../lib/supabase';
 import { useMixpanel } from '../../lib/mixpanel/MixpanelProvider';
+import { enviarCompraConfirmada } from '../../lib/mixpanel/compraConfirmada';
 import { atualizarCompraPendente } from '../../lib/compraPendente';
 import { attributeCouponIfAny } from '../../lib/couponAttribution';
 import { avisarTransferenciaFalhou, comTetoRc, confirmPremium, ensureAnonymousRevenueCat } from '../../lib/subscriptionGate';
@@ -128,10 +129,12 @@ export default function Signup() {
       if (!ok && compraNestaSessao.current && !transferenciaFalhou) {
         const srv = await compraRecenteNoServidor(transferirNoCadastro(compraNestaSessao.current));
         ok = srv?.assinante === true;
-        track(ok ? 'compra_confirmada' : 'compra_sem_confirmacao', {
+        const props = {
           tipo: 'cadastro', fonte: ok ? 'servidor' : null, com_sessao: true,
           servidor: srv?.assinante ?? null, servidor_compra: srv?.confirmado ?? null, servidor_ligada: srv?.ligada ?? null,
-        });
+        };
+        if (ok) enviarCompraConfirmada(props, track);
+        else track('compra_sem_confirmacao', props);
       }
       if (!ok && grupoDaConvidada.current) {
         track('convidada_conta_criada', { grupo_id: grupoDaConvidada.current });
@@ -178,6 +181,44 @@ export default function Signup() {
     const r = await entrarNoGrupoGuardado();
     if (r && 'grupoId' in r) grupoDaConvidada.current = r.grupoId;
     else if (r) Alert.alert(t(mensagemDoCodigo(r.motivo)));
+  };
+
+  // Cadastro em dobro (varredura 01/dez/2026: 36 usuárias, 9% dos cadastros, com
+  // `signup_completed` duas vezes ~10 s uma da outra). O `loading` do useAuth só cobre o login;
+  // durante o logIn/restore do RevenueCat (teto de 30 s) os botões voltavam a funcionar, ela
+  // tocava de novo e `salvarConta` + `finishOnboarding` rodavam duas vezes.
+  // • `entrandoRef`: trava de Apple/Google do toque até a navegação (só solta se não navegou:
+  //   cancelou o login ou deu erro). `entrando` mostra o spinner o tempo todo.
+  // • `contaConcluida`: `salvarConta` + `finishOnboarding` uma vez só, em qualquer caminho
+  //   (Apple, Google, e-mail). Se falhar no meio, solta para ela poder tentar de novo.
+  const entrandoRef = useRef(false);
+  const [entrando, setEntrando] = useState(false);
+  const contaConcluida = useRef(false);
+  const concluirComConta = async (userId: string) => {
+    if (contaConcluida.current) return;
+    contaConcluida.current = true;
+    try {
+      await salvarConta(userId);
+      await finishOnboarding();
+    } catch (e) {
+      contaConcluida.current = false;
+      throw e;
+    }
+  };
+  /** Roda o login social com a trava; `fn` devolve true quando navegou. */
+  const comTrava = async (fn: () => Promise<boolean>) => {
+    if (entrandoRef.current) return;
+    entrandoRef.current = true;
+    setEntrando(true);
+    let navegou = false;
+    try {
+      navegou = await fn();
+    } finally {
+      if (!navegou) {
+        entrandoRef.current = false;
+        setEntrando(false);
+      }
+    }
   };
 
   // Só conta como "viu o cadastro" depois da trava liberar.
@@ -256,8 +297,7 @@ export default function Signup() {
           identify(data.session.user.id);
           track('signup_completed', { method: 'email' });
           atualizarNomePerfil(useAppStore.getState().pendingName);
-          await salvarConta(data.session.user.id);
-          await finishOnboarding();
+          await concluirComConta(data.session.user.id);
         }
       }
     } catch (error: any) {
@@ -284,11 +324,11 @@ export default function Signup() {
     setEmail(''); setPassword(''); setStep('email');
   };
 
-  const handleAppleSignIn = async () => {
+  const handleAppleSignIn = () => comTrava(async () => {
     haptics.action();
     try {
       const data = await signInWithApple();
-      if (!data) return;
+      if (!data) return false;
       if (data.user?.id) {
         try {
           await comTetoRc(Purchases.logIn(data.user.id));
@@ -299,16 +339,17 @@ export default function Signup() {
         identify(data.user.id);
         track('signup_completed', { method: 'apple' });
         atualizarNomePerfil(useAppStore.getState().pendingName);
-        await salvarConta(data.user.id);
         // Só com conta criada (antes ia para a home mesmo sem `user.id`).
-        await finishOnboarding();
+        await concluirComConta(data.user.id);
+        return true;
       }
     } catch (error: any) {
       Alert.alert(t('Erro'), error?.message ?? t('Tente novamente.'));
     }
-  };
+    return false;
+  });
 
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = () => comTrava(async () => {
     haptics.action();
     try {
       const session = await signInWithGoogle();
@@ -322,14 +363,15 @@ export default function Signup() {
         identify(session.user.id);
         track('signup_completed', { method: 'google' });
         atualizarNomePerfil(useAppStore.getState().pendingName);
-        await salvarConta(session.user.id);
         // Só com conta criada (antes ia para a home mesmo sem sessão).
-        await finishOnboarding();
+        await concluirComConta(session.user.id);
+        return true;
       }
     } catch (error: any) {
       Alert.alert(t('Erro'), JSON.stringify(error));
     }
-  };
+    return false;
+  });
 
   const emailActive = email.trim().length > 0;
   const passwordActive = password.trim().length > 0;
@@ -430,12 +472,12 @@ export default function Signup() {
                   <TouchableOpacity
                     onPress={handleAppleSignIn}
                     activeOpacity={0.85}
-                    disabled={loading}
+                    disabled={loading || entrando}
                     style={[wide, {
                       backgroundColor: OB.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
                     }]}
                   >
-                    {loading ? <ActivityIndicator color="#FFFFFF" /> : (
+                    {loading || entrando ? <ActivityIndicator color="#FFFFFF" /> : (
                       <>
                         <Svg width={20} height={20} viewBox="0 0 24 24">
                           <Path d="M17.05 12.04c-.03-2.71 2.21-4.01 2.31-4.07-1.26-1.84-3.22-2.09-3.92-2.12-1.67-.17-3.26 1-4.11 1-.86 0-2.17-.98-3.57-.95-1.84.03-3.54 1.07-4.49 2.71-1.92 3.33-.49 8.25 1.38 10.96.91 1.32 2 2.8 3.4 2.75 1.37-.06 1.89-.88 3.54-.88 1.65 0 2.12.88 3.57.85 1.47-.03 2.4-1.35 3.3-2.68 1.04-1.54 1.47-3.04 1.49-3.12-.03-.01-2.87-1.1-2.9-4.36zM14.5 4.27c.75-.91 1.26-2.17 1.12-3.43-1.08.04-2.39.72-3.17 1.62-.7.8-1.31 2.08-1.15 3.32 1.21.09 2.45-.61 3.2-1.51z" fill="#FFFFFF" />
@@ -448,12 +490,12 @@ export default function Signup() {
                 <TouchableOpacity
                   onPress={handleGoogleSignIn}
                   activeOpacity={0.85}
-                  disabled={loading}
+                  disabled={loading || entrando}
                   style={[wide, {
                     backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12,
                   }]}
                 >
-                  {loading ? <ActivityIndicator color={OB.ink} /> : (
+                  {loading || entrando ? <ActivityIndicator color={OB.ink} /> : (
                     <>
                       <Svg width={20} height={20} viewBox="0 0 48 48">
                         <Path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />

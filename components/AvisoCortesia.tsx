@@ -9,6 +9,10 @@
 //   · Toque no PUSH da cortesia (`data.type === 'boas_vindas_cortesia'`) → abre a Caminhada e
 //     marca como visto (o roteador único é lib/pushToque.ts).
 // Mesmo visual do aviso do lote (components/rotina/AvisoLote.tsx), no layout do (app).
+//   · 01/dez/2026 (varredura): fica SEMPRE montado; o layout esconde por `oculto` (coach marks,
+//     guia, tutorial dos Grupos). Antes o layout desmontava e montava de novo a cada troca
+//     dessas flags: o `mostrou` zerava e o aviso vibrava e mandava `cortesia_aviso_visto` a
+//     cada ~3 s (até 68 vezes para uma usuária). O "já mostrou" agora é do módulo, por conta.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, Animated, Easing, AppState, PanResponder, Image } from 'react-native';
@@ -27,6 +31,9 @@ const LOGO = require('../assets/home/score-logo-pink.png');
 
 type Cortesia = { pontos: number; vista: boolean } | null;
 
+/** Contas para quem o aviso já apareceu nesta sessão do app (vibração e evento uma vez só). */
+const jaMostrou = new Set<string>();
+
 async function lerCortesia(): Promise<Cortesia> {
   const { data, error } = await supabase.rpc('minha_cortesia');
   if (error) throw error;
@@ -38,13 +45,12 @@ async function marcarVista(): Promise<void> {
   if (error) console.warn('[AvisoCortesia] não marcou como vista:', error.message);
 }
 
-export default function AvisoCortesia() {
+export default function AvisoCortesia({ oculto = false }: { oculto?: boolean }) {
   const router = useRouter();
   const palco = usePalco();
   const userId = useUserId();
   const [cortesia, setCortesia] = useState<Cortesia>(null);
   const anim = useRef(new Animated.Value(0)).current;
-  const mostrou = useRef(false);
 
   const conferir = useCallback(async () => {
     if (!userId) return;
@@ -69,11 +75,11 @@ export default function AvisoCortesia() {
   // Toque no push da cortesia (inclusive o que abriu o app do zero).
   useEffect(() => registrarToque('boas_vindas_cortesia', () => abrirCaminhada('push')), [abrirCaminhada]);
 
-  const visivel = !!cortesia && !cortesia.vista;
+  const visivel = !!cortesia && !cortesia.vista && !oculto;
 
   useEffect(() => {
-    if (visivel && !mostrou.current) {
-      mostrou.current = true;
+    if (visivel && userId && !jaMostrou.has(userId)) {
+      jaMostrou.add(userId);
       haptics.action();
       trackFora('cortesia_aviso_visto', { pontos: cortesia?.pontos ?? 100 });
     }

@@ -15,6 +15,7 @@ import ConfirmandoPagamento from '../assinatura/ConfirmandoPagamento';
 import { marcarCompraNestaSessao } from '../../lib/sinalCompra';
 import { useAppStore } from '../../store/onboarding';
 import { trackFora } from '../../lib/mixpanel/MixpanelProvider';
+import { enviarCompraConfirmada } from '../../lib/mixpanel/compraConfirmada';
 import { getUserId } from '../../lib/currentUser';
 import { registrarAceiteNaCompra } from '../../lib/aceiteTermos';
 
@@ -63,7 +64,7 @@ export default function AvisoCadeado() {
   // Confirmado: o mesmo fim de antes (pós-compra v2 da ex-convidada).
   const liberar = async (origemCompra: 'compra' | 'restaurar', fonte: string | null) => {
     setConfirmando(null);
-    trackFora('compra_confirmada', { origem: 'cadeado', tipo: origemCompra, fonte });
+    enviarCompraConfirmada({ origem: 'cadeado', tipo: origemCompra, fonte });
     await marcarCompraNestaSessao(origemCompra);
     // 1.64: o paywall mostra a frase dos Termos — registra o aceite (conta logada).
     if (origemCompra === 'compra') await registrarAceiteNaCompra();
