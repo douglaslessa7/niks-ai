@@ -33,7 +33,7 @@ Plano **Developer: gratuito**, 1 usuário, cerca de **5 mil erros por mês** (p�
    - Em *Settings → Auth Tokens*, crie um token de organização.
    - No build (nunca no repositório): `SENTRY_AUTH_TOKEN=…`, `SENTRY_ORG=niks`, `SENTRY_PROJECT=niks-ios` no `ios/.xcode.env.local`.
    - **Enquanto não houver token:** `export SENTRY_DISABLE_AUTO_UPLOAD=true` no mesmo arquivo. Sem isso, a etapa de envio de símbolos do Archive tenta usar o Sentry e pode falhar.
-7. **Nativo:** o plugin precisa entrar no projeto iOS. Rode `npx expo prebuild -p ios` **sem `--clean`** (ver o aviso do README sobre a capability de In-App Purchase) e depois `pod install`. Isso só no dia do build da versão que levar o Sentry.
+7. **Nativo:** o plugin precisa entrar no projeto iOS. Rode `npx expo prebuild -p ios` **sem `--clean`** (ver `docs/operacao.md` sobre a capability de In-App Purchase) e depois `pod install`. Isso só no dia do build da versão que levar o Sentry.
 
 ## Como confirmar
 

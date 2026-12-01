@@ -1,0 +1,220 @@
+# Operação
+
+Build, deploy, banco, testes e regras. Comandos de Xcode e aparelho vêm de builds anteriores; não foram reexecutados para escrever este doc.
+
+## Regras gerais
+
+1. Só uma sessão gera builds por vez. As outras sobem branch; quem builda junta no `newdesign3` sem squash, rebase ou force.
+2. Migration, publicação e texto novo só com a aprovação do Felipe.
+3. A árvore de trabalho pode estar em uso por outra sessão. Nada de `git stash`, `checkout` amplo, `git add .`, patch por pasta. Incidente: um subagente rodou `git stash` e `drop` e apagou o trabalho de todos (recuperado por `git fsck`). **Subagente não roda git.**
+4. Nenhum segredo no repositório, nem em doc, nem em log.
+5. Na interface, "análise" ou "avaliação", nunca "diagnóstico". Foto de rosto é dado biométrico (LGPD).
+6. Relatórios do Mixpanel filtram `usuario_interno = false`.
+
+## Branch e pastas
+
+- Oficial: `newdesign3` no GitHub.
+- Pasta oficial de build: `~/Developer/niks-ai` (a do Cursor), no branch `newdesign3`. Sincronizada com o GitHub em 01/dez/2026, com dependências instaladas, `tsc` e testes passando.
+- Antes de buildar: `git status` limpo (só o `.claude/settings.json` local pode aparecer), `git fetch` e `git merge --ff-only origin/newdesign3`.
+- Worktrees são temporárias: uma por tarefa, branch enviado ao GitHub, e apagada no fim. Antes de apagar: `git status` limpo, nada por enviar (`git rev-list HEAD --not --remotes`) e nenhum `node_modules` de outra pasta apontando para ela. Depois `git worktree remove <pasta>`.
+- O que é útil e não é do repositório (design, vídeo, planilhas de preço) fica em `~/Developer/niks-ai-arquivos`. Nada solto na pasta oficial.
+
+**Primeira build na pasta oficial.** O `ios/` dela é de antes da consolidação: build 2, sem Sentry nos Pods e com o caminho antigo do `hermesc`. Antes do primeiro archive: prebuild sem `--clean`, `pod install`, número de build, e `export SENTRY_DISABLE_AUTO_UPLOAD=true` no `ios/.xcode.env.local`. As builds até a 1.67 (5) saíram de `~/Developer/niks-ai-1.68`; guarde aquele `ios/` até a primeira build sair daqui. Feito isso, apague este parágrafo.
+
+- Nunca trabalhe dentro de pasta do iCloud (Mesa, Documentos): build parado em "Planning build" e cópias " 2" (`'glog/logging.h' file not found`). Correção: `rm -rf ios/Pods node_modules ~/Library/Developer/Xcode/DerivedData/NIKS-*`, `npm ci`, `cd ios && pod install`.
+- `~/Desktop/billion-dollar/niks-ai` parece cópia velha, mas é o `.git` pai de outros worktrees. Não apagar.
+
+## Preparar o projeto iOS
+
+Depois de pull que mexe em `app.json`, plugin, patch ou dependência nativa:
+
+```bash
+npm install
+npx expo prebuild -p ios          # SEM --clean
+cd ios && pod install             # sempre de dentro de ios/
+```
+
+- `--clean` apaga a capability In-App Purchase. Último recurso.
+- `expo run:ios` não refaz o prebuild. O prebuild reescreve o ícone a partir do `app.json`.
+- Confira depois: no Podfile, `GoogleUtilities` e `RecaptchaInterop` com `:modular_headers => true`; `TARGETED_DEVICE_FAMILY = 1` nas extensões.
+- Nunca apague `ios/build` (codegen da New Architecture).
+- `.npmrc` tem `legacy-peer-deps=true`.
+- `npx expo install --fix` sobe o React Native: não usar.
+- `ios/.xcode.env.local`: `export ENTRY_FILE=node_modules/expo-router/entry.js` e, sem conta do Sentry, `export SENTRY_DISABLE_AUTO_UPLOAD=true`.
+- Nunca ative "User Script Sandboxing" no Xcode.
+- Android: para remover permissão, `npx expo prebuild -p android --clean` é obrigatório.
+
+## Versão
+
+- Duas partes (1.67), nunca três.
+- O rótulo na App Store Connect tem de ser **igual** ao do binário. Incidente: a 1.66 saiu como "1.0.67" em 27/nov/2026 e o aviso de atualização nunca apareceu. Conferir:
+  `curl -s "https://itunes.apple.com/lookup?bundleId=br.com.niksai.app&country=br" | grep -o '"version":"[^"]*"'`
+- Subir versão: `app.json`, `ios/NIKS/Info.plist`, `ios/NIKS.xcodeproj/project.pbxproj` (6 blocos: app, NIKSShare, NIKSAction) e `EXUpdatesRuntimeVersion` em `ios/NIKS/Supporting/Expo.plist`.
+- Só o build:
+
+```bash
+sed -i '' 's/"buildNumber": "N"/"buildNumber": "<N+1>"/' app.json
+/usr/libexec/PlistBuddy -c "Set CFBundleVersion <N+1>" ios/NIKS/Info.plist
+sed -i '' 's/CURRENT_PROJECT_VERSION = N;/CURRENT_PROJECT_VERSION = <N+1>;/g' ios/NIKS.xcodeproj/project.pbxproj
+```
+
+- O próximo número vem do último `~/Developer/builds/envio-<versão>-<n>.log`.
+
+## Archive e TestFlight
+
+Xcode 26.4 (o app feito no 26.6 fechava ao abrir). Antes: `df -h /System/Volumes/Data` (disco cheio falha sem mensagem), `.env` com o token real do Mixpanel (não `placeholder`), testes e `tsc` passando.
+
+```bash
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+xcodebuild archive -workspace ios/NIKS.xcworkspace -scheme NIKS -configuration Release \
+  -destination 'generic/platform=iOS' -archivePath ~/Developer/builds/NIKS-<versão>-<n>.xcarchive \
+  -allowProvisioningUpdates DEVELOPMENT_TEAM=<appleTeamId do app.json> CODE_SIGN_STYLE=Automatic \
+  HERMES_CLI_PATH="$PWD/node_modules/hermes-compiler/hermesc/osx-bin/hermesc" \
+  > ~/Developer/builds/archive-<versão>-<n>.log 2>&1; echo $?
+xcodebuild -exportArchive -archivePath ~/Developer/builds/NIKS-<versão>-<n>.xcarchive \
+  -exportOptionsPlist ~/Developer/builds/ExportOptions-appstore-local.plist \
+  -exportPath ~/Developer/builds/export -allowProvisioningUpdates
+```
+
+- `HERMES_CLI_PATH` vai na linha do `xcodebuild`; exportar no ambiente não basta. Vale também para Release no simulador.
+- O plist do export: `method app-store-connect`, `destination upload`, `signingStyle automatic`, `signingCertificate Apple Distribution`, `uploadSymbols true`.
+- Erro 90035: falta o certificado "Apple Distribution" local (`security find-identity -v -p codesigning`).
+- Erros 90062/90186: a versão precisa ser maior que a aprovada.
+- "Upload Symbols Failed … hermesvm.framework" é inofensivo.
+- Confira no archive: versão igual no app e em cada `PlugIns/*.appex`; `NSPrivacyTracking` em `false` (`true` sem domínios dá ITMS-91064); `EXPO_PUBLIC_*` no bundle com `grep -c -a -F`, sem imprimir o valor.
+- Texto com acento no `main.jsbundle` fica em UTF-16: `grep` em UTF-8 dá falso zero. Confira com Python (`s.encode('utf-16-le')`).
+
+### Release no iPhone, sem Xcode
+
+```bash
+xcrun devicectl list devices
+xcodebuild -workspace ios/NIKS.xcworkspace -scheme NIKS -configuration Release -destination 'id=<UDID>' \
+  -derivedDataPath <pasta> -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
+  HERMES_CLI_PATH=<...> build
+xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Release-iphoneos/NIKS.app
+```
+
+`CoreDeviceError 1002` é inofensivo. `console.log` de Release aparece no Console do Mac (subsistema `com.facebook.react.log`).
+
+## Quando o build falha
+
+| Sintoma | Causa e saída |
+|---|---|
+| Log não diz o motivo | `gunzip -c <xcactivitylog> > /tmp/build.log`, em `~/Library/Developer/Xcode/DerivedData/NIKS-*/Logs/Build/` |
+| Tarefa falha sem imprimir | Ela morreu: `~/Library/Logs/DiagnosticReports/` |
+| "Compile asset catalogs failed" | CoreSimulator: `xcrun simctl shutdown all` e `launchctl remove com.apple.CoreSimulator.CoreSimulatorService` |
+| `RCTPackagerConnection` indefinido | RN pronto em vez de compilado: manter `buildReactNativeFromSource: true` |
+| `No member named 'thread'` | Falta `patches/react-native+0.83.4.patch` |
+| Erro no pod `fmt` | `plugins/withFmtCxx17.js` (fmt 11.0.2 em C++17) |
+| Parado em "Planning build" | Pasta no iCloud |
+| `hermesc: No such file` | Falta `HERMES_CLI_PATH` |
+| "Provisioning profile doesn't include the device" | `-allowProvisioningDeviceRegistration` |
+
+## Patches e extensões
+
+- `patches/`: `react-native+0.83.4`, `expo-share-intent+6.1.1`, `@virex-tech+paywallo-sdk+2.10.2` (sem ele o iPhone vira "android"), `expo-superwall+1.0.9` (motivo real da falha de pagamento; é Swift, exige build nova).
+- Atualizou um pacote com patch? Veja se o upstream já corrigiu; senão `npx patch-package <pacote>` e leia o patch antes de commitar.
+- Não recriar o patch do `@expo/cli`.
+- A target da Share Extension não pode se chamar `NIKS`. A Action Extension usa storyboard, nunca `NSExtensionPrincipalClass`.
+- Share Extension no simulador exige build assinado.
+- Ícone da ação: `node assets/action-extension/gerar-icone.js`.
+- `niks-face-tracker`: sem ARKit nem SceneKit (a Apple recusou), sem linkar `MediaPipeTasksVision` direto, `-Wl,-ObjC` obrigatório. Mudou Swift em `modules/`: build nativa nova.
+- Assets sem acento no nome.
+
+## Banco e migrations
+
+**Toda migration em produção, por menor que seja, só com OK. Uma por vez. Nunca `supabase db push`.**
+
+```bash
+supabase migration list --linked
+supabase db query --linked -f supabase/migrations/<arquivo>.sql
+supabase migration repair --status applied <timestamp>
+```
+
+1. Teste antes em PGlite: `cd supabase/tests/pglite && npm install && node produtos_casa_ex_convidada.mjs`. A da trava: ver o cabeçalho de `supabase/tests/rotina_trava_test.mjs`. Aplique 2 vezes para provar que é idempotente.
+2. Backup das definições e arquivo de volta em `~/Developer/niks-ai-backups/<data>_<tema>/`.
+3. DDL que pode falhar vai em `begin … commit`.
+4. Confira se o número da migration já não é de outro branch (aconteceu com `20261231120000`).
+5. Registre aqui ou em `servidor-e-funcoes.md` a data da aplicação.
+
+**DELETE em produção só por `id` explícito**, depois de listar. Vale para Storage e conta de teste. Incidente de set/2026: um delete por `user_id` apagou 21 linhas em vez de 5. UPDATE, idem. Limpeza de Storage pela API (`.remove()`), nunca `delete from storage.objects`.
+
+- Leitura: `begin read only; select …`. Uma pergunta por chamada; duas devolvem só a última.
+- CHECK e colunas antigas nasceram fora das migrations. Confira ao vivo antes de usar um status novo.
+- Marca nova entra em `marcas_faixa_preco` antes dos produtos (erro 23514 derruba o lote). Marca em uso não se apaga.
+- Foto de produto: recorte em fundo branco, 800×800, WebP sem perdas; `imagem_url` por id.
+- Cartas: `node scripts/cartas/importar.mjs`. **Reimportar o CSV volta `ativa` ao valor do arquivo (hoje `nao`) e desliga cartas e pontos de todas.** Não desative as colecionáveis: o sistema exige uma ativa. Ativar só por id.
+- Desligar o modo pontos: `update cartas_config set regras_v2 = jsonb_set(regras_v2, '{pontos_diretos,ativa}', 'false') where id = 1;`
+- Desligar o lote v2: `update motor_config set lote_v2 = 'desligado', atualizado_em = now() where id = 1;`
+- Erros do app: `select criado_em, tela, nome, mensagem, versao, build from erros_app order by criado_em desc limit 50;`
+
+## Publicar Edge Function
+
+Só com OK, e partindo do que está **no ar**. O repo e o ar diferem (ver [servidor-e-funcoes.md](servidor-e-funcoes.md#repo--ar)).
+
+1. Uma pasta vazia por função: `supabase functions download <nome> --project-ref <ref> --use-api`. **O download sobrescreve `_shared`.** Incidente de 09/nov/2026: o chat subiu com o `_shared` de outra função e caiu por 10 minutos; a volta falhou pelo mesmo motivo.
+2. Guarde a cópia como backup e aplique a mudança como patch sobre ela. Não copie arquivos do repo.
+3. `deno check` e testes.
+4. `supabase functions deploy <nome> --use-api --workdir <pasta> --project-ref <ref>`, com `--no-verify-jwt` nas marcadas "não" na tabela. `generate-protocol`, `analise-rapida`, `generate-skin-preview`, `delete-account` e `identificar-produto-casa` vão **sem** a flag. `analyze-skin` vai com.
+5. Confira: OPTIONS responde 200; em 503, olhe o erro de boot nos logs. Teste o caminho real.
+6. Traga a mudança para o repo no mesmo dia e atualize a tabela.
+
+- Testar sem tocar a do ar: copie para `<nome>-teste`, publique e apague no fim.
+- Mudou `_shared/scanCutout.ts`: publique `analisar-produto`, `recortar-produto` e `montar-rotina-com-produtos`.
+- O detector de ativos tem cinco cópias, contando `_shared/motor/detectar.ts`. Mudou uma, mude todas.
+- `analyze-skin` e `analyze-skin-app` são separadas, com o mesmo schema: bug clínico se corrige nas duas.
+- Não importe imagescript de deno.land (use `_shared/imagescript`).
+- GPT-5: `max_completion_tokens`, nunca `max_tokens`. Teto de 16.000 não baixa (cortava respostas).
+- Cache da Anthropic: nada variável antes da marca.
+- Streaming: `TransformStream` com `waitUntil`, nunca `tee()`.
+
+## Testes
+
+```bash
+npx tsc --noEmit -p . > /tmp/tsc.log 2>&1; echo $?
+deno test --no-lock --no-config --unstable-sloppy-imports --allow-net=0.0.0.0,127.0.0.1,localhost lib/
+cd supabase/functions && deno test --no-lock --config deno.json --allow-env .
+node scripts/i18n/conferir.mjs
+```
+
+Este Mac não tem `timeout`: prefixar com ele faz o comando não rodar e parecer limpo. Confira o código de saída. Use `--no-lock`.
+
+## Simulador e aparelho
+
+- Abrir no Metro: `xcrun simctl openurl booted "niks-ai://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"`. Release ignora o Metro.
+- iPhone não acha o servidor: `EXPO_UNSTABLE_BONJOUR=1` no `expo start`, ou abra apontado com `devicectl … --payload-url`.
+- Recarregar: `DevSettings.reload()`. `POST /reload` não funciona. Rota nova só aparece reabrindo o app.
+- Depurador: `curl localhost:8081/json/list`, alvo "React Native Bridgeless", `Runtime.evaluate`. Hermes recusa `async/await` e `class`; guarde promessas em `globalThis`. Não conecta pelo túnel.
+- Hora falsa: deslocar mais de 50 min desloga.
+- Mocks: só no simulador. Reinicie o app antes de devolver. O Supabase guarda um `fetch` próprio: troque `supabase.rest.fetch` e `supabase.storage.fetch`.
+- O Mixpanel envia em dev: silencie no cliente, nunca use `optOutTracking()`.
+- Não existe haptic no simulador. Emoji "?" no chat é defeito do simulador iOS 26.3.
+- Simulador criado para teste é apagado no fim (`xcrun simctl delete <UDID>`).
+- Zerar o iPhone de dev: copie um arquivo para `Documents/niks-dev-zerar` com `devicectl device copy to` e reabra pelo dev client. Não apaga assinatura de teste do Apple ID.
+- "Caí na tela errada": veja primeiro em qual build está.
+- Não grave vídeo de animação sem pedido.
+
+## Apple, privacidade e moderação
+
+- Denunciar, bloquear, sair e remover ficam visíveis; resposta em 24 h (regra 1.2). "Apagar conta" fica visível.
+- Trocou fornecedor de IA: mude o texto de consentimento, a Política e a declaração à Apple.
+- Moderação que falha não publica a foto.
+- Depoimento e foto de pessoa real só com autorização.
+- Catálogo e IA nunca recomendam retinoide, salicílico ou medicamento a gestante, lactante ou tentante.
+
+## Incidentes que viraram regra
+
+| Data | O que houve | Regra |
+|---|---|---|
+| set/2026 | Delete por `user_id` apagou demais | DELETE só por id |
+| out/2026 | Push em massa com URL de 15 KB falhou por dias | Lembretes locais; lotes pequenos |
+| 16/out/2026 | OpenAI levando 75 a 115 s | Teto em toda chamada (falta em `analyze-skin`) |
+| 01–08/nov/2026 | Replicate sem crédito, 371 scans sem recorte | Push de alerta ao dono |
+| 05–12/nov/2026 | Catálogo de cartas sem carta ativa | Não reimportar sem conferir `ativa` |
+| 09/nov/2026 | Compra transferida para outra conta | Só com compra ou restauração na sessão |
+| 09/nov/2026 | Chat caiu por `_shared` trocado | Pasta por função |
+| 09/nov/2026 | `git apply -R` desfez trabalho de outra sessão | Nada de patch amplo |
+| 12–26/nov/2026 | Boas-vindas recusadas para quase toda conta nova | Regra de "conta nova" depende da ordem de gravação |
+| 27/nov/2026 | Loja com "1.0.67" | Rótulo igual ao binário |
+| 30/nov/2026 | Retinol para quem tentava engravidar, perfil ainda vazio | Trava no banco |
+| 01/dez/2026 | Aba Rotina em loop de erro; paywall em loop; cadastro em dobro | Conferir formato antes de `.map`; falha de página conta como "não apareceu"; guard com `useRef` |

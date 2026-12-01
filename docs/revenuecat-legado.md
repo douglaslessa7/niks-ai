@@ -1,5 +1,7 @@
 # RevenueCat: mapa do que ainda o usa (01/dez/2026)
 
+> **01/dez/2026:** desde nov/2026 o RevenueCat não é mais pago nem usado como fonte principal. Fica como reserva legada no portão. Os produtos no entitlement `premium` não estão confirmados. Os números de seção do README citados abaixo são do README antigo (ver [historico](historico/README.md)).
+
 > **Decisão (01/dez/2026): NÃO remover.** Compras e assinaturas: Superwall (principal). RevenueCat: configurado como reserva no portão de acesso; não remover sem decisão. A remoção abaixo ficou preparada e arquivada (branch `remover-revenuecat`, PR #7 fechado sem merge). Reavaliar só se o `erro_detalhe` da 1.68 mostrar conflito com o RevenueCat nas falhas de pagamento. Este documento fica como mapa.
 - **Quem vende, compra, restaura e diz quem é assinante:** o Superwall (StoreKit 2) e o nosso servidor.
 - **No servidor:** `assinaturas_loja`, alimentada pelo `superwall-webhook`; a função `assinatura`; e a prova da Apple, pela `comprovar-assinatura`.
@@ -48,7 +50,7 @@ Desde a Fase 0C (08/nov), o portão pergunta primeiro ao Superwall e ao servidor
 | 13 | `lib/paywallDebug.ts`, `components/debug/PaywallDiagnostico.tsx`, `lib/devReset.ts` | Diagnóstico do paywall (TestFlight) e reset de dev: lê e zera o RevenueCat | Mostrar só Superwall (`getSubscriptionStatus`, `getEntitlements`) e servidor | Baixo (só dev/TestFlight) |
 | 14 | `store/onboarding.ts`, `lib/onboardingObrigatorio.ts`, `lib/mixpanel/perfil.ts`, `lib/esperaCompra.ts`, `lib/compraPendente.ts`, `components/boasVindas/kit.tsx` | Comentários ou chamadas indiretas (`confirmPremium`) | Saem junto com o 2 | Baixo |
 | 15 | Servidor: `revenuecat-webhook`, tabela `subscriptions`, `contas_rc` / `vincular_rc` (aceita `$RCAnonymousID:`), `REVENUECAT_WEBHOOK_SECRET` | Recebe eventos do RevenueCat (`subscriptions`); liga ids anônimos antigos | `superwall-webhook` → `assinaturas_loja` (já é a fonte da `assinante()`) | Baixo. Manter o webhook ligado até a última assinatura antiga expirar ou migrar; depois desligar no painel |
-| 16 | `README.md` (seção 15 e outras) | Instruções antigas "o RevenueCat decide" | Reescritas em 01/dez com o aviso "legado, em remoção" | — |
+| 16 | README antigo | Instruções antigas "o RevenueCat decide" | Substituído pelos docs em dez/2026 | — |
 | 17 | `package.json` `react-native-purchases` (nativo) | SDK | Sai por último (build nativa nova) | Baixo, depois de 1–14 |
 
 ## 2. Plano de remoção (branch `remover-revenuecat`, NÃO vai na 1.68)

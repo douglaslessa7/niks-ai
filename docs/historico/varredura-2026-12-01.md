@@ -1,3 +1,5 @@
+> **Histórico.** Retrato da data do arquivo; não descreve o app de hoje.
+
 # Varredura de bugs e saúde do app — 01/dez/2026
 
 **Base:** Mixpanel NIKS AI (4009822), via JQL. Período: **24/11 até 01/12 às 13h27** (horário de Brasília). Depois disso a JQL começou a recusar as chamadas (ver "O que não consegui verificar").

@@ -1,0 +1,71 @@
+# Decisões
+
+Só a decisão que vale hoje, com a data e o motivo. Quando uma for revertida, troque a linha. "Motivo não registrado" quer dizer que nem o README antigo nem o código dizem o porquê: complete, não deduza.
+
+## Produto e jogo
+
+| Data | Decisão | Motivo |
+|---|---|---|
+| 01/dez/2026 | Refeição aposentada | Gemini sem crédito, pouco uso |
+| 01/dez/2026 | Alarme pausado (volta em breve); Dica do dia pausada | Motivo não registrado |
+| 01/dez/2026 | Suporte só por e-mail; chat no app planejado | A usuária vai falar direto com a equipe |
+| 01/dez/2026 | Pós-compra retoma na tela em que parou; cadastro continua no fim; ex-convidada não retoma | Compradoras que não viravam conta; a retomada levava a ex-convidada ao fluxo errado |
+| 30/nov/2026 | Ponto só por produto de casa reconhecido e único, até 7 | Contava foto, não produto |
+| 24/nov/2026 | 40% e 30% fixos nas cartas do onboarding | Pedido de produto; não vêm de dado da usuária |
+| 23/nov/2026 | Ácido glicólico leve não bloqueia a família inteira | Motivo não registrado |
+| 23/nov/2026 | Avaliação no onboarding só no Brasil, com chave | Motivo não registrado |
+| 22/nov/2026 | Onboarding obrigatório para conta sem onboarding; assinante entra sempre | Decisão de produto; quem usa "Entrar" sem onboarding não ia ter respostas nem scan |
+| 19/nov/2026 | Motor v2 para contas novas; no lote, o produto de casa vem primeiro | Motivo não registrado |
+| 18/nov/2026 | Nota do produto só pela pele; rotina em bloco separado; foto só da frente | Motivo não registrado |
+| 16/nov/2026 | Salicílico fora da gravidez; medicamento nunca é recomendado | Segurança (bateria de 26 cenários) |
+| 16/nov/2026 | Água sai e isotretinoína e orçamento entram nas perguntas | Alimentar o motor da rotina |
+| 14/nov/2026 | Modo convidada ligado para todas | Pedido do dono depois dos testes no iPhone |
+| 13/nov/2026 | Convidada não cria grupo (trava no servidor) | Pedido do produto; antes só o app travava |
+| 12/nov/2026 | Modo pontos: skincare dá ponto direto; carta só de poder | Pedido do produto |
+| 10/nov/2026 | Faixa de preço por marca, obrigatória | Motivo não registrado |
+| 09/nov/2026 | "Iniciar skincare" travado pelo horário | Fim do modo de teste para o lançamento |
+| 09/nov/2026 | Avatar só com foto escolhida, nunca foto de scan | Consentimento e moderação |
+| 08/nov/2026 | Aviso de dermatologista desligado no SOS | Pedido do produto |
+| 08/nov/2026 | Quatro desafios; medalhas como níveis | Motivo não registrado |
+| 07/nov/2026 | Compromisso sai do onboarding (fica no pós-compra) | Pedido do produto |
+| 06/nov/2026 | Análise completa só depois da compra | Cerca de 93% do custo era de quem não comprava |
+| 05/nov/2026 | Caminho único do skincare; check-in opcional | Pedido do produto |
+| out/2026 | Minha rotina separada da ideal; a ideal só muda no primeiro scan do app | Motivo não registrado |
+| out/2026 | Scan do app: 3 fotos, a cada 7 dias; galeria fora | Motivo não registrado |
+| out/2026 | OAuth do Mercado Livre não será feito agora | O OAuth exige renovar token no servidor; a WebView invisível é o plano vigente |
+
+## Assinatura
+
+| Data | Decisão | Motivo |
+|---|---|---|
+| 01/dez/2026 | Cupom de influenciadora aposentado | Não é mais usado |
+| 01/dez/2026 | RevenueCat fica como reserva legada, sem mudanças. Não é mais pago nem fonte principal (nov/2026) | Decisão do dono; a remoção foi preparada e arquivada (PR #7) |
+| 01/dez/2026 | Trava de assinatura nas IAs continua só avisando | Motivo não registrado |
+| 01/dez/2026 | Versão mínima 1.66 | 1.365 usuárias presas na 1.65 |
+| 28/nov/2026 | Convidada no mesmo funil: anual 149 e mensal, com downsell | Motivo não registrado |
+| 26/nov/2026 | Compra não confirmada espera 30 s pelo servidor | O aparelho às vezes não confirma a compra feita |
+| 19/nov/2026 | Responder reembolso da Apple no próprio servidor | Motivo não registrado |
+| 09/nov/2026 | Compra só muda de conta com compra ou restauração na sessão | Incidente de transferência indevida |
+| 08/nov/2026 | Portão Superwall → servidor → RevenueCat | Motivo não registrado |
+| out/2026 | Cadastro só com assinatura confirmada; sem restauração automática | Restauração automática dava acesso com assinatura antiga do Apple ID |
+| out/2026 | Usar o evento `transactionAbandon` | O placement exige plano pago |
+
+## Técnica e processo
+
+| Data | Decisão | Motivo |
+|---|---|---|
+| 01/dez/2026 | Design só no Claude Design; Figma Make é histórico | Decisão do dono |
+| 01/dez/2026 | `motor-teste` era temporária: a apagar | Decisão do dono |
+| 01/dez/2026 | Oficial é o `newdesign3` do GitHub, na pasta `~/Developer/niks-ai`; uma sessão gera builds por vez; worktrees são temporárias | Builds de bases diferentes |
+| 01/dez/2026 | Quem aprova textos e publicações é o Felipe | Decisão do dono |
+| 01/dez/2026 | Android pausado | Ainda não está ativo |
+| 01/dez/2026 | Trava de contraindicação no banco; perfil incompleto conta como gestante | Caso de suporte de 30/nov |
+| 01/dez/2026 | Docs curtos por assunto no lugar do README único | O README tinha 1 MB e estava desatualizado |
+| 23/nov/2026 | Todo custo de IA em `ia_custos`, separado por parte | Saber onde se gasta |
+| 10/nov/2026 | Versão em 2 partes; abas + pilha nativa | "1.0.60" virava "1.060" |
+| 20/out/2026 | Claude no chat e no produto, gpt de reserva; projeto fora do iCloud | Nome estável evita cards duplicados; o iCloud travava os builds |
+| 12/out/2026 | Lembretes locais no lugar dos crons | Push em massa falhava |
+| 14/out/2026 | Sem ARKit | Recusa da Apple |
+| 16/out/2026 | `NSPrivacyTracking: false` | Recusa ITMS-91064 |
+| set/2026 | React Native compilado do fonte | O binário pronto não linka o dev client |
+| out/2026 | SDK do Expo alinhado só em parte | `--fix` sobe o React Native |

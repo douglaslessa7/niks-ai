@@ -42,7 +42,7 @@ yarn-error.*
 /android
 
 # Arquivos de trabalho da CLI do Supabase (project-ref, versões, pooler url).
-# Regenerados por `supabase link` — ver "Migrations" no README.
+# Regenerados por `supabase link` — ver docs/operacao.md.
 supabase/.temp/
 
 # Teste comparativo de modelos (fotos pessoais, saídas de API) — nunca versionar.
