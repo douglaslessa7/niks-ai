@@ -33,8 +33,19 @@ Deno.test('progresso com mais de 7 dias não vale', () => {
   assertEquals(decidirRetomada(base({ em: velho }), null, AGORA), { retomar: false, motivo: 'vencido' });
 });
 
+Deno.test('ex-convidada que assinou nunca retoma (com ou sem sessão, em qualquer tela)', () => {
+  const nao = { retomar: false, motivo: 'ex_convidada' } as const;
+  assertEquals(decidirRetomada(base({ uid: 'u1', ex: true }), 'u1', AGORA), nao);
+  assertEquals(decidirRetomada(base({ uid: 'u1', ex: true, tela: '/pc-boas-vindas' }), 'u1', AGORA), nao);
+  assertEquals(decidirRetomada(base({ uid: 'u1', ex: true, tela: '/bv-pacto' }), 'u1', AGORA), nao);
+  assertEquals(decidirRetomada(base({ uid: null, ex: true }), null, AGORA), nao);
+  // Vencido continua sendo "vencido" (a ordem dos motivos não muda o que já existia).
+  const velho = new Date(AGORA - VALIDADE_PROGRESSO_MS - 1000).toISOString();
+  assertEquals(decidirRetomada(base({ uid: 'u1', ex: true, em: velho }), 'u1', AGORA), { retomar: false, motivo: 'vencido' });
+});
+
 Deno.test('com conta: só o progresso desta conta, e nunca no cadastro', () => {
-  assertEquals(decidirRetomada(base({ uid: 'u1', ex: true }), 'u1', AGORA).retomar, true);
+  assertEquals(decidirRetomada(base({ uid: 'u1' }), 'u1', AGORA).retomar, true);
   assertEquals(decidirRetomada(base({ uid: 'u1' }), 'u2', AGORA), { retomar: false, motivo: 'outra_conta' });
   // Progresso anônimo + sessão = ela criou a conta: a tela de espera cuida, não o pós-compra.
   assertEquals(decidirRetomada(base({ uid: null }), 'u1', AGORA), { retomar: false, motivo: 'outra_conta' });
