@@ -39,6 +39,8 @@ import { norm, sameBrand, sameName } from '../_shared/scanCutout.ts'
 import { motivoEn, resultadoEn, type Idioma } from './en.ts'
 
 export class AntesDeGravar extends Error {}
+/** Nenhuma foto identificada: o lote vira 'erro' (NÃO volta ao lote antigo, NÃO aplica a rotina). */
+export class NenhumIdentificado extends Error {}
 
 const ESPERA_BUSCA_MS = 50_000
 const SEM_LISTA = 'Não achamos a lista de ingredientes dele, então essa análise é menos exata.'
@@ -119,6 +121,12 @@ export async function decidirLoteV2(
     total: imagens.length, identificados: fichas.length, rotulos: idents.filter((x) => x?.lista?.origem === 'rotulo_lido').length,
     com_lista: idents.filter((x) => x?.lista).length, buscas: idents.filter((x) => x?.buscou).length, ms: Date.now() - t0,
   })
+  // 01/dez/2026: sem crédito na Anthropic, nenhuma foto era identificada e a rotina dela era
+  // trocada pela do catálogo. Lote com fotos e NENHUM produto identificado → erro (não aplica
+  // nada; lote com erro não conta no teto do dia, ela pode tentar de novo).
+  if (imagens.length > 0 && fichas.length === 0) {
+    throw new NenhumIdentificado(`nenhum produto identificado (0 de ${imagens.length})`)
+  }
 
   const [{ data: u }, { data: scans }, memorias, catalogo] = await Promise.all([
     supabase.from('users').select('*').eq('id', op.teste?.perfilDe ?? userId).maybeSingle(),
@@ -204,6 +212,7 @@ export async function processarLoteV2(
     if (imagens.some((b) => !b)) throw new Error('imagem do lote não encontrada no bucket')
     d = await decidirLoteV2(supabase, userId, imagens as Uint8Array[], temRotulo, dep, { salvar: true, log })
   } catch (e) {
+    if (e instanceof NenhumIdentificado) throw e // vai direto para o 'erro' do index
     throw new AntesDeGravar(String((e as Error)?.message ?? e))
   }
   const { idents, fichas, decisao } = d
