@@ -84,6 +84,7 @@ import AlvoGuia from '../../../components/coach/AlvoGuia';
 import { avancarGuiaDe, onAtalhoGuia, useGuia } from '../../../lib/guia';
 import { verificarDesafios } from '../../../lib/missoes';
 import InicialAvatar from '../../../components/InicialAvatar';
+import { textoDaDica } from '../../../lib/textoDaDica';
 
 // LayoutAnimation no Android (iOS já vem ligado) — expandir "Como introduzir os ativos".
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -156,7 +157,10 @@ function storeDicas(r: ProtocolResult): (string | null)[] {
 // Quebra o texto de "introdução gradual" (dicas[4]) em blocos por semana.
 // Regex idêntico ao da tela antiga (ver README → parsing de dicas[4]).
 // Rótulos no formato do design: "Semanas 1–2", "Semana 5+".
-function parseCronograma(raw?: string | null): { week: string; body: string }[] {
+function parseCronograma(valor?: unknown): { week: string; body: string }[] {
+  // 1.67 (3): `dicas[4]` pode chegar como lista ou objeto (caminho do store) — `raw.matchAll`
+  // derrubava a tela ("undefined is not a function", erros_app da 1.66 (3)).
+  const raw = textoDaDica(valor);
   if (!raw) return [];
   const re = /(?:(?:Nas\s+)?Semanas?\s+([\d][\d\-–—]*\+?(?:\s+em diante)?)|A partir da semana\s+(\d+))\s*[,:]/gi;
   const matches = [...raw.matchAll(re)];
