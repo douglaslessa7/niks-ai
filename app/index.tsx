@@ -15,6 +15,11 @@ import { trackFora } from '../lib/mixpanel/MixpanelProvider';
 import { enviarCompraConfirmada } from '../lib/mixpanel/compraConfirmada';
 import { compraRecenteNoServidor } from '../lib/assinaturaServidor';
 import { lerCompraNestaSessao, marcarCompraNestaSessao } from '../lib/sinalCompra';
+import { aberturaPeloLembrete, retomarProgresso } from '../lib/posCompraProgresso';
+import { restaurarBoasVindas } from '../lib/boasVindas';
+
+/** A abertura veio do toque no lembrete do pós-compra? (só para o evento) */
+const origemDaAbertura = async () => ((await aberturaPeloLembrete()) ? 'notificacao' as const : 'abertura' as const);
 import { transferirNoCadastro } from '../lib/regraCompra';
 
 // Retomada da compra (26/nov/2026, junto com a correção 2b): o aparelho pode não confirmar a
@@ -70,6 +75,17 @@ export default function Index() {
       if (!reg) apagarFotosDeCompra();
 
       if (session) {
+        // Pós-compra interrompido COM conta (ex-convidada que assinou, ou quem comprou já logada):
+        // volta à tela em que parou (lib/posCompraProgresso.ts). Sem progresso desta conta → como antes.
+        const rotaComConta = await retomarProgresso(session.user.id, await origemDaAbertura());
+        if (rotaComConta) {
+          if (reg && await compraDestaConta(reg, session.user)) {
+            await retomarCompraPendente(reg);
+            restaurarBoasVindas(reg.boasVindas);
+          }
+          router.replace(rotaComConta as any);
+          return;
+        }
         if (reg && await compraDestaConta(reg, session.user)) {
           const destino = destinoDaCompra(reg);
           if (destino === 'vencida') {
@@ -107,11 +123,14 @@ export default function Index() {
         const pago = await compraConfirmadaNaRetomada('retomada:compra_pendente', false);
         if (pago) {
           await retomarCompraPendente(reg);
-          // Pós-compra v2 desde o começo (antes ia direto ao cadastro e pulava o fluxo): os pontos
-          // e a etapa ficam só na memória. As fotos de uma câmera anterior seguem na fila do
-          // aparelho até ela fotografar de novo (troca) ou tocar em "Não tenho produtos agora".
-          trackFora('pos_compra_retomado', {});
-          router.replace('/(onboarding)/pc-boas-vindas' as any);
+          restaurarBoasVindas(reg.boasVindas);
+          // Pós-compra v2 de onde parou (01/dez/2026; lib/posCompraProgresso.ts): a tela e o estado
+          // do fluxo (produtos aceitos, "sem produtos") voltam do aparelho. Sem progresso gravado
+          // (build anterior, ou mais de 7 dias), começa do início, como antes.
+          const origem = await origemDaAbertura();
+          const rota = await retomarProgresso(null, origem);
+          if (!rota) trackFora('pos_compra_retomado', { tela: '/pc-boas-vindas', com_conta: false, origem, sem_progresso: true });
+          router.replace((rota ?? '/(onboarding)/pc-boas-vindas') as any);
           return;
         }
         if (compraPendenteVencida(reg)) await apagarCompraPendente();

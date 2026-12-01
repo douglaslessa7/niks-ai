@@ -653,6 +653,39 @@ def gerar(evs: list[Ev], inicio, fim, sem_dono_sw: int) -> str:
     md.append("")
 
     # ── eventos zerados
+    # ── J) compra → conta (meta: > 99%)
+    md.append("## J) Compra → conta (pós-compra)\n")
+    por_alias = C.defaultdict(list)
+    for e in evs:
+        if e.alias and nova(e) and e.n in ("purchase_completed", "compra_confirmada", "signup_completed",
+                                           "Screen Viewed", "pos_compra_retomado", "pos_compra_lembrete_aberto"):
+            por_alias[e.alias].append(e)
+    etapas = C.Counter()
+    retomadas = C.Counter()
+    for a, l in por_alias.items():
+        t0 = next((x.t for x in l if x.n in ("purchase_completed", "compra_confirmada")), None)
+        if t0 is None:
+            continue
+        depois = [x for x in l if x.t >= t0]
+        if any(x.n == "signup_completed" for x in depois):
+            etapas["criou conta"] += 1
+            continue
+        pcs = [x.p.get("screen_name") or "" for x in depois if x.n == "Screen Viewed"]
+        pcs = [s for s in pcs if s.startswith("Pós-compra") or s == "Criar Conta"]
+        etapas[f"parou em: {pcs[-1] if pcs else '(sem tela)'}"] += 1
+    for e in evs:
+        if e.n == "pos_compra_retomado" and nova(e):
+            retomadas[(e.p.get("origem") or "abertura")] += 1
+    total = sum(etapas.values())
+    if total:
+        md.append(f"Compradoras na {v_nova}+ (por `superwall_alias`): **{total}** · criaram conta: "
+                  f"**{pct(etapas['criou conta'], total)}** (meta: > 99%).\n")
+        md.append(tabela(["etapa", "compradoras", "%"], [[k, v, pct(v, total)] for k, v in etapas.most_common(12)]))
+    lemb = sum(1 for e in evs if e.n == "pos_compra_lembrete_aberto" and nova(e))
+    agend = sum(1 for e in evs if e.n == "pos_compra_lembrete_agendado" and nova(e))
+    md.append(f"\nRetomadas no meio do pós-compra: {sum(retomadas.values())} "
+              f"({', '.join(f'{k}: {v}' for k, v in retomadas.items()) or '—'}) · lembretes agendados: {agend} · abertos: {lemb}\n")
+
     md.append(f"## Eventos do plano zerados na {v_nova}+\n")
     plano_txt = (RAIZ / "docs/tracking-plan.md").read_text()
     # só as tabelas de eventos (a seção "Perfil" lista propriedades, não eventos)
@@ -729,7 +762,7 @@ def main():
     md = gerar(evs, inicio, fim, sem_dono)
     saida = Path(a.saida) if a.saida else RAIZ / "docs" / f"relatorio-uso-{dt.date.today().isoformat()}.md"
     saida.write_text(md)
-    print(f"salvo em {saida.relative_to(RAIZ)}", file=sys.stderr)
+    print(f"salvo em {saida.relative_to(RAIZ) if saida.resolve().is_relative_to(RAIZ) else saida}", file=sys.stderr)
 
 
 if __name__ == "__main__":

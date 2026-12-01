@@ -1,4 +1,5 @@
 import { useAcesso } from '../../lib/acesso';
+import { retomandoPosCompra } from '../../lib/posCompraProgresso';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
@@ -36,7 +37,9 @@ export default function OnboardingLayout() {
 
       // Ex-convidada que acabou de assinar: as boas-vindas ficam no onboarding.
       // `ficarNoOnboardingDev()`: SÓ __DEV__ (lib/devReset.ts); em Release é sempre false.
-      if (session && !onNameStep && !naEspera && !useAcesso.getState().boasVindasEx && !ficarNoOnboardingDev()) {
+      // Pós-compra retomado com conta (lib/posCompraProgresso.ts, 01/dez/2026): fica no fluxo.
+      const retomando = session ? await retomandoPosCompra(session.user.id) : false;
+      if (session && !onNameStep && !naEspera && !retomando && !useAcesso.getState().boasVindasEx && !ficarNoOnboardingDev()) {
         // 1.64 (2): assinante pelo aparelho entra, com ou sem onboarding. A compra de OUTRA
         // conta já é barrada dentro do `confirmPremium` (prova da Apple → `outraConta`).
         if (await confirmPremium({ label: 'onboarding:layout' })) {

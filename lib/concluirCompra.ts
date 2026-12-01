@@ -147,6 +147,8 @@ async function executar(): Promise<FimDaCompra> {
     rotinaSalvaMem = false;
     falhasMem = 0;
     limparPosCompraV2();
+    // Conta criada e compra concluída: o pós-compra acabou (retomada e lembrete saem).
+    void import('./posCompraProgresso').then((m) => m.apagarProgresso()).catch(() => {});
     return { status: 'ok', falhas: 0 };
   } catch (e) {
     console.warn('[concluirCompra] não terminou:', e);
