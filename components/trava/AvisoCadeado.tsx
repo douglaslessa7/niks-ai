@@ -17,7 +17,6 @@ import { useAppStore } from '../../store/onboarding';
 import { trackFora } from '../../lib/mixpanel/MixpanelProvider';
 import { getUserId } from '../../lib/currentUser';
 import { registrarAceiteNaCompra } from '../../lib/aceiteTermos';
-import { garantirNavegacao } from '../../lib/garantirNavegacao';
 
 const COR_CARTA = '#FFE3EF';
 
@@ -60,8 +59,6 @@ export default function AvisoCadeado() {
   const [confirmando, setConfirmando] = useState<Confirmando>(null);
   const montado = useRef(true);
   useEffect(() => () => { montado.current = false; }, []);
-  // Caminho atual para o `liberar()` conferir se o pós-compra abriu (o hook fica mais abaixo).
-  const rotaRef = useRef<string | null>(null);
 
   // Confirmado: o mesmo fim de antes (pós-compra v2 da ex-convidada).
   const liberar = async (origemCompra: 'compra' | 'restaurar', fonte: string | null) => {
@@ -76,16 +73,7 @@ export default function AvisoCadeado() {
     trackFora('convidada_assinou', { origem: origem.current });
     useAcesso.setState({ boasVindasEx: true });
     // Pós-compra v2 (lib/posCompraV2.ts): o mesmo fluxo de quem comprou no onboarding.
-    // 1.67 (3): navega e CONFERE. No teste de 30/nov o `replace` feito logo depois da compra
-    // foi engolido (ela ficou na aba Grupos, sem cadeado e sem pós-compra); refeito depois,
-    // funcionava. `garantirNavegacao` refaz até 3 vezes (lib/garantirNavegacao.ts).
-    const nav = await garantirNavegacao({
-      navegar: () => router.replace('/(onboarding)/pc-boas-vindas' as any),
-      rotaAtual: () => rotaRef.current,
-      destino: 'pc-boas-vindas',
-      viva: () => montado.current,
-    });
-    if (nav.tentativas > 1 || !nav.ok) trackFora('pos_compra_navegacao_refeita', { origem: 'cadeado', tentativas: nav.tentativas, ok: nav.ok });
+    router.replace('/(onboarding)/pc-boas-vindas' as any);
   };
 
   // Comprou ou restaurou agora (dentro do paywall): só aqui a compra pode vir de outra conta.
@@ -155,7 +143,6 @@ export default function AvisoCadeado() {
 
   // Carta fechou: espera a saída terminar e abre. Antes disso o paywall fica preso na tela.
   const pathname = usePathname();
-  rotaRef.current = pathname;
   const aposCarta = useTrava((s) => s.aposCarta);
   useEffect(() => {
     if (!aposCarta) return;
