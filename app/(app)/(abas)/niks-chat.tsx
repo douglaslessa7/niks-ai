@@ -124,16 +124,22 @@ const OPCAO_LOTE = 'Monte uma rotina para mim com os produtos que eu tenho em ca
 // câmera de comida (`(scan)/food-camera` → `food-report`). Ação direta (seta à direita,
 // como a opção do lote), com a bolinha e a fonte normal das outras opções (pedido do produto).
 const OPCAO_REFEICAO = 'Analisar o impacto da minha refeição na minha pele';
+// 01/dez/2026: análise de refeição ESCONDIDA (a `analyze-food` ficou sem crédito do Gemini em
+// 29/11 e quase ninguém usava: 8 usuárias abriram a câmera em uma semana, 1 viu o resultado).
+// As telas (`(scan)/food-camera`, `food-report`) e a função continuam; para voltar, `true`.
+const MOSTRAR_REFEICAO = false;
+const OPCAO_ESPINHA = 'Apareceu uma espinha no meu rosto. Preciso de ajuda.';
+const OPCAO_REACAO = 'Minha pele reagiu a algo que eu usei.';
 const SUGS = [
-  'Apareceu uma espinha no meu rosto. Preciso de ajuda.',
-  OPCAO_REFEICAO,
-  'Minha pele reagiu a algo que eu usei.',
+  OPCAO_ESPINHA,
+  ...(MOSTRAR_REFEICAO ? [OPCAO_REFEICAO] : []),
+  OPCAO_REACAO,
 ];
 // Respostas prontas das 3 opções (texto do design). Gravadas no banco como uma
 // conversa normal, igual às respostas pré-definidas de antes.
 const PREDEFINED_RESPONSES: Record<string, string> = {
-  [SUGS[0]]: 'ah, que chato! me manda uma foto de perto dela? assim eu vejo se tá inflamada e te digo o que passar hoje.',
-  [SUGS[2]]: 'entendi. qual produto você usou por último? e o que apareceu: vermelhidão, coceira ou bolinhas?',
+  [OPCAO_ESPINHA]: 'ah, que chato! me manda uma foto de perto dela? assim eu vejo se tá inflamada e te digo o que passar hoje.',
+  [OPCAO_REACAO]: 'entendi. qual produto você usou por último? e o que apareceu: vermelhidão, coceira ou bolinhas?',
 };
 const ABOUT = ['Analisa fotos da sua pele e dos seus produtos', 'Tira dúvidas sobre o seu protocolo', 'Ajusta a rotina quando a pele reage'];
 
