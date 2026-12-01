@@ -9,10 +9,11 @@ import { carregarCatalogo, filtrosDaPele, temProdutoPara } from './catalogo.ts'
 import { ativosDoPasso, comAvisos, planoEfetivo, type Passo } from './conferencia.ts'
 import { chamarIA, gerarRotinaV2, memoriasAtivas } from './gerar.ts'
 import { perfilMotor } from './perfil.ts'
+import { manterEstaveis, registroDaTroca, type PassoRecomendado } from './estabilidade.ts'
 import { montarPlano } from './plano.ts'
 import { ativoLegivelEn, PEDIDO_COPIES_EN, SEM_PRODUTO_EN, type Idioma } from './ingles.ts'
 import {
-  ativosDoScan, escolherProdutos, fortesDaRotina, passosVazios, tipoDoPasso,
+  ativosDoScan, escolherProdutos, fortesDaRotina, listaDoCatalogo, passosVazios, tipoDoPasso,
   type Escolha, type ItemCasa, type ProdutoCatalogo, type TipoPasso, produtosQueNaoBatem, produtoBateComPasso,
 } from './produtos.ts'
 
@@ -146,6 +147,7 @@ export async function garantirRotinaV2(
   idioma: Idioma = 'pt',
 ): Promise<any> {
   if (ehV2(proto?.rotina_am) && ehV2(proto?.rotina_pm)) return proto
+  const geradoEm = new Date().toISOString() // versão: uma geração mais antiga nunca vira a atual (gatilho no banco)
   const g = await gerarRotinaV2({ scanResult: scan, onboardingData: onboarding, uid, supabase: db, idioma })
   if (!salvar) {
     log('ROTINA_V2_SEM_SALVAR', { antiga: proto?.id ?? null })
@@ -160,7 +162,7 @@ export async function garantirRotinaV2(
   ]
   const { data: novo, error } = await db.from('protocolos').insert({
     user_id: uid, skin_scan_id: scanId, rotina_am: g.protocolo.morning, rotina_pm: g.protocolo.night,
-    dicas, updated_at: new Date().toISOString(),
+    dicas, gerado_em: geradoEm, updated_at: new Date().toISOString(),
   }).select('id, rotina_am, rotina_pm, dicas').single()
   if (error) throw new Error(`protocolo v2: ${error.message}`)
   log('ROTINA_REFEITA_V2', { antiga: proto?.id ?? null, nova: novo.id })
@@ -186,7 +188,7 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
   const log = (motivo: string, ctx: Record<string, unknown> = {}) =>
     console.warn('MOTOR_V2_PRODUTOS', JSON.stringify({ motivo, uid, ...ctx }))
 
-  const { data: existente } = uid ? await db.from('recomendacoes_produtos').select('recomendacao').eq('user_id', uid).maybeSingle() : { data: null }
+  const { data: existente } = uid ? await db.from('recomendacoes_produtos').select('recomendacao, scan_id').eq('user_id', uid).maybeSingle() : { data: null }
   if (existente && !op.regenerate && !op.substituir && !op.simular) {
     if (uid) await reafirmarRotinaV2(db, uid, log)
     return { recomendacao: existente.recomendacao, cached: true }
@@ -232,6 +234,14 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
   const passos = passosComAtivo(rotina, efetivo)
 
   const r = escolherProdutos(passos, catalogo, casa, filtros, op.idioma ?? 'pt')
+
+  // Produtos estáveis (01/dez/2026): o principal de antes fica enquanto o passo/ativo não mudar e
+  // ele ainda servir para o perfil de agora; o que mudar fica registrado com o motivo (o app mostra).
+  const porId = new Map(catalogo.map((p) => [p.id, p]))
+  const mudancas = manterEstaveis(r.escolhas, existente?.recomendacao as PassoRecomendado[] | undefined,
+    (e) => listaDoCatalogo(e.passo, e.ativo, catalogo, filtros), porId)
+  const troca = existente ? registroDaTroca(mudancas, (scanRow?.id ?? null) !== (existente.scan_id ?? null) ? 'novo_scan' : 'perfil') : null
+  if (troca) log('PRODUTOS_TROCADOS', { gatilho: troca.gatilho, mudancas: troca.mudancas.map((m) => [m.passo, m.motivo]) })
 
   // Conferência (16/nov/2026): o produto de um passo de tratamento bate com o ativo do passo.
   // A escolha já filtra; se algo passar, troca pela 1ª alternativa que bate (ou fica sem).
@@ -297,13 +307,13 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
 
   if (op.simular) {
     return {
-      simulado: true, plano, recomendacao, passosMinha, fortes, vazios: vazios.length,
+      simulado: true, plano, recomendacao, passosMinha, fortes, vazios: vazios.length, troca,
       avisos: r.avisos, casaFora: r.casaFora,
     }
   }
 
   const { error: eRec } = await db.from('recomendacoes_produtos')
-    .upsert({ user_id: uid, scan_id: scanRow?.id ?? null, recomendacao }, { onConflict: 'user_id' })
+    .upsert({ user_id: uid, scan_id: scanRow?.id ?? null, recomendacao, troca }, { onConflict: 'user_id' })
   if (eRec) log('RECOMENDACAO_ERRO', { erro: eRec.message })
 
   // Aviso de orçamento junto dos avisos da rotina (a Rotina mostra dicas[0]).

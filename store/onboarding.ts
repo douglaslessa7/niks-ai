@@ -473,7 +473,7 @@ type AppStore = {
    *  cartas); `scan` = a foto no bucket `scans` + a linha de `skin_scans` (só com relatório).
    *  Padrão: os dois. Desde 06/nov/2026 o signup grava só o perfil (o relatório completo só
    *  chega depois da compra) e a tela de espera (`loading-rotina`) grava os dois. */
-  saveToSupabase: (userId: string, opts?: { perfil?: boolean; scan?: boolean; termos?: boolean }) => Promise<void>
+  saveToSupabase: (userId: string, opts?: { perfil?: boolean; scan?: boolean; termos?: boolean; scanCriadoEm?: string | null }) => Promise<void>
   reset: () => void
 }
 
@@ -643,7 +643,7 @@ export const useAppStore = create<AppStore>()(persist((set, get) => ({
   skinPreviewUrl: null,
   setSkinPreviewUrl: (url) => set({ skinPreviewUrl: url }),
 
-  saveToSupabase: async (userId: string, opts?: { perfil?: boolean; scan?: boolean; termos?: boolean }) => {
+  saveToSupabase: async (userId: string, opts?: { perfil?: boolean; scan?: boolean; termos?: boolean; scanCriadoEm?: string | null }) => {
     const { onboarding, scanResult, scanImageUri, skinImageBase64, pendingName, pendingPushToken, regioesFoco, analiseRapida } = get()
     const salvarPerfil = opts?.perfil !== false
     const salvarScan = opts?.scan !== false
@@ -747,6 +747,9 @@ export const useAppStore = create<AppStore>()(persist((set, get) => ({
           areas_atencao: scanResult.pontos_fracos ?? scanResult.top_concerns,
           resumo: scanResult.headline,
           full_result: scanResult,
+          // 01/dez/2026: compra concluída DEPOIS de um scan feito no app → o scan da compra entra
+          // com a data real dele, sem virar o "último scan" da conta (lib/regraRotinaCompra.ts).
+          ...(opts?.scanCriadoEm ? { created_at: opts.scanCriadoEm } : {}),
         })
         .select('id')
         .single()

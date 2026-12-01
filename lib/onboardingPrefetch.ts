@@ -352,6 +352,7 @@ export async function saveOnboardingProtocol({
   onSuccess,
   onFinally,
   aoGravar,
+  geradoEm,
 }: {
   scanResult: ScanResult;
   onboardingData: OnboardingData;
@@ -361,6 +362,8 @@ export async function saveOnboardingProtocol({
   onFinally: () => void;
   /** Rotina gravada em `protocolos` (antes da recomendação). */
   aoGravar?: () => unknown;
+  /** Quando a rotina foi gerada (a pré-gerada é da hora da compra). Ver saveProtocol. */
+  geradoEm?: string | null;
 }) {
   const key = protocolKeyOf(scanResult, onboardingData);
   let ready: ProtocolResult | null = null;
@@ -387,7 +390,7 @@ export async function saveOnboardingProtocol({
   if (!ready) {
     let gerada = null as ProtocolResult | null;
     const salvou = await generateAndSaveProtocol({
-      scanResult, onboardingData, skinScanId, userId, onFinally, aoGravar, regenerate: true,
+      scanResult, onboardingData, skinScanId, userId, onFinally, aoGravar, regenerate: true, geradoEm,
       onSuccess: (r) => { gerada = r; onSuccess(r); },
     });
     if (!salvou) {
@@ -398,7 +401,7 @@ export async function saveOnboardingProtocol({
   }
   try {
     onSuccess(ready);
-    await saveProtocol({ data: ready, userId, skinScanId, aoGravar, regenerate: true });
+    await saveProtocol({ data: ready, userId, skinScanId, aoGravar, regenerate: true, geradoEm });
   } catch (err) {
     console.error('[onboardingPrefetch] falha ao gravar a rotina pré-gerada:', err);
     guardar(ready);

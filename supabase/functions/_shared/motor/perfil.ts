@@ -35,12 +35,24 @@ export function tomaIsotretinoina(onboarding: any, memorias: { type?: string; va
   return memorias.some((m) => ISOTRETINOINA.test(norm(String(m?.value ?? ''))))
 }
 
+/**
+ * 01/dez/2026 (caso de suporte de 30/nov/2026): a rotina foi gerada com a linha `users` ainda SEM as respostas do
+ * onboarding (a conclusão da compra tinha ficado para depois) e saiu retinol para quem estava
+ * "tentando engravidar". Sem status de gravidez E sem nenhuma queixa marcada = perfil incompleto:
+ * vale a opção mais segura (conta como gestante). A mesma regra mora no banco (perfil_seguranca).
+ */
+export function perfilIncompleto(onboarding: any): boolean {
+  const semGravidez = onboarding?.pregnancy_status == null || onboarding?.pregnancy_status === ''
+  const semQueixas = !Array.isArray(onboarding?.concerns) || onboarding.concerns.length === 0
+  return semGravidez && semQueixas
+}
+
 export function perfilMotor(scan: any, onboarding: any, memorias: { type?: string; value?: string }[] = []): PerfilMotor {
   const barreira = String(scan?.barrier_status ?? '')
   return {
     marcadas: doresMarcadas(onboarding?.concerns, onboarding?.dor_principal),
     doScan: doresDoScan(scan),
-    gravida: GRAVIDEZ.includes(String(onboarding?.pregnancy_status ?? '')),
+    gravida: GRAVIDEZ.includes(String(onboarding?.pregnancy_status ?? '')) || perfilIncompleto(onboarding),
     isotretinoina: tomaIsotretinoina(onboarding, memorias),
     barreiraComprometida: barreira === 'comprometida' || barreira === 'severamente_comprometida',
     rosacea: scan?.rosacea?.present === true,

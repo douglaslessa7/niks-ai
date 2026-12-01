@@ -42,6 +42,7 @@ import { checkProdutosTutorial } from '../../../lib/produtosTutorial';
 import InicialAvatar from '../../../components/InicialAvatar';
 import VoltarPelaBorda from '../../../components/VoltarPelaBorda';
 import FaixaPreco from '../../../components/product/FaixaPreco';
+import AvisoTrocaProdutos from '../../../components/product/AvisoTrocaProdutos';
 import { descricaoFaixa, faixasDosProdutos, type FaixaPreco as FaixaPrecoValor } from '../../../lib/faixaPreco';
 import { t, emIngles, horaEn, idioma, MESES_CURTOS_EN } from '../../../lib/i18n';
 
@@ -1004,6 +1005,9 @@ export default function RecomendacaoProdutos() {
                 tutMark={tutShelf}
               />
               {colState === 'error' && <RetryRow text={t('Não deu pra carregar sua estante agora.')} onRetry={loadColecao} />}
+
+              {/* Os produtos mudaram: o que e por quê (01/dez/2026). */}
+              <AvisoTrocaProdutos />
 
               {/* Recomendados pra você */}
               {state === 'generating' && (
