@@ -8,7 +8,7 @@ Já no ar: migrations `20261225120000` a `20261231150000`, `cartas` v19, `identi
 
 - [ ] Teste de ponta a ponta com conta real: envio dos produtos dá certo; envio falha e volta na próxima abertura; ex-convidada que assina.
 - [ ] Teste real da espera de 30 s com a assinatura sandbox travada no TestFlight.
-- [ ] CONFIRMAR COM FELIPE: o push da cortesia (`boas_vindas_cortesia`) foi disparado?
+- [x] Push da cortesia (`boas_vindas_cortesia`) enviado às usuárias (confirmado pelo Felipe em 01/dez/2026).
 - [ ] Caixas da tela 5: "Me avisar na hora de escanear" e "Receber dicas" não guardam preferência.
 - [ ] "Te lembro amanhã" (`pc-sequencia`) é só texto.
 - [ ] Limpar as telas `bv-*` sem uso (menos `bv-pacto`) e os ramos `usePosCompraV2.ativo`.

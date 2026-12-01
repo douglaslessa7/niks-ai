@@ -2,10 +2,10 @@
 
 Atualizado em 01/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
-## CONFIRMAR COM FELIPE
+## Respondido pelo Felipe (01/dez/2026)
 
-1. Tabelas `backup_protocolo_*` e o segredo `NIKS 2`: podem sair?
-2. O push da cortesia de boas-vindas foi disparado?
+- O push da cortesia de boas-vindas **foi enviado** às usuárias.
+- As tabelas `backup_protocolo_*` e o segredo `NIKS 2` **ficam por enquanto: não apagar**.
 
 ## Planejado
 

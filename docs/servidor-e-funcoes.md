@@ -141,7 +141,7 @@ Os antigos `morning-routine` e `night-routine` não existem mais; os lembretes s
 - Catálogo: 326 produtos. Marca nova entra em `marcas_faixa_preco` antes do produto.
 - Quem redefinir `estado_cartas_v2` mantém `poderes.scan_antecipado` (senão a trava de 7 dias volta para as contas liberadas).
 - `delete_user` (RPC) fica: builds antigas usam.
-- Há duas tabelas `backup_protocolo_*` de um caso de suporte. CONFIRMAR COM FELIPE se podem sair.
+- Há duas tabelas `backup_protocolo_*` de um caso de suporte. Ficam por enquanto: não apagar.
 
 ## Suporte (planejado)
 
@@ -149,4 +149,4 @@ Hoje o suporte é só por e-mail. O plano é um chat no app para a usuária fala
 
 ## Segredos (só nomes)
 
-OpenAI, Anthropic (3), Gemini, Replicate (`REPLICATE_API_TOKEN` é o usado; `REPLICATE_API_KEY` e `FAL_API_KEY` sobraram), Apple IAP, Superwall, RevenueCat, JWT próprio, e um por rotina de cron (`CLEANUP_SECRET`, `ORPHAN_CLEANUP_SECRET`, `SEND_NOTIFICATIONS_SECRET`, `CATALOG_CUTOUT_SECRET`, `SUPORTE_EQUIPE_SECRET`, `APPLE_NOTIF_ADMIN_SECRET`). `CATALOG_CUTOUT_SECRET` também está no Vault: troque nos dois. Existe um segredo chamado `NIKS 2` de uso desconhecido.
+OpenAI, Anthropic (3), Gemini, Replicate (`REPLICATE_API_TOKEN` é o usado; `REPLICATE_API_KEY` e `FAL_API_KEY` sobraram), Apple IAP, Superwall, RevenueCat, JWT próprio, e um por rotina de cron (`CLEANUP_SECRET`, `ORPHAN_CLEANUP_SECRET`, `SEND_NOTIFICATIONS_SECRET`, `CATALOG_CUTOUT_SECRET`, `SUPORTE_EQUIPE_SECRET`, `APPLE_NOTIF_ADMIN_SECRET`). `CATALOG_CUTOUT_SECRET` também está no Vault: troque nos dois. Existe um segredo chamado `NIKS 2` de uso desconhecido; fica por enquanto, não apagar.
