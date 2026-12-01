@@ -7,7 +7,7 @@
 //    só se `reservar_busca` liberar (busca ligada em ingredientes_config + teto do dia).
 // Qualquer falha aqui só faz o scan seguir como antes (sem lista).
 import Anthropic from 'npm:@anthropic-ai/sdk@0.131.0'
-import { contasDisponiveis } from '../_shared/anthropic-contas.ts'
+import { contasDisponiveis, marcarProblema, problemaDaConta } from '../_shared/anthropic-contas.ts'
 import { chaveProduto, conferirLista, escolherLinha, origemLegivel, tipoDaFonte, type LinhaTabela } from '../_shared/ingredientes.ts'
 
 // deno-lint-ignore no-explicit-any
@@ -20,6 +20,10 @@ const PRECO: Record<string, { i: number; o: number; r: number; w: number }> = {
   [HAIKU]: { i: 0.10, o: 0.50, r: 0.01, w: 0.125 },
   [SONNET]: { i: 2, o: 10, r: 0.10, w: 2.5 },
 }
+// Reserva da identificação do lote (01/dez/2026). Preço por milhão, o mesmo de _shared/ia-custos.ts
+// (esta pasta não leva aquele arquivo em todas as funções que usam este módulo).
+const GPT = 'gpt-5.4-mini'
+const PRECO_GPT = { i: 0.75, o: 4.5 }
 const POR_BUSCA = 0.01
 const TEMPO_IDENTIFICAR_MS = 6000
 
@@ -61,10 +65,31 @@ const custo = (modelo: string, us: any) => {
     + (us?.server_tool_use?.web_search_requests ?? 0) * POR_BUSCA
 }
 
-async function cliente(supabase: Supabase): Promise<{ client: Anthropic; conta: number } | null> {
-  const { contas } = await contasDisponiveis(supabase)
-  if (!contas.length) return null
-  return { client: new Anthropic({ apiKey: contas[0].apiKey, maxRetries: 0 }), conta: contas[0].id }
+type Cliente = { client: Anthropic; conta: number }
+
+/**
+ * Roda `fazer` com a conta da Anthropic da vez (01/dez/2026). Antes usava só a 1ª conta da fila:
+ * se ela respondesse "sem crédito", a chamada falhava sem marcar a conta nem tentar a próxima.
+ * Agora, erro de crédito ou de chave → marca a conta (`marcarProblema`, como o roteador do scan) e
+ * tenta a próxima. Outro erro sobe como antes. `ok: false` = nenhuma conta atendeu (sem conta
+ * disponível, ou todas sem crédito/chave); `motivo` vai para `ia_custos.fallback_motivo` da reserva.
+ */
+async function comConta<T>(supabase: Supabase, fazer: (c: Cliente) => Promise<T>): Promise<{ ok: true; valor: T } | { ok: false; motivo: string }> {
+  const { contas, motivo } = await contasDisponiveis(supabase)
+  let ultimo = `sem_conta_anthropic${motivo ? `: ${motivo}` : ''}`
+  for (const conta of contas) {
+    try {
+      return { ok: true, valor: await fazer({ client: new Anthropic({ apiKey: conta.apiKey, maxRetries: 0 }), conta: conta.id }) }
+    } catch (e) {
+      const problema = problemaDaConta(e)
+      if (!problema) throw e
+      const status = (e as { status?: number })?.status
+      await marcarProblema(supabase, conta.id, problema, `${status ?? ''} ${(e as Error)?.message ?? e}`.trim())
+      console.warn('ingredientes: conta da Anthropic fora da fila —', conta.id, problema)
+      ultimo = `${problema}_conta_${conta.id}`
+    }
+  }
+  return { ok: false, motivo: ultimo }
 }
 
 async function registrar(supabase: Supabase, funcao: string, userId: string, modelo: string, us: any, ms: number, conta: number) {
@@ -85,13 +110,16 @@ const jsonDe = (t: string) => { try { return JSON.parse(t) } catch { const m = t
 export async function identificar(supabase: Supabase, userId: string, imagens: Imagem[], funcaoCusto: string): Promise<Identificacao | null> {
   const t0 = Date.now()
   try {
-    const c = await cliente(supabase)
-    if (!c) return null
-    const msg: any = await c.client.messages.create({
-      model: HAIKU, max_tokens: 400, thinking: { type: 'disabled' },
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA_IDENT } },
-      system: IDENT, messages: [{ role: 'user', content: [...imagens.slice(0, 2).map(imgBloco), { type: 'text', text: 'Identifique o produto.' }] }],
-    } as any, { timeout: TEMPO_IDENTIFICAR_MS })
+    const r = await comConta(supabase, async (c) => ({
+      c,
+      msg: await c.client.messages.create({
+        model: HAIKU, max_tokens: 400, thinking: { type: 'disabled' },
+        output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA_IDENT } },
+        system: IDENT, messages: [{ role: 'user', content: [...imagens.slice(0, 2).map(imgBloco), { type: 'text', text: 'Identifique o produto.' }] }],
+      } as any, { timeout: TEMPO_IDENTIFICAR_MS }) as any,
+    }))
+    if (!r.ok) return null
+    const { c, msg } = r.valor
     const ms = Date.now() - t0
     EdgeRuntime.waitUntil(registrar(supabase, funcaoCusto, userId, HAIKU, msg.usage, ms, c.conta))
     const s = jsonDe(textoDe(msg))
@@ -165,13 +193,16 @@ export function aplicarOrigem(result: any, a: ListaAchada | null, ident: Identif
 /** 4) Transcreve o rótulo da foto (Sonnet). Devolve a linha a gravar, ou null. */
 export async function transcreverRotulo(supabase: Supabase, userId: string, imagens: Imagem[], funcaoCusto: string): Promise<{ marca: string | null; nome: string | null; inci: string[]; concentracoes: any[] } | null> {
   const t0 = Date.now()
-  const c = await cliente(supabase)
-  if (!c) return null
-  const msg: any = await c.client.messages.create({
-    model: SONNET, max_tokens: 4000,
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA_TRANSC } },
-    system: TRANSC, messages: [{ role: 'user', content: [...imagens.slice(0, 2).map(imgBloco), { type: 'text', text: 'Transcreva a lista de ingredientes.' }] }],
-  } as any)
+  const r = await comConta(supabase, async (c) => ({
+    c,
+    msg: await c.client.messages.create({
+      model: SONNET, max_tokens: 4000,
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA_TRANSC } },
+      system: TRANSC, messages: [{ role: 'user', content: [...imagens.slice(0, 2).map(imgBloco), { type: 'text', text: 'Transcreva a lista de ingredientes.' }] }],
+    } as any) as any,
+  }))
+  if (!r.ok) return null
+  const { c, msg } = r.valor
   await registrar(supabase, funcaoCusto, userId, SONNET, msg.usage, Date.now() - t0, c.conta)
   const s = jsonDe(textoDe(msg))
   if (!s?.inci?.length || !s.lista_completa || s.inci.length < 5 || s.inci.some((i: string) => i.includes('?'))) return null
@@ -181,16 +212,19 @@ export async function transcreverRotulo(supabase: Supabase, userId: string, imag
 /** 5) Busca na internet + conferências. Não grava: devolve o que gravaria. */
 export async function buscarNaInternet(supabase: Supabase, userId: string, marca: string, nome: string, funcaoCusto: string) {
   const t0 = Date.now()
-  const c = await cliente(supabase)
-  if (!c) return null
-  const msg: any = await c.client.messages.create({
-    model: HAIKU, max_tokens: 6000, output_config: { effort: 'low' },
-    tools: [
-      { type: 'web_search_20250305', name: 'web_search', max_uses: 1 },
-      { type: 'web_fetch_20250910', name: 'web_fetch', max_uses: 2 },
-    ],
-    system: BUSCA, messages: [{ role: 'user', content: `Produto: ${marca} — ${nome}` }],
-  } as any)
+  const r = await comConta(supabase, async (c) => ({
+    c,
+    msg: await c.client.messages.create({
+      model: HAIKU, max_tokens: 6000, output_config: { effort: 'low' },
+      tools: [
+        { type: 'web_search_20250305', name: 'web_search', max_uses: 1 },
+        { type: 'web_fetch_20250910', name: 'web_fetch', max_uses: 2 },
+      ],
+      system: BUSCA, messages: [{ role: 'user', content: `Produto: ${marca} — ${nome}` }],
+    } as any) as any,
+  }))
+  if (!r.ok) return null
+  const { c, msg } = r.valor
   await registrar(supabase, funcaoCusto, userId, HAIKU, msg.usage, Date.now() - t0, c.conta)
   const urlsLidas = (msg.content ?? []).filter((b: any) => b.type === 'web_fetch_tool_result' && b.content?.type === 'web_fetch_result').map((b: any) => b.content.url)
   const s = jsonDe(textoDe(msg))
@@ -252,26 +286,86 @@ export interface IdentificacaoRotina { marca: string; nome: string; categoria: s
 export async function identificarParaRotina(supabase: Supabase, userId: string, imagem: Imagem, funcaoCusto: string): Promise<IdentificacaoRotina | null> {
   const t0 = Date.now()
   try {
-    const c = await cliente(supabase)
-    if (!c) return null
-    const msg: any = await c.client.messages.create({
-      model: HAIKU, max_tokens: 600, thinking: { type: 'disabled' },
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA_IDENT_ROTINA } },
-      system: IDENT_ROTINA, messages: [{ role: 'user', content: [imgBloco(imagem), { type: 'text', text: 'Identifique o produto.' }] }],
-    } as any, { timeout: 20000 })
+    const r = await comConta(supabase, async (c) => ({
+      c,
+      msg: await c.client.messages.create({
+        model: HAIKU, max_tokens: 600, thinking: { type: 'disabled' },
+        output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA_IDENT_ROTINA } },
+        system: IDENT_ROTINA, messages: [{ role: 'user', content: [imgBloco(imagem), { type: 'text', text: 'Identifique o produto.' }] }],
+      } as any, { timeout: 20000 }) as any,
+    }))
+    // Nenhuma conta da Anthropic atendeu (sem conta, ou todas sem crédito/chave) → gpt-5.4-mini.
+    if (!r.ok) return await identificarParaRotinaGpt(supabase, userId, imagem, funcaoCusto, r.motivo)
+    const { c, msg } = r.valor
     await registrar(supabase, funcaoCusto, userId, HAIKU, msg.usage, Date.now() - t0, c.conta)
-    const s = jsonDe(textoDe(msg))
-    if (!s?.marca || !s?.nome) return null
-    return {
-      marca: String(s.marca), nome: String(s.nome), categoria: String(s.categoria ?? 'outro'),
-      fps: typeof s.fps === 'number' ? s.fps : null,
-      concentracoes: Array.isArray(s.concentracoes) ? s.concentracoes : [],
-      corpo: s.corpo === true,
-    }
+    return lerIdentRotina(jsonDe(textoDe(msg)))
   } catch (e) {
     console.error('ingredientes: identificar (rotina)', (e as Error)?.message ?? e)
     return null
   }
+}
+
+function lerIdentRotina(s: any): IdentificacaoRotina | null {
+  if (!s?.marca || !s?.nome) return null
+  return {
+    marca: String(s.marca), nome: String(s.nome), categoria: String(s.categoria ?? 'outro'),
+    fps: typeof s.fps === 'number' ? s.fps : null,
+    concentracoes: Array.isArray(s.concentracoes) ? s.concentracoes : [],
+    corpo: s.corpo === true,
+  }
+}
+
+/**
+ * Reserva da identificação do lote (01/dez/2026): o MESMO pedido (IDENT_ROTINA + schema) no
+ * gpt-5.4-mini, com saída em JSON estrito. Entra só quando nenhuma conta da Anthropic atende.
+ * Custo em `ia_custos` como `openai`, com o motivo em `fallback_motivo`. Falha → null (como antes).
+ */
+export async function identificarParaRotinaGpt(supabase: Supabase, userId: string, imagem: Imagem, funcaoCusto: string, motivo: string | null): Promise<IdentificacaoRotina | null> {
+  const t0 = Date.now()
+  const apiKey = Deno.env.get('OPENAI_API_KEY') ?? ''
+  if (!apiKey) { console.error('ingredientes: identificar (rotina, gpt) — sem OPENAI_API_KEY'); return null }
+  let data: any = null
+  try {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: GPT,
+        max_completion_tokens: 2000,
+        reasoning_effort: 'low',
+        response_format: { type: 'json_schema', json_schema: { name: 'identificacao_produto', strict: true, schema: SCHEMA_IDENT_ROTINA } },
+        messages: [
+          { role: 'system', content: IDENT_ROTINA },
+          { role: 'user', content: [
+            { type: 'image_url', image_url: { url: `data:${imagem.mimeType || 'image/jpeg'};base64,${imagem.base64}` } },
+            { type: 'text', text: 'Identifique o produto.' },
+          ] },
+        ],
+      }),
+      signal: AbortSignal.timeout(25_000),
+    })
+    data = await res.json().catch(() => null)
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${JSON.stringify(data?.error ?? data).slice(0, 300)}`)
+    return lerIdentRotina(jsonDe(data?.choices?.[0]?.message?.content ?? ''))
+  } catch (e) {
+    console.error('ingredientes: identificar (rotina, gpt)', (e as Error)?.message ?? e)
+    return null
+  } finally {
+    await registrarGpt(supabase, funcaoCusto, userId, data?.usage, Date.now() - t0, motivo)
+  }
+}
+
+async function registrarGpt(supabase: Supabase, funcao: string, userId: string, us: any, ms: number, motivo: string | null) {
+  try {
+    const input = us?.prompt_tokens ?? 0
+    const output = us?.completion_tokens ?? 0
+    await supabase.from('ia_custos').insert({
+      funcao, user_id: userId, provedor: 'openai', modelo: GPT, esforco: 'low',
+      input_tokens: input, cache_write_tokens: 0, cache_read_tokens: 0, output_tokens: output,
+      custo_usd: Number(((input * PRECO_GPT.i + output * PRECO_GPT.o) / 1e6).toFixed(6)),
+      duracao_ms: ms, fallback_motivo: motivo,
+    })
+  } catch (e) { console.error('ingredientes: custo (gpt)', e) }
 }
 
 /** Concentrações guardadas na tabela para esta linha. */
