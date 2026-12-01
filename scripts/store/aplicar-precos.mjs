@@ -8,6 +8,8 @@
 //   node scripts/store/aplicar-precos.mjs --paises USA --aplicar   # aplica só nos EUA
 //   node scripts/store/aplicar-precos.mjs --aplicar                # aplica em todos
 // Opções: --produtos anual,downsell,mensal   --arquivo caminho/precos-alvo.json
+//         --data AAAA-MM-DD  (início do preço; obrigatório em assinatura já aprovada.
+//                             Sem ela vai startDate null = preço inicial.)
 //
 // Regras:
 // - Brasil (BRA) nunca é alterado.
@@ -31,6 +33,11 @@ const APLICAR = args.includes('--aplicar');
 const ARQUIVO = opt('--arquivo') || join(AQUI, 'precos-alvo.json');
 const FILTRO_PAISES = opt('--paises')?.split(',').map((s) => s.trim().toUpperCase());
 const FILTRO_PRODUTOS = opt('--produtos')?.split(',').map((s) => s.trim());
+const DATA_INICIO = opt('--data') ?? null;
+if (DATA_INICIO !== null && !/^\d{4}-\d{2}-\d{2}$/.test(DATA_INICIO)) {
+  console.error(`--data inválida: ${DATA_INICIO} (use AAAA-MM-DD)`);
+  process.exit(1);
+}
 
 const { ASC_ISSUER_ID, ASC_KEY_ID, ASC_KEY_PATH } = process.env;
 if (!ASC_ISSUER_ID || !ASC_KEY_ID || !ASC_KEY_PATH) {
@@ -54,8 +61,6 @@ function getToken() {
 }
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
-// Data de início das mudanças de preço (YYYY-MM-DD): amanhã.
-const AMANHA = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 async function api(metodo, caminho, corpo) {
   const url = caminho.startsWith('http') ? caminho : API + caminho;
   for (let tentativa = 1; tentativa <= 5; tentativa++) {
@@ -127,8 +132,15 @@ for (const [nome, productId] of produtos) {
   const subId = assinaturas[productId];
   console.log(`=== ${nome} (${productId}) ===`);
   for (const p of linhas) {
-    const valorAlvo = p[nome];
+    const valorAlvo = Number(p[nome]);
     let escolhido = '', atual = '', status = '', dif = '';
+    // Sem alvo para este produto neste país: pula em vez de aplicar um preço qualquer.
+    // (Antes, um alvo vazio virava NaN e o script escolhia o primeiro ponto de preço da lista.)
+    if (p[nome] === undefined || p[nome] === null || p[nome] === '' || !Number.isFinite(valorAlvo) || valorAlvo <= 0) {
+      console.log(`  ${p.territorio} ${String(p.pais).padEnd(24)} — sem preço-alvo para "${nome}", pulado`);
+      relatorio.push([nome, p.territorio, p.pais, p.moeda, '', '', '', '', 'pulado: sem alvo']);
+      continue;
+    }
     try {
       // pontos de preço da Apple nesse país
       const pts = await listar(`/v1/subscriptions/${subId}/pricePoints?filter[territory]=${p.territorio}&include=territory&limit=200`);
@@ -141,34 +153,28 @@ for (const [nome, productId] of produtos) {
       escolhido = Number(ponto.attributes.customerPrice);
       dif = ((escolhido / valorAlvo - 1) * 100).toFixed(1);
 
-      // preço atual (para mostrar) e o mais recente, INCLUINDO os agendados (startDate no
-      // futuro): se o mais recente já é o ponto escolhido, não aplica de novo.
+      // preço atual (só para mostrar)
       try {
         const pr = await listar(`/v1/subscriptions/${subId}/prices?filter[territory]=${p.territorio}&include=subscriptionPricePoint&limit=50`);
         const hoje = new Date().toISOString().slice(0, 10);
-        const porData = [...pr.data].sort((a, b) => (a.attributes.startDate || '').localeCompare(b.attributes.startDate || ''));
-        const vigente = porData.filter((x) => !x.attributes.startDate || x.attributes.startDate <= hoje).pop();
+        const vigente = pr.data
+          .filter((x) => !x.attributes.startDate || x.attributes.startDate <= hoje)
+          .sort((a, b) => (a.attributes.startDate || '').localeCompare(b.attributes.startDate || ''))
+          .pop();
         const ptId = vigente?.relationships?.subscriptionPricePoint?.data?.id;
         const ptAtual = pr.included.find((i) => i.id === ptId);
         atual = ptAtual ? Number(ptAtual.attributes.customerPrice) : '';
-        const ultimo = porData[porData.length - 1];
-        const ptUltimo = ultimo?.relationships?.subscriptionPricePoint?.data?.id;
-        if (ptUltimo && ptUltimo === ponto.id) {
-          const desde = ultimo.attributes.startDate;
-          status = desde && desde > hoje ? `já está (a partir de ${desde})` : 'já está';
-        }
+        if (ptId && ptId === ponto.id) status = 'já está';
       } catch { atual = '?'; }
 
       const aviso = moedaApple && moedaApple !== p.moeda ? ` ⚠️ moeda na Apple: ${moedaApple}` : '';
-      if (status.startsWith('já está')) {
+      if (status === 'já está') {
         iguais++;
       } else if (APLICAR) {
-        const criar = (startDate) => api('POST', '/v1/subscriptionPrices', {
+        await api('POST', '/v1/subscriptionPrices', {
           data: {
             type: 'subscriptionPrices',
-            // Assinatura já aprovada: mudança de preço precisa de data de início (null = preço
-            // inicial, que a Apple recusa depois da aprovação).
-            attributes: { startDate, preserveCurrentPrice: true },
+            attributes: { startDate: DATA_INICIO, preserveCurrentPrice: true },
             relationships: {
               subscription: { data: { type: 'subscriptions', id: subId } },
               subscriptionPricePoint: { data: { type: 'subscriptionPricePoints', id: ponto.id } },
@@ -176,18 +182,7 @@ for (const [nome, productId] of produtos) {
             },
           },
         });
-        // Tenta amanhã; se a Apple pedir mais antecedência ("must be on or after AAAA-MM-DD"),
-        // tenta UMA vez com a data que ela indica.
-        let inicio = AMANHA;
-        try {
-          await criar(inicio);
-        } catch (e) {
-          const minima = String(e.message).match(/on or after (\d{4}-\d{2}-\d{2})/)?.[1];
-          if (!minima) throw e;
-          inicio = minima;
-          await criar(inicio);
-        }
-        status = `aplicado (a partir de ${inicio})`; mudou++;
+        status = 'aplicado'; mudou++;
       } else {
         status = 'vai mudar'; mudou++;
       }
