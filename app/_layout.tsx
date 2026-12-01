@@ -20,6 +20,8 @@ import Superwall from 'expo-superwall/compat';
 import Purchases from 'react-native-purchases';
 import { MixpanelProvider, trackFora, useMixpanel } from '../lib/mixpanel/MixpanelProvider';
 import { erroTelaUmaVez, registrarErroApp } from '../lib/erroApp';
+import { usePosCompraProgresso } from '../lib/posCompraProgresso';
+import { iniciarSentry } from '../lib/sentry';
 import { useScreenTracking } from '../lib/mixpanel/useScreenTracking';
 import { identificarSessao, ligarPlanoMixpanel, registrarFirstOpen } from '../lib/mixpanel/perfil';
 import { SuperwallMixpanelBridge } from '../lib/mixpanel/superwallBridge';
@@ -42,6 +44,9 @@ import {
   markDownsellShown,
   requestDownsell,
 } from '../lib/paywallFlow';
+
+// Registrador de travamentos nativos: o mais cedo possível (sem DSN no .env, não faz nada).
+iniciarSentry();
 
 // Telas de (scan) e (onboarding) SEM o gesto de voltar da borda (10/nov/2026). Cada uma já
 // desliga o próprio gesto (no arquivo ou no `_layout` do grupo); esta lista cobre o caso de ela
@@ -224,6 +229,8 @@ const superwallPurchaseController = {
 function AppShell({ children }: { children: React.ReactNode }) {
   const { track } = useMixpanel();
   useScreenTracking();
+  // Pós-compra: grava a tela em que ela está e trata o toque no lembrete (lib/posCompraProgresso.ts).
+  usePosCompraProgresso();
 
   // Abertura: `app_opened` com `origem` 'cold' (abriu do zero) ou 'foreground' (voltou do
   // segundo plano depois de ficar lá 30 s ou mais). `first_open` uma vez por instalação.

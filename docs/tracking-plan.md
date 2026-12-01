@@ -105,6 +105,11 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 | `boas_vindas_lembrete` | Liga/desliga lembrete | `ativo` | `bv-sequencia.tsx` |
 | `boas_vindas_concluidas` | Fim das boas-vindas | — | `bv-nivel.tsx` |
 | ~~`boas_vindas_tela`~~ | **Desativado em 25/nov/2026** (duplicava `bv_tela_vista`) | — | — |
+| `pos_compra_retomado` | Reabriu o app com o pós-compra interrompido: volta à tela em que parou (01/dez/2026; antes sempre ao `pc-boas-vindas`, sem propriedades) | `tela` (pathname em que parou), `com_conta`, `origem`: `abertura` \| `notificacao`, `minutos_desde_inicio`, `produtos` (aceitos), `sem_produtos`; `sem_progresso: true` = sem tela gravada (build anterior ou mais de 7 dias), recomeça do início | `lib/posCompraProgresso.ts`, `app/index.tsx` |
+| `pos_compra_lembrete_agendado` / `_nao_agendado` | Começo do pós-compra SEM conta: notificação local para daqui a 10 min ("Falta pouco para garantir seu NIKS Premium"), cancelada quando a conta aparece ou o fluxo termina | `minutos` / `motivo: 'sem_permissao'` | `lib/posCompraProgresso.ts` |
+| `pos_compra_lembrete_aberto` | Tocou no lembrete (com o app fechado ou aberto) | `tela` (onde ela tinha parado), `com_conta` | `lib/posCompraProgresso.ts` |
+
+> **Meta do pós-compra (01/dez/2026): compra → `signup_completed` acima de 99%.** Na 1.66 (27/11–01/12) foi 91% (378 de 416 compradoras, por `superwall_alias`). Medida no relatório semanal (`scripts/relatorio-uso.py`, seção "Compra → conta"): compradoras com `purchase_completed`/`compra_confirmada` e, depois, `signup_completed`, mais a tela em que pararam as que não criaram conta. A ex-convidada (já tem conta) fica fora da conta.
 
 ### Conta
 

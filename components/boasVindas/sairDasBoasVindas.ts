@@ -8,6 +8,7 @@
 //     perfil, o scan e a rotina vão para a conta da sessão → tela de espera;
 //   · sem conta → cadastro.
 import type { useRouter } from 'expo-router';
+import { apagarProgresso } from '../../lib/posCompraProgresso';
 import { useAcesso } from '../../lib/acesso';
 import { supabase } from '../../lib/supabase';
 import { concluirComContaLogada } from '../../lib/onboardingObrigatorio';
@@ -20,6 +21,8 @@ export async function sairDasBoasVindas(
 ): Promise<void> {
   if (useAcesso.getState().boasVindasEx) {
     useAcesso.setState({ boasVindasEx: false });
+    // Fim do pós-compra da ex-convidada: a retomada não a traz de volta para cá.
+    void apagarProgresso();
     // Pós-compra v2: ela não passa pelo cadastro nem pela tela de espera. Os produtos que
     // escaneou (fila no aparelho, lib/filaProdutosCasa.ts) ficam ligados à conta dela e vão
     // quando a rotina base NOVA existir — a do scan abaixo (lib/generateProtocol.ts tenta o

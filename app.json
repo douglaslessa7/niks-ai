@@ -158,7 +158,13 @@
       ],
       "./plugins/withSplashLogoFix",
       "expo-iap",
-      ["expo-secure-store", { "faceIDPermission": false }]
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      "@sentry/react-native"
     ],
     "fonts": [
       "./assets/fonts/PlayfairDisplay-Regular.ttf",

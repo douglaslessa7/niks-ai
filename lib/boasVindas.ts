@@ -39,6 +39,20 @@ const estado: Estado = vazio();
 /** Lembrete do 1º skincare (tela 7). Por enquanto só visual — ver o README. */
 let lembrete = true;
 
+/**
+ * Reabertura no meio do pós-compra (lib/posCompraProgresso.ts, 01/dez/2026): devolve à memória o
+ * que já estava no registro da compra. Sem isto, a 1ª gravação depois de reabrir (foto de novo,
+ * pacto, produtos) regravaria o registro a partir da memória VAZIA e apagaria os ids dos
+ * produtos já escaneados (os pontos deles). Não credita nada.
+ */
+export function restaurarBoasVindas(bv: CompraPendente['boasVindas']) {
+  if (!bv) return;
+  estado.fotoUri = bv.fotoUri ?? null;
+  estado.pactoEm = bv.pactoEm ?? null;
+  estado.produtosIds = Array.isArray(bv.produtosIds) ? [...bv.produtosIds] : [];
+  estado.produtos = estado.produtosIds.length || (typeof bv.produtos === 'number' ? bv.produtos : 0);
+}
+
 export function boasVindasAtual(): Estado & { lembrete: boolean } {
   return { ...estado, lembrete };
 }
