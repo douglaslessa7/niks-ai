@@ -79,7 +79,7 @@ export default function SosLoading() {
         cuidados: Array.isArray(a.cuidados) ? a.cuidados.length : null,
       });
     } else {
-      trackFora('sos_erro', { ms, motivo: r.status });
+      trackFora('sos_erro', { ms, motivo: r.status, motivo_foto: r.status === 'precisa_foto' ? (r.motivo ?? null) : null });
     }
     if (!vivoRef.current) return;
     pararBarra();
@@ -93,7 +93,16 @@ export default function SosLoading() {
       return;
     }
     if (r.status === 'precisa_foto') {
-      setAviso({ titulo: t('Não consegui ver bem'), texto: t('Tire outra foto, com boa luz e com a espinha no centro.'), botao: t('Tirar outra foto'), acao: outraFoto });
+      // O motivo vem do servidor (01/dez/2026); sem ele (servidor antigo), o texto de sempre.
+      const textoPorMotivo: Record<string, string> = {
+        escura: t('A foto ficou escura. Vá para perto de uma janela ou luz clara.'),
+        borrada: t('A foto ficou tremida. Segure o celular firme e espere o foco.'),
+        longe: t('A espinha ficou pequena demais. Aproxime o celular, a um palmo do rosto.'),
+        sem_pele: t('Não encontrei pele na foto. Aponte a câmera para a espinha.'),
+        sem_lesao: t('Não vi nenhuma espinha. Deixe a espinha bem no centro da foto.'),
+      };
+      const texto = (r.motivo && textoPorMotivo[r.motivo]) || t('Tire outra foto, com boa luz e com a espinha no centro.');
+      setAviso({ titulo: t('Não consegui ver bem'), texto, botao: t('Tirar outra foto'), acao: outraFoto });
     } else if (r.status === 'limite') {
       const temUltima = !!(await lerUltimaAnalise());
       if (!vivoRef.current) return;

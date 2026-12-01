@@ -131,10 +131,33 @@ type RawStep = {
 // Leitura tolerante do que vem do banco/cache (1.64): um campo fora do formato esperado
 // não pode derrubar a tela — lista que não é lista vira vazia, item que não é objeto sai,
 // dica que não é texto vira null.
+// 01/dez/2026 (erro_tela "undefined is not a function" na Rotina): os CAMPOS de cada passo
+// também são normalizados. O JSON da IA às vezes traz `instruction`/`ingredient` como lista
+// ou objeto, e a tela chamava `.trim()` neles (no bytecode de release o Hermes não diz o
+// nome do método: só "undefined is not a function").
+const textoCru = (v: unknown): string | undefined => {
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number') return String(v);
+  if (Array.isArray(v)) return v.filter((x) => typeof x === 'string' || typeof x === 'number').join(' ');
+  return undefined;
+};
 const passosCrus = (v: unknown): RawStep[] =>
-  (Array.isArray(v) ? v.filter((s): s is RawStep => !!s && typeof s === 'object') : []);
+  (Array.isArray(v)
+    ? v.filter((s): s is Record<string, unknown> => !!s && typeof s === 'object' && !Array.isArray(s)).map((s) => ({
+      id: typeof s.id === 'number' ? s.id : undefined,
+      name: textoCru(s.name),
+      ingredient: textoCru(s.ingredient),
+      instruction: textoCru(s.instruction),
+      steps: Array.isArray(s.steps) ? s.steps.filter((x): x is string => typeof x === 'string') : undefined,
+      color: typeof s.color === 'string' ? s.color : undefined,
+      waitTime: s.waitTime === null ? null : textoCru(s.waitTime),
+      product_suggestions: Array.isArray(s.product_suggestions)
+        ? s.product_suggestions.filter((x): x is string => typeof x === 'string') : undefined,
+    }))
+    : []);
+// Dica que não é texto (a IA às vezes manda o cronograma como objeto) vira texto pelos valores.
 const dicasCruas = (v: unknown): (string | null)[] =>
-  (Array.isArray(v) ? v.map((d) => (typeof d === 'string' ? d : null)) : []);
+  (Array.isArray(v) ? v.map((d) => textoDaDica(d)) : []);
 
 // "Como fazer": prioriza a instruction clínica; se ausente, junta os steps.
 function howOf(raw: RawStep): string {
@@ -548,7 +571,8 @@ export default function Protocolo() {
 
     // VÃO — tabela vazia por timing do onboarding OU insert falho: o store cobre.
     if (fromStore) {
-      aplica(fromStore.morning as RawStep[], fromStore.night as RawStep[], storeDicas(fromStore));
+      // O store também passa pela leitura tolerante (vem do AsyncStorage, de builds antigas).
+      aplica(passosCrus(fromStore.morning), passosCrus(fromStore.night), dicasCruas(storeDicas(fromStore)));
       setLoadState('ready');
       return;
     }

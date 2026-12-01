@@ -7,7 +7,8 @@ import { OB_STEPS, obStep, useOnMount } from '../../components/onboarding/kit';
 import { ScanLoadingView, useDemandNotice } from '../../components/scan/ScanLoadingView';
 import PreaquecerCarta from '../../components/cartas/PreaquecerCarta';
 import { aguardarAnaliseRapida } from '../../lib/onboardingPrefetch';
-import { escolherProblema } from '../../lib/analiseRapida';
+import { escolherProblema, type MotivoFoto } from '../../lib/analiseRapida';
+import { t } from '../../lib/i18n';
 
 // Loading do SCAN DE ROSTO do ONBOARDING — entre a câmera (7) e o resultado (8).
 // Visual = tela 50a do Claude Design (`components/scan/ScanLoadingView`), a MESMA do
@@ -22,11 +23,23 @@ import { escolherProblema } from '../../lib/analiseRapida';
 // retake, que volta direto para cá. Sem voltar.
 const FINISH_MS = 1200;
 
+// Por que a foto não serviu → o que fazer na próxima (01/dez/2026; antes era sempre
+// "Tire uma nova foto"). A câmera reabre com `retake=1` e nada do onboarding se perde.
+const DICA_POR_MOTIVO: Record<MotivoFoto, string> = {
+  sem_rosto: t('Não encontramos seu rosto. Olhe de frente para a câmera.'),
+  borrada: t('A foto ficou tremida. Segure o celular firme e espere o foco.'),
+  escura: t('Faltou luz. Fique de frente para uma janela ou luz clara.'),
+  cortada: t('Parte do rosto ficou de fora. Deixe o rosto inteiro dentro do oval.'),
+  coberta: t('Algo cobre a pele. Prenda o cabelo e tire óculos escuros ou máscara.'),
+  outro: t('Tire uma nova foto, de frente e com boa luz.'),
+};
+
 export default function AnalisandoFoto() {
   const router = useRouter();
   const { track } = useMixpanel();
   const [pct, setPct] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [dica, setDica] = useState<string | null>(null);
   const pctRef = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const runningRef = useRef(false);
@@ -68,7 +81,8 @@ export default function AnalisandoFoto() {
       const { result, error } = await aguardarAnaliseRapida();
       if (!result || !result.foto_valida) {
         if (timer.current) clearTimeout(timer.current);
-        track('scan_failed', { contexto: 'onboarding_rapida', error: result ? 'foto_invalida' : error });
+        track('scan_failed', { contexto: 'onboarding_rapida', error: result ? 'foto_invalida' : error, motivo: result?.motivo_foto ?? null });
+        setDica(result ? DICA_POR_MOTIVO[result.motivo_foto ?? 'outro'] : t('Confira a internet e tire a foto de novo.'));
         runningRef.current = false;
         setFailed(true);
         return;
@@ -125,6 +139,7 @@ export default function AnalisandoFoto() {
         countdown={demand.countdown}
         countdownPaused={demand.countdownPaused}
         showError={failed}
+        dicaErro={dica}
         onRetry={() => router.replace('/(scan)/camera?retake=1' as any)}
       />
       {/* Skia e faces da carta já prontos quando a carta abrir (evita o tranco na entrada). */}

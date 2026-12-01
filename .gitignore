@@ -50,3 +50,6 @@ teste-modelos/
 
 # Códigos de oferta da App Store (uso único) — nunca versionar.
 OfferCodeOneTimeUseCodes_*.csv
+
+# Dados brutos de analytics (Mixpanel export)
+.data/

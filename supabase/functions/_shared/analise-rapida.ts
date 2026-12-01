@@ -11,12 +11,16 @@ export const PROBLEMAS = ['acne', 'manchas', 'cravos', 'oleosidade', 'rugas', 'p
 // As mesmas regiões de `region_insights` na `analyze-skin`.
 export const REGIOES = ['testa', 'nariz_zona_t', 'bochechas', 'queixo_mandibula', 'area_periocular'] as const
 
+// Por que a foto não serve (01/dez/2026): o app mostra a dica certa em vez de "tente de novo".
+export const MOTIVOS_FOTO = ['sem_rosto', 'borrada', 'escura', 'cortada', 'coberta', 'outro'] as const
+
 export type Problema = (typeof PROBLEMAS)[number]
+export type MotivoFoto = (typeof MOTIVOS_FOTO)[number]
 export type Regiao = (typeof REGIOES)[number]
 /** 0 = não aparece na foto, 1 = leve, 2 = moderado, 3 = intenso. */
 export type Intensidade = 0 | 1 | 2 | 3
 export type ItemProblema = { problema: Problema; intensidade: Intensidade; regiao: Regiao | null }
-export type Resultado = { foto_valida: boolean; idade_pele: number | null; problemas: ItemProblema[] }
+export type Resultado = { foto_valida: boolean; idade_pele: number | null; problemas: ItemProblema[]; motivo_foto?: MotivoFoto }
 /** O problema da carta de alerta (escolhido no app) + a idade, que a `analyze-skin` mantém,
  *  e o ponto forte da Carta 1 (06/nov/2026), que ela não pode apresentar como problema
  *  principal. `pontoForte` null = sem Carta 1 (ou app antigo). */
@@ -48,7 +52,10 @@ export function pedidosValidos(lista: unknown): Problema[] {
  *  null (a carta da idade está fora do onboarding; não vale uma nova chamada). */
 export function validar(r: any, pedidos: readonly Problema[]): Resultado | null {
   if (!r || typeof r !== 'object' || typeof r.foto_valida !== 'boolean') return null
-  if (!r.foto_valida) return { foto_valida: false, idade_pele: null, problemas: [] }
+  if (!r.foto_valida) {
+    const motivo_foto: MotivoFoto = (MOTIVOS_FOTO as readonly unknown[]).includes(r.motivo_foto) ? r.motivo_foto : 'outro'
+    return { foto_valida: false, idade_pele: null, problemas: [], motivo_foto }
+  }
   if (!Array.isArray(r.problemas)) return null
   const problemas: ItemProblema[] = []
   for (const p of pedidos) {

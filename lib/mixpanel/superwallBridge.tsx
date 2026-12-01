@@ -92,7 +92,20 @@ function aoEvento(e: SuperwallEventInfo) {
         trackFora('transaction_abandoned', { ...propsPaywall(ev.paywallInfo), ...propsProduto(ev.product) });
         break;
       case 'transactionFail':
-        trackFora('transaction_failed', { ...propsPaywall(ev.paywallInfo), erro: String(ev.error ?? '').slice(0, 200) });
+        {
+          // `codigo`: caso do TransactionError do SuperwallKit 4.14 — 0 = pendente (aprovação
+          // dos pais / ação na conta Apple; a compra pode concluir depois), 1 = falha da StoreKit.
+          // `erro_detalhe`: o motivo real (patch do expo-superwall, a partir da build com ele).
+          const erro = String(ev.error ?? '');
+          const m = /TransactionError[^0-9]*(\d)/.exec(erro);
+          const detalhe = (ev as { errorDetail?: unknown }).errorDetail;
+          trackFora('transaction_failed', {
+            ...propsPaywall(ev.paywallInfo),
+            erro: erro.slice(0, 200),
+            codigo: m ? Number(m[1]) : null,
+            erro_detalhe: typeof detalhe === 'string' ? detalhe.slice(0, 300) : null,
+          });
+        }
         break;
       case 'transactionRestore':
         trackFora('purchase_restored', { fonte: 'superwall', restore_type: ev.restoreType ?? null, ...propsPaywall(ev.paywallInfo) });

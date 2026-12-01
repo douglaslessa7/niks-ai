@@ -1,0 +1,24 @@
+diff --git a/node_modules/expo-superwall/ios/Json/SuperwallPlacementInfo+Json.swift b/node_modules/expo-superwall/ios/Json/SuperwallPlacementInfo+Json.swift
+index 42a8396..9ca3035 100644
+--- a/node_modules/expo-superwall/ios/Json/SuperwallPlacementInfo+Json.swift
++++ b/node_modules/expo-superwall/ios/Json/SuperwallPlacementInfo+Json.swift
+@@ -52,8 +52,19 @@ extension SuperwallEvent {
+         "paywallInfo": paywallInfo.toJson(),
+       ]
+     case .transactionFail(let error, let paywallInfo):
++      // NIKS (patch-package, 01/dez/2026): o `localizedDescription` de um TransactionError é só
++      // "SuperwallKit.TransactionError erro 0/1" — o motivo real fica no valor associado
++      // (`.failure(motivo, produto)` / `.pending(motivo)`). Vai em `errorDetail`.
++      var detalhe = String(describing: error)
++      if let te = error as? TransactionError {
++        switch te {
++        case .pending(let motivo): detalhe = "pending: \(motivo)"
++        case .failure(let motivo, _): detalhe = "failure: \(motivo)"
++        }
++      }
+       return [
+         "event": "transactionFail", "error": error.localizedDescription,
++        "errorDetail": String(detalhe.prefix(300)),
+         "paywallInfo": paywallInfo.toJson(),
+       ]
+     case .transactionAbandon(let product, let paywallInfo):

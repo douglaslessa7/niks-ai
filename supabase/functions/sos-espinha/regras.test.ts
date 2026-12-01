@@ -176,3 +176,9 @@ Deno.test('análise vira mensagem com seções e sem produto vazio', () => {
   const c = textoDaAnalise({ status: 'ok', produtos: [{ colecao_id: 'a', nome: 'BHA', marca: null, como_usar: 'Só no ponto.', quando: 'noite', na_rotina: false }], cuidados: ['x'], evitar: ['y'], dermatologista: null })
   assert(c.includes('• BHA (Hoje à noite): Só no ponto.'))
 })
+
+Deno.test('precisa_foto: motivo conhecido passa; desconhecido some', () => {
+  assertEquals(sanearResposta({ status: 'precisa_foto', motivo: 'escura' }, [], false), { status: 'precisa_foto', motivo: 'escura' })
+  assertEquals(sanearResposta({ status: 'precisa_foto', motivo: 'xyz' }, [], false), { status: 'precisa_foto' })
+  assertEquals(sanearResposta({ status: 'precisa_foto' }, [], false, 'en'), { status: 'precisa_foto' })
+})

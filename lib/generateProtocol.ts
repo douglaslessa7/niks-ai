@@ -4,12 +4,15 @@ import { idioma } from './i18n';
 import { ScanResult, ProtocolResult, OnboardingData, useAppStore } from '../store/onboarding';
 import { escolherProblema } from './analiseRapida';
 import { fetchComTeto } from './esperaDaRotina';
+import { textoDaDica } from './textoDaDica';
 
 const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV0cGxqdndtZXllcXdyZnVsYmZyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMwOTc4MTUsImV4cCI6MjA4ODY3MzgxNX0.zFbYbO2LbjK1DZSK4JRkieWiD0JHnDRCMtkPU1kWaxI';
 
 // Só a chamada à IA (com as tentativas), sem gravar nada. Separada de `saveProtocol`
 // para o onboarding poder gerar a rotina ANTES da conta existir (lib/onboardingPrefetch.ts)
 // e gravá-la só no signup, com o user_id. Devolve null na falha (já logada).
+
+
 export async function fetchProtocol(
   scanResult: ScanResult,
   onboardingData: OnboardingData,
@@ -88,12 +91,16 @@ export async function saveProtocol({
    *  registra que a rotina já está na conta (a retomada da compra não grava de novo). */
   aoGravar?: () => unknown;
 }) {
+  // `dicas` é `text[]`: a IA às vezes devolve o cronograma como objeto ({ semana_1_2: '…' }) ou
+  // lista. Sem converter, o insert falhava, a tabela ficava vazia e a Rotina caía no fallback do
+  // store com o objeto → `parseCronograma` quebrava (erro_tela "undefined is not a function",
+  // stack em `erros_app`, 01/dez/2026).
   const dicas = [
-    data.introduction_warnings ?? null,
-    data.expected_timeline?.two_weeks ?? null,
-    data.expected_timeline?.one_month ?? null,
-    data.expected_timeline?.three_months ?? null,
-    data.introduction_schedule ?? null,
+    textoDaDica(data.introduction_warnings),
+    textoDaDica(data.expected_timeline?.two_weeks),
+    textoDaDica(data.expected_timeline?.one_month),
+    textoDaDica(data.expected_timeline?.three_months),
+    textoDaDica(data.introduction_schedule),
   ];
 
   const { error: erroRotina } = await supabase.from('protocolos').insert({

@@ -38,7 +38,18 @@ Deno.test('os 9 problemas (o que a função pede desde 06/nov/2026): um item cad
 
 Deno.test('foto inválida → sem problemas', () => {
   assertEquals(validar({ foto_valida: false, idade_pele: 40, problemas: [{ problema: 'acne', intensidade: 2, regiao: 'testa' }] }, ['acne']),
-    { foto_valida: false, idade_pele: null, problemas: [] })
+    { foto_valida: false, idade_pele: null, problemas: [], motivo_foto: 'outro' })
+})
+
+Deno.test('foto inválida → motivo conhecido passa; desconhecido ou ausente vira "outro"', () => {
+  assertEquals(validar({ foto_valida: false, motivo_foto: 'escura', idade_pele: null, problemas: [] }, ['acne'])?.motivo_foto, 'escura')
+  assertEquals(validar({ foto_valida: false, motivo_foto: 'xyz', idade_pele: null, problemas: [] }, ['acne'])?.motivo_foto, 'outro')
+  assertEquals(validar({ foto_valida: false, idade_pele: null, problemas: [] }, ['acne'])?.motivo_foto, 'outro')
+})
+
+Deno.test('foto válida não leva motivo_foto (resposta igual à de antes)', () => {
+  const r = validar({ foto_valida: true, motivo_foto: null, idade_pele: 30, problemas: [{ problema: 'acne', intensidade: 0, regiao: null }] }, ['acne'])
+  assertEquals('motivo_foto' in (r ?? {}), false)
 })
 
 Deno.test('idade fora de 10–80 vira null sem invalidar', () => {

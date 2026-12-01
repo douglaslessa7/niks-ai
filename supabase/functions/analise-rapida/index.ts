@@ -22,7 +22,7 @@
 // continuam no app (`lib/cartaOnboarding.ts`, `components/cartas/Carta.tsx`).
 // ═══════════════════════════════════════════════════════════════════════════
 import { limitePorIp } from '../_shared/limiteIp.ts'
-import { PROBLEMAS, REGIOES, validar, type Problema } from '../_shared/analise-rapida.ts'
+import { MOTIVOS_FOTO, PROBLEMAS, REGIOES, validar, type Problema } from '../_shared/analise-rapida.ts'
 import { registrarChatOpenAI } from '../_shared/ia-custos.ts'
 
 const corsHeaders = {
@@ -38,6 +38,8 @@ const TIMEOUT_MS = 30_000
 const SYSTEM_PROMPT = `Você avalia a pele de UMA foto de rosto, como um dermatologista olhando a foto, e responde só o que é visível nela, em JSON.
 
 1. foto_valida — true se há um rosto de frente, nítido e com luz suficiente para avaliar a pele. false se não há rosto, ou se está borrado, escuro demais, cortado ou coberto. Com false, idade_pele é null e problemas é uma lista vazia.
+
+1b. motivo_foto — com foto_valida false, o principal motivo: sem_rosto (não há rosto ou está de lado), borrada (tremida ou fora de foco), escura (pouca luz ou contraluz), cortada (parte do rosto fora do quadro), coberta (cabelo, mão, máscara ou óculos escuros cobrindo a pele) ou outro. Com foto_valida true, null.
 
 2. idade_pele — a idade APARENTE da pele, em anos inteiros, estimada só pelo que se vê: textura, linhas, firmeza, uniformidade do tom e viço. Seja realista: não envelheça nem rejuvenesça de propósito.
 
@@ -66,9 +68,10 @@ function esquemaDaResposta(pedidos: readonly Problema[]) {
     schema: {
       type: 'object',
       additionalProperties: false,
-      required: ['foto_valida', 'idade_pele', 'problemas'],
+      required: ['foto_valida', 'motivo_foto', 'idade_pele', 'problemas'],
       properties: {
         foto_valida: { type: 'boolean' },
+        motivo_foto: { type: ['string', 'null'], enum: [...MOTIVOS_FOTO, null] },
         idade_pele: { type: ['integer', 'null'] },
         problemas: {
           type: 'array',
