@@ -79,6 +79,7 @@ export async function saveProtocol({
   skinScanId,
   regenerate,
   aoGravar,
+  geradoEm,
 }: {
   data: ProtocolResult;
   userId: string;
@@ -87,6 +88,9 @@ export async function saveProtocol({
   /** Logo depois do insert em `protocolos`, ANTES da recomendação (que demora): quem chama
    *  registra que a rotina já está na conta (a retomada da compra não grava de novo). */
   aoGravar?: () => unknown;
+  /** Quando a geração COMEÇOU (01/dez/2026). O banco não deixa uma rotina gerada antes da mais
+   *  recente da conta virar a atual (gatilho protocolos_trava). */
+  geradoEm?: string | null;
 }) {
   const dicas = [
     data.introduction_warnings ?? null,
@@ -103,6 +107,7 @@ export async function saveProtocol({
     rotina_pm: data.night,
     dicas,
     updated_at: new Date().toISOString(), // linha nova é inequivocamente a mais recente
+    ...(geradoEm ? { gerado_em: geradoEm } : {}),
   });
   if (erroRotina) throw erroRotina;
   try { await aoGravar?.(); } catch (e) { console.warn('[generateProtocol] aoGravar falhou:', e); }
@@ -157,6 +162,7 @@ export async function generateAndSaveProtocol({
   onSuccess,
   onFinally,
   aoGravar,
+  geradoEm,
 }: {
   scanResult: ScanResult;
   onboardingData: OnboardingData;
@@ -166,12 +172,15 @@ export async function generateAndSaveProtocol({
   onSuccess: (result: ProtocolResult) => void;
   onFinally: () => void;
   aoGravar?: () => unknown;
+  /** Quando a geração começou; sem ele, agora (antes de chamar a IA). */
+  geradoEm?: string | null;
 }): Promise<boolean> {
   try {
+    const comecou = geradoEm ?? new Date().toISOString();
     const data = await fetchProtocol(scanResult, onboardingData);
     if (!data) return false;
     onSuccess(data);
-    await saveProtocol({ data, userId, skinScanId, regenerate, aoGravar });
+    await saveProtocol({ data, userId, skinScanId, regenerate, aoGravar, geradoEm: comecou });
     return true;
   } catch (err) {
     console.error('[generateProtocol] Unexpected error:', err);

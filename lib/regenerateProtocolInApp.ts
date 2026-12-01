@@ -3,24 +3,51 @@ import { useAppStore, ScanResult, ProtocolResult } from '../store/onboarding';
 import { generateAndSaveProtocol } from './generateProtocol';
 import { buildOnboardingDataFromUserRow } from './buildOnboardingDataFromUserRow';
 import { invalidateCache } from './cache';
+import { perfilIncompleto } from './regraRotinaCompra';
+import { comTravaDaRotina } from './travaRotina';
+import { trackFora } from './mixpanel/MixpanelProvider';
+
+const COLUNAS_PERFIL = 'inapp_protocol_regenerated_at, goal_desire, makeup, genero, pregnancy_status, skincare_routine_type, skincare_routine_description, allergy_type, allergy_description, tipo_pele, concerns, sun_exposure, hydration, sleep, birthday, sunscreen, frequency, isotretinoina, orcamento_faixa, dor_principal';
 
 // Regeneração do protocolo no PRIMEIRO scan in-app. Função de MÓDULO (não hook) → roda
 // no event loop, independente do ciclo de vida da tela: sobrevive à navegação do
 // loading-dentro-app para a skin-result. Marca no SUCESSO (nunca no início) → app morto
 // no meio apenas tenta de novo no próximo scan. Ordem de escrita: TABELA → STORE → CACHE.
-export async function regenerateProtocolInApp(
+export function regenerateProtocolInApp(
   userId: string,
   scanResult: ScanResult,
   skinScanId: string | null,
 ): Promise<void> {
-  if (useAppStore.getState().regenInFlight) return; // já rodando nesta sessão
+  if (useAppStore.getState().regenInFlight) return Promise.resolve(); // já rodando nesta sessão
+  // Uma gravação de rotina por vez (a conclusão da compra pode estar rodando).
+  return comTravaDaRotina(() => regenerar(userId, scanResult, skinScanId));
+}
 
-  const { data: urow } = await supabase
-    .from('users')
-    .select('inapp_protocol_regenerated_at, goal_desire, makeup, genero, pregnancy_status, skincare_routine_type, skincare_routine_description, allergy_type, allergy_description, tipo_pele, concerns, sun_exposure, hydration, sleep, birthday, sunscreen, frequency')
-    .eq('id', userId)
-    .maybeSingle();
+async function regenerar(userId: string, scanResult: ScanResult, skinScanId: string | null): Promise<void> {
+  if (useAppStore.getState().regenInFlight) return;
+  let { data: urow } = await supabase.from('users').select(COLUNAS_PERFIL).eq('id', userId).maybeSingle();
   if (urow?.inapp_protocol_regenerated_at) return; // já regenerou (entre sessões)
+
+  // 01/dez/2026 (caso de suporte de 30/nov/2026): com a conclusão da compra adiada, a linha `users` ainda não tem
+  // as respostas do onboarding (gravidez, queixas, alergia) e a rotina saía com perfil vazio
+  // (retinol para quem estava tentando engravidar). Se as respostas estão no aparelho, grava antes;
+  // se continuar incompleto, NÃO gera (o marcador não é gravado: o próximo scan tenta de novo).
+  if (perfilIncompleto(urow)) {
+    const o = useAppStore.getState().onboarding;
+    if (o?.pregnancy_status || (Array.isArray(o?.concerns) && o.concerns.length > 0)) {
+      try {
+        await useAppStore.getState().saveToSupabase(userId, { scan: false });
+        ({ data: urow } = await supabase.from('users').select(COLUNAS_PERFIL).eq('id', userId).maybeSingle());
+      } catch (e) {
+        console.warn('[regenerateProtocolInApp] não gravou o perfil antes de gerar:', e);
+      }
+    }
+    if (perfilIncompleto(urow)) {
+      trackFora('rotina_nao_gerada_perfil_incompleto', { origem: 'primeiro_scan_app' });
+      console.warn('[regenerateProtocolInApp] perfil incompleto — rotina NÃO gerada (tenta no próximo scan)');
+      return;
+    }
+  }
 
   useAppStore.getState().setRegenInFlight(true);
   useAppStore.getState().setRoutineUpdatingNotice(true); // promessa → modal na skin-result

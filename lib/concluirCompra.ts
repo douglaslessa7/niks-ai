@@ -13,6 +13,8 @@ import {
   aguardarAnaliseCompleta, iniciarAnaliseCompleta, saveOnboardingProtocol, usarAnaliseRapidaRestaurada, usarRotinaRestaurada,
 } from './onboardingPrefetch';
 import { concluirBoasVindas } from './boasVindas';
+import { decidirGravacaoDaCompra } from './regraRotinaCompra';
+import { comTravaDaRotina } from './travaRotina';
 import { limparPosCompraV2 } from './posCompraV2';
 import { ligarFilaAConta, tentarEnviarFila } from './filaProdutosCasa';
 import { comprovantesApple, dataDaCompraMaisRecente } from './comprovanteApple';
@@ -72,9 +74,21 @@ async function executar(): Promise<FimDaCompra> {
     if (scanNovo() || abandonada()) return interrompida;
     if (temScan && !relatorio) throw new Error('análise completa falhou');
 
+    // 2a. (01/dez/2026) O que ela fez no app DEPOIS da compra vale mais: com scan/rotina mais
+    // novos na conta, o scan da compra entra com a data real e a rotina pré-gerada não é gravada
+    // por cima (caso de suporte de 30/nov/2026). Regra em lib/regraRotinaCompra.ts.
+    const [{ data: ultRotina }, { data: ultScan }] = await Promise.all([
+      supabase.from('protocolos').select('updated_at').eq('user_id', uid).order('updated_at', { ascending: false }).limit(1).maybeSingle(),
+      supabase.from('skin_scans').select('created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    const decisao = decidirGravacaoDaCompra({
+      compraEm: reg?.criadaEm, rotinaMaisNovaEm: ultRotina?.updated_at ?? null, scanMaisNovoEm: ultScan?.created_at ?? null,
+    });
+    if (decisao.motivo !== 'normal') trackFora('compra_atrasada_preservou_app', { motivo: decisao.motivo });
+
     // 2. Perfil + scan na conta (o scan uma vez só, mesmo tentando de novo ou retomando).
     if (scanSalvo) useAppStore.setState({ skinScanId: scanSalvo });
-    await useAppStore.getState().saveToSupabase(uid, { scan: !scanSalvo });
+    await useAppStore.getState().saveToSupabase(uid, { scan: !scanSalvo, scanCriadoEm: decisao.scanCriadoEm });
     const skinScanId = useAppStore.getState().skinScanId;
     if (relatorio && skinScanId && !scanSalvo) {
       scanSalvo = skinScanId;
@@ -89,21 +103,28 @@ async function executar(): Promise<FimDaCompra> {
     // não grava outra por cima (no teste, a 2ª gravação passou a ser a "ideal" da conta). A
     // recomendação já foi pedida ao servidor junto com a 1ª; se não chegou, a aba Rotina refaz.
     const rotinaSalva = reg?.rotinaSalva || rotinaSalvaMem;
-    if (relatorio && !rotinaSalva) {
+    if (relatorio && !rotinaSalva && !decisao.gravarRotina) {
+      // Já existe uma rotina mais nova (do app): não grava a da compra nem pede recomendados.
+      rotinaSalvaMem = true;
+      await atualizarCompraPendente({ rotinaSalva: true });
+    } else if (relatorio && !rotinaSalva) {
       const { onboarding: o, setProtocolResult, setProtocolGenerating } = useAppStore.getState();
       setProtocolGenerating(true);
-      await saveOnboardingProtocol({
+      await comTravaDaRotina(() => saveOnboardingProtocol({
         scanResult: relatorio,
         onboardingData: o,
         userId: uid,
         skinScanId: scanSalvo,
+        // Versão: a rotina pré-gerada é da hora da compra (o banco não a deixa virar a atual se
+        // já houver uma mais nova — gatilho protocolos_trava).
+        geradoEm: reg?.criadaEm ?? null,
         onSuccess: (r) => { if (!scanNovo()) setProtocolResult(r); },
         onFinally: () => setProtocolGenerating(false),
         aoGravar: async () => {
           rotinaSalvaMem = true;
           await atualizarCompraPendente({ rotinaSalva: true });
         },
-      });
+      }));
     }
 
     if (abandonada()) return interrompida;
