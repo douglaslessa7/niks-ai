@@ -178,7 +178,7 @@ export default function SosCamera() {
           />
           <View style={{ position: 'absolute', bottom: -36, left: 0, right: 0, alignItems: 'center' }}>
             <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, textAlign: 'center' }}>
-              {t('Aproxime o rosto, a um palmo da câmera, com a espinha no centro')}
+              {t('Com boa luz, aproxime o rosto a um palmo da câmera, com a espinha no centro')}
             </Text>
           </View>
         </View>

@@ -11,6 +11,12 @@
 // Só iOS. TestFlight/Metro com versão MAIOR que a da loja: nada aparece. Sem internet, a App
 // Store sem resposta em 6 s ou a versão ilegível: nada aparece (na dúvida, não incomoda).
 // ⚠️ Só chega a quem já tem a versão com este código: quem está numa versão anterior não vê.
+// ⚠️ 01/dez/2026 — por que nunca apareceu (`atualizacao_aviso_visto` = 0): a App Store devolve
+// a versão publicada como "1.0.67", mas o app se identifica como "1.65"/"1.66". "1.66" contra
+// "1.0.67" compara 66 com 0 → "a instalada é mais nova" → nada aparece. E o "1.0.67" saiu junto
+// com a 1.66 (27/nov), então não dá para converter o rótulo da loja com segurança. O aviso só
+// volta a funcionar quando a versão na App Store Connect for igual ao CFBundleShortVersionString
+// (ex.: "1.68"). Ver docs/bugs-2026-12-01.md.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';

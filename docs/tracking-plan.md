@@ -1,7 +1,11 @@
 # Plano de tracking — Mixpanel (NIKS)
 
 > Fonte única de quais eventos o app manda ao Mixpanel. **Mudou um evento no código, mude aqui.**
-> Última atualização: 25/nov/2026 (Fases 1 e 2, Session Replay e assinaturas pelo Superwall).
+> Última atualização: 01/dez/2026 (propriedades de diagnóstico em erro_tela, transaction_failed, scan_failed, lote_erro e sos_erro — ver docs/bugs-2026-12-01.md; 2ª rodada: `bv_tela_vista` só no foco, `compra_confirmada.primeira`, `webViewFailedToLoad` e os eventos que faltavam no plano — ver docs/varredura-2026-12-01.md).
+
+## Compras e assinaturas: Superwall (principal). RevenueCat: configurado como reserva no portão de acesso; não remover sem decisão
+
+Compra, restauração e status de assinante vêm do **Superwall** (eventos do app pela ponte `lib/mixpanel/superwallBridge.tsx`; renovação, cancelamento e reembolso pelos eventos de servidor do Superwall — `Subscription Start`, `Renewal`, `Subscription Cancelled`…, ligados à usuária pela super property `superwall_alias`). O RevenueCat não gera nenhum evento de produto; ele só é consultado pelo portão de acesso como **reserva**, quando Superwall e servidor dizem não (cada vez que ele discorda fica em `assinatura_divergencias`, `rc_discordou`). A propriedade `plano` sai do portão de acesso (Superwall → servidor → RevenueCat como reserva).
 
 ## ⚠️ Relatórios: filtrar `usuario_interno = false`
 
@@ -51,7 +55,7 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 | `nivel`, `sequencia_atual` | set (só quando muda) | estado das cartas chega | `perfilNivelSequencia` (`lib/cartasServidor.ts`) |
 
 **Regra do plano (fonte: o portão de acesso — a mesma regra que libera o app):**
-- `subscriptionVerified` (store) ou `useAcesso.estado = 'assinante'` → `trial` ou `pago`. Os dois só viram "sim" depois do `confirmPremium` (Superwall → servidor → RevenueCat de reserva) ou de compra/restauração confirmada no paywall/cadeado. **Trial × pago:** `trial` se o comprovante da Apple (JWS lido pelo `expo-iap`) tem oferta de teste grátis válida (`offerDiscountType = FREE_TRIAL`, ou oferta de introdução de preço 0) ou se este aparelho viu a compra com trial / `freeTrialStart` e o teste ainda não acabou (`mx:trial_ate`); senão `pago`.
+- `subscriptionVerified` (store) ou `useAcesso.estado = 'assinante'` → `trial` ou `pago`. Os dois só viram "sim" depois do `confirmPremium` (Superwall → servidor → RevenueCat como reserva) ou de compra/restauração confirmada no paywall/cadeado. **Trial × pago:** `trial` se o comprovante da Apple (JWS lido pelo `expo-iap`) tem oferta de teste grátis válida (`offerDiscountType = FREE_TRIAL`, ou oferta de introdução de preço 0) ou se este aparelho viu a compra com trial / `freeTrialStart` e o teste ainda não acabou (`mx:trial_ate`); senão `pago`.
 - `useAcesso.estado = 'convidada'` → `convidada`.
 - `useAcesso.estado = 'sem_acesso'` → `expirado` se este aparelho já viu acesso de assinante (`mx:ja_assinou`); senão `free`.
 - Portão ainda sem resposta: **com conta logada**, nada é publicado (vale o `plano` gravado na sessão anterior); **sem conta** (onboarding anônimo, quando não há portão), decide o status do Superwall (ACTIVE → trial/pago; INACTIVE → free/expirado).
@@ -71,7 +75,7 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 | `app_opened` | Abertura do zero e volta depois de **30 s ou mais em segundo plano** (`background`; só `inactive` — central de notificações, folha de compra, Face ID — não conta) | `origem`: `cold` \| `foreground`; `segundos_fora` (só no foreground) | `app/_layout.tsx` |
 | `Screen Viewed` | Mudança de rota (telas da pilha e de fora do app) | `screen_name`, `pathname`, `modo?`, `q?` | `lib/mixpanel/useScreenTracking.ts` |
 | `Screen Viewed` (aba) | Cada foco de aba (home, protocolo, produtos, chat, grupos, perfil) | `screen_name`, `pathname`, `aba: true` | `useAbaVista` nas 6 abas |
-| `erro_tela` | ErrorBoundary da raiz ou de uma aba | `tela`, `nome`, `mensagem` | `app/_layout.tsx`, `components/ErroAba.tsx` |
+| `erro_tela` | ErrorBoundary da raiz ou de uma aba — **1 vez por sessão** por tela + erro (desde 01/dez/2026; antes o boundary da aba disparava em loop) | `tela`, `nome`, `mensagem`, `stack_topo` (4 primeiras linhas do stack, só funções/arquivo do bundle) | `app/_layout.tsx`, `components/ErroAba.tsx`, `lib/erroApp.ts` (`erroTelaUmaVez`) |
 | `nav_folha_reparada` | O vigia da pilha consertou uma 2ª cópia do app | `telas` | `app/_layout.tsx` |
 | `push_aberto` | Toque numa notificação | `tipo`, `kind`, `dia` | `lib/pushToque.ts` |
 | `atualizacao_aviso_visto` / `_atualizar` / `_agora_nao` | Aviso de versão nova | `instalada`, `loja` | `components/AvisoAtualizacao.tsx` |
@@ -95,7 +99,13 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 
 | Evento | Quando dispara | Propriedades | Arquivo |
 |---|---|---|---|
-| `bv_tela_vista` | Cada tela `bv-*` (único evento de visualização) | `tela` (pathname), `numero` (1–8), `nome`, `dor` (telas 2 e 4) | `components/boasVindas/kit.tsx` |
+| `bv_tela_vista` | Cada tela das boas-vindas e do pós-compra v2 (`BvScreen`) **ao ganhar foco** (único evento de visualização). ⚠️ Até a 1.67, o evento dependia do `usePathname()` global: toda `BvScreen` ainda montada na pilha disparava de novo a cada navegação, com a rota nova. Resultado: 72% de cópias, e eventos com `tela = /home`, `/protocolo`… sem `numero`. Desde a 1.68, a rota é a da montagem da tela e sai 1× por foco. Para dados anteriores, contar usuárias únicas por `tela` | `tela` (pathname), `numero` (1–8; 101–112 no pós-compra v2), `nome`, `dor` (telas 2 e 4) | `components/boasVindas/kit.tsx` |
+| `bv_exclusivo_vista` | Cada página do carrossel "Exclusivos" do pós-compra v2 | `pagina`, `fluxo: 'pos_compra_v2'` | `app/(onboarding)/pc-exclusivos.tsx` |
+| `boas_vindas_sequencia` | "Sequência" do pós-compra v2 concluída | `fluxo`, `lembrete` (ligou o lembrete diário) | `app/(onboarding)/pc-sequencia.tsx` |
+| `boas_vindas_dicas` / `boas_vindas_aviso_scan` | Liga ou desliga, na "Rotina pronta", as dicas / o aviso para escanear | `ativo` | `app/(onboarding)/pc-rotina-pronta.tsx` |
+| `boas_vindas_creditada` | O servidor creditou os NIKS Points das boas-vindas (uma vez por conta) | `pontos`, `produtos` (escaneados no pós-compra), `origem` (ex.: `tela_espera`) | `lib/boasVindas.ts` |
+| `boas_vindas_recusada` | O servidor recusou o crédito | `motivo`: `ja_recebeu` (trava contra crédito em dobro) \| `conta_antiga` \| …, `produtos`, `origem` | `lib/boasVindas.ts` |
+| `produtos_casa_descartados` | A fila de produtos de casa (pós-compra) foi descartada sem enviar | `motivo`: `outra_conta` \| `vencida`, `tentativas` (vencida) | `lib/filaProdutosCasa.ts` |
 | `boas_vindas_foto` | Foto tirada ou pulada | `tirou` | `bv-foto.tsx` |
 | `boas_vindas_pacto` | Pacto selado | `selado_em` | `bv-pacto.tsx` |
 | `boas_vindas_lembrete` | Liga/desliga lembrete | `ativo` | `bv-sequencia.tsx` |
@@ -126,7 +136,7 @@ Todos os eventos desta tabela, exceto os de cupom e de pergunta, saem de `lib/mi
 | `purchase_completed` | Compra concluída (`transactionComplete`) — **inclusive a que começa com trial** | `fonte: 'superwall'`, `tipo` (`SUBSCRIPTION_START` \| `FREE_TRIAL_START` \| `NON_RECURRING_PRODUCT_PURCHASE`), **`com_trial`** + paywall + produto |
 | `trial_started` | Início de teste grátis (`freeTrialStart`, logo depois do `transactionComplete` da mesma compra) | paywall + produto |
 | `transaction_abandoned` | Desistiu na folha da Apple | paywall + produto |
-| `transaction_failed` | Compra falhou | `erro` (até 200 caracteres) + paywall |
+| `transaction_failed` | Compra falhou | `erro` (até 200 caracteres), `codigo` (`TransactionError` do SuperwallKit 4.14: 0 = pendente/aprovação, 1 = falha da StoreKit), `erro_detalhe` (motivo real, via `patches/expo-superwall+1.0.9.patch`; só na build com o patch) + paywall |
 | `purchase_restored` | Restauração | `fonte: 'superwall'`, `restore_type` + paywall |
 | `coupon_viewed` | Tela do cupom aberta (`promo-cupom.tsx`, 1× por montagem) | — |
 | `assinatura_pergunta_vista` / `_usou` / `_recusou` | Pergunta "Você já tem uma assinatura" (`paywall-soft.tsx`) | `com_sessao`, `outra_conta` |
@@ -137,6 +147,19 @@ Todos os eventos desta tabela, exceto os de cupom e de pergunta, saem de `lib/mi
 > **Conversão do trial em pago NÃO sai do app:** ela acontece na renovação, na Apple, sem o app aberto, e o SDK do Superwall não emite evento para isso (o `subscriptionStart` é a compra paga direta, não a conversão). Vem dos eventos `sw_*` do servidor do Superwall (seção abaixo).
 >
 > ⚠️ Até 25/nov/2026, `paywall_viewed` saía do corpo da `paywall-soft` (a cada render, inflado) com `screen: 'soft'`, e havia eventos `purchase_*` (com `plan`) que nunca dispararam. Comparar períodos com cuidado.
+
+#### Confirmação da compra (fora do `superwallBridge`)
+
+Depois do "comprou" do Superwall, o portão (`lib/subscriptionGate.ts`) e o servidor confirmam a compra. Estes eventos saem das telas, não da ponte.
+
+| Evento | Quando dispara | Propriedades | Arquivo |
+|---|---|---|---|
+| `compra_confirmada` | Compra ou restauração confirmada (paywall, cadastro, reabertura do app, cadeado da convidada). **Sai mais de uma vez para a mesma compra**: o portão confirma de novo, por exemplo na reabertura. Compras novas = `primeira = true` | `primeira` (1.68+: `true` só no 1º deste aparelho/instalação, `false` nos seguintes), `tipo` (`purchased` \| `restored` \| `retomada` \| `cadastro`; no cadeado: `compra` \| `restaurar`), `fonte` (`portao` \| `servidor` \| `sinal` \| …), `com_sessao`, `tentativas`, `ms_total`, `paywall`, `produto`, `placement`, `origem: 'cadeado'`, `servidor_compra` | todas por `lib/mixpanel/compraConfirmada.ts`: `paywall-soft.tsx`, `signup.tsx`, `app/index.tsx`, `components/trava/AvisoCadeado.tsx` |
+| `compra_sem_confirmacao` | O Superwall disse que comprou, mas o portão e o servidor não confirmaram | `tipo`, `fonte: null`, `com_sessao`, `servidor`, `servidor_compra`, `servidor_ligada` | `signup.tsx`, `app/index.tsx`, `paywall-soft.tsx` |
+| `compra_confirmacao_esgotada` | 30 s esperando a confirmação sem resposta: mostra "Restaurar compra" / "Voltar aos planos" | paywall + `ms_espera`, `consultas`, `servidor_respondeu` | `paywall-soft.tsx` |
+| `compra_confirmacao_voltou` | Tocou em "Voltar aos planos" depois da espera | — | `paywall-soft.tsx` |
+
+> **Página do paywall que não carrega (1.68+):** um `paywall_closed` com `close_reason = webViewFailedToLoad` conta como "não apareceu". Na 3ª seguida, a tela mostra "Não conseguimos carregar agora / Tentar de novo" (`Screen Viewed` continua "Paywall") em vez de reabrir em loop. Até a 1.67 reabria sem fim (varredura de 01/dez: 17 usuárias, até 643 reaberturas). Para conferir: `paywall_closed` com `webViewFailedToLoad`, no máximo 3 seguidos por usuária.
 
 ### Convidada
 
@@ -156,7 +179,7 @@ Todos os eventos desta tabela, exceto os de cupom e de pergunta, saem de `lib/mi
 | `camera_aberta` | Câmera do scan de pele aberta (1× por montagem) | `tipo: 'pele'`, `contexto`: `app` \| `onboarding` | `app/(scan)/camera.tsx` |
 | `resultado_visto` | Relatório do scan de pele aberto (1× por montagem) | `contexto`: `app` \| `onboarding`, `skin_score`, `achados` | `app/(scan)/resultado-scan.tsx` |
 | `scan_completed` | Análise de pele pronta | `contexto`: `onboarding_rapida` (com `analise`, `idade_pele`, `problema`, `intensidade`) \| `app` \| `onboarding_completa` (com `skin_score`, `skin_type`) | `analisando-foto.tsx`, `loading-dentro-app.tsx`, `loading.tsx` (fora do fluxo) |
-| `scan_failed` | Análise de pele falhou | `contexto`, `error` | idem |
+| `scan_failed` | Análise de pele falhou | `contexto`, `error`, `motivo` (onboarding, `foto_invalida`: `sem_rosto` \| `borrada` \| `escura` \| `cortada` \| `coberta` \| `outro`; null com servidor antigo) | idem |
 | `scan_nao_salvo` | Scan do app analisado mas não gravado | `error` | `loading-dentro-app.tsx` |
 | `food_scan_completed` / `food_scan_failed` | Refeição | `meal_score`, `meal_label` / `error` | `app/(scan)/food-report.tsx` |
 | `product_scan_completed` / `product_scan_failed` | Produto | `origem`, `status`, `compatibilidade`, `veredito` / `error`, `etapa` | `hooks/useProductAnalysis.ts`, `share-product-loading.tsx` |
@@ -176,13 +199,16 @@ Todos os eventos desta tabela, exceto os de cupom e de pergunta, saem de `lib/mi
 | `lote_iniciado` | Abriu a câmera do "Montar minha rotina" | `origem`: `chat` \| `tutorial_rotina` \| `guia` | `lib/abrirMontarRotina.ts` |
 | `lote_enviado` | Fotos enviadas e lote criado no servidor | `qtd_produtos`, `com_rotulo` | `app/(scan)/lote-revisao.tsx` |
 | `lote_concluido` | O app viu o lote pronto (1× por lote; só lotes que terminaram nas últimas 6 h) | `ms` (servidor: criado → concluído), `qtd_produtos`, `identificados`, `fora_da_rotina` | `lib/rotinaLotes.ts` (`buscarLote`, `lotePendente`) |
-| `lote_erro` | Falha no envio, teto do dia ou erro no servidor | `qtd_produtos`, `etapa`: `envio` \| `teto_do_dia` \| `servidor`, `ms?` | `lote-revisao.tsx`, `lib/rotinaLotes.ts` |
+| `lote_erro` | Falha no envio, teto do dia ou erro no servidor | `qtd_produtos`, `etapa`: `envio` \| `teto_do_dia` \| `servidor`, `ms?`, `motivo` (envio: começo da mensagem do erro), `fase` (aba Rotina: `upload` \| `iniciar_lote`), `origem`/`tentativa`/`repeticao_automatica` (pós-compra: a fila repete sozinha em 5 s e 20 s) | `lote-revisao.tsx`, `lib/rotinaLotes.ts`, `lib/filaProdutosCasa.ts` |
 | `skincare_iniciado` | "Iniciar skincare" na lista | `periodo`, `passos` | `app/(app)/skincare.tsx` |
 | `skincare_concluido` | Sessão concluída | `periodo`, `duracao_s`, `passos` | `app/(app)/skincare-sessao.tsx` |
 | `carta_recebida` | Carta aparece para raspar (1× por carta) | `origem`, `tipo`, `motivo` | `lib/cartasServidor.ts` |
 | `carta_raspada` | Carta raspada | `pontos`, `rara`, `origem`, `tipo` | `lib/cartasServidor.ts` |
 | `nivel_subiu` | Subiu de nível ao raspar | `nivel`, `origem` | `lib/cartasServidor.ts` |
 | `semana1_recompensa` | Recompensa da 1ª semana | `dia`, `tipo`, `fallback` | `lib/cartasServidor.ts` |
+| `cortesia_aviso_visto` | Aviso "Seus 100 NIKS Points chegaram" apareceu (cortesia de 26/nov). 1.68+: 1× por conta por sessão do app; até a 1.67 repetia a cada remontagem do aviso, até 68× | `pontos` | `components/AvisoCortesia.tsx` |
+| `cortesia_aberta` | Tocou em "Ver" no aviso ou no push da cortesia → Caminhada | `origem`: `aviso` \| `push` | `components/AvisoCortesia.tsx` |
+| `cortesia_dispensada` | Deslizou o aviso para cima | — | `components/AvisoCortesia.tsx` |
 
 ### Chat (NIKS)
 
@@ -201,7 +227,7 @@ Nenhum evento leva o texto da mensagem, da resposta nem as fotos — só tipo, c
 |---|---|---|---|
 | `sos_iniciado` | Câmera do SOS aberta | — | `app/(scan)/sos-camera.tsx` |
 | `sos_resultado` | Análise pronta | `ms`, `produtos`, `cuidados` (contagens) | `app/(scan)/sos-loading.tsx` |
-| `sos_erro` | Análise sem resultado | `ms`, `motivo`: `precisa_foto` \| `limite` \| `erro` | `sos-loading.tsx` |
+| `sos_erro` | Análise sem resultado | `ms`, `motivo`: `precisa_foto` \| `limite` \| `erro`, `motivo_foto` (`escura` \| `borrada` \| `longe` \| `sem_pele` \| `sem_lesao`; null com servidor antigo) | `sos-loading.tsx` |
 | `sos_conversa` | Mensagem enviada na conversa de acompanhamento da espinha (no lugar do `chat_mensagem_enviada`) | `tipo`, `fotos`, `tamanho`, `numero_da_mensagem_na_sessao` | `niks-chat.tsx` |
 
 ### Compartilhar (Story) e perfil

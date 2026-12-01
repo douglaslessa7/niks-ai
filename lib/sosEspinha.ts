@@ -32,7 +32,9 @@ export type AnaliseSos = {
   conversation_id?: string | null;
 };
 
-export type ResultadoSos = AnaliseSos | { status: 'precisa_foto' } | { status: 'limite' } | { status: 'erro' };
+/** Por que a foto não serviu (`sos-espinha`, 01/dez/2026). Servidor antigo: ausente. */
+export type MotivoFotoSos = 'escura' | 'borrada' | 'longe' | 'sem_pele' | 'sem_lesao';
+export type ResultadoSos = AnaliseSos | { status: 'precisa_foto'; motivo?: MotivoFotoSos } | { status: 'limite' } | { status: 'erro' };
 
 // A função espera até 30 s pelo Claude e ainda tenta a reserva.
 const TEMPO_MAXIMO_MS = 70_000;
@@ -61,7 +63,10 @@ export async function analisarEspinha(): Promise<ResultadoSos> {
     avisarSeSemAssinatura(resp.status);
     if (!resp.ok) return { status: 'erro' };
     const data = await resp.json();
-    if (data?.status === 'precisa_foto') return { status: 'precisa_foto' };
+    if (data?.status === 'precisa_foto') {
+      const m = data?.motivo;
+      return ['escura', 'borrada', 'longe', 'sem_pele', 'sem_lesao'].includes(m) ? { status: 'precisa_foto', motivo: m } : { status: 'precisa_foto' };
+    }
     if (data?.status === 'ok' && Array.isArray(data.cuidados)) return data as AnaliseSos;
     return { status: 'erro' };
   } catch {

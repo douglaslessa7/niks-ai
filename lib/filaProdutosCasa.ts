@@ -185,11 +185,25 @@ export type ResultadoFila = 'sem_fila' | 'sem_conta' | 'sem_rotina_base' | 'envi
 
 let emAndamento: Promise<ResultadoFila> | null = null;
 
+// Repetição automática na MESMA sessão (01/dez/2026). Nos dados de 27–30/nov, 6 de 7 falhas de
+// envio passaram 10–30 s depois, na 2ª/3ª tentativa — mas só porque algo chamou a fila de novo
+// (app voltou ao primeiro plano, aba Rotina). Agora, falhou → tenta de novo sozinha em 5 s e
+// em 20 s. Depois disso, fica para a próxima abertura, como antes.
+const ESPERAS_REPETICAO_MS = [5_000, 20_000];
+let repeticoes = 0;
+let relogioRepeticao: ReturnType<typeof setTimeout> | null = null;
+
 /** Tenta enviar a fila desta conta (uma tentativa por vez). Nunca lança. */
 export function tentarEnviarFila(uidConhecido?: string | null): Promise<ResultadoFila> {
   if (!emAndamento) {
     const p = enviar(uidConhecido).finally(() => { if (emAndamento === p) emAndamento = null; });
     emAndamento = p;
+    void p.then((r) => {
+      if (r !== 'falhou') { repeticoes = 0; return; }
+      if (relogioRepeticao || repeticoes >= ESPERAS_REPETICAO_MS.length) return;
+      const espera = ESPERAS_REPETICAO_MS[repeticoes++];
+      relogioRepeticao = setTimeout(() => { relogioRepeticao = null; void tentarEnviarFila(uidConhecido); }, espera);
+    });
   }
   return emAndamento;
 }
@@ -268,7 +282,14 @@ async function enviar(uidConhecido?: string | null): Promise<ResultadoFila> {
       const g = await ler();
       if (g) await gravar({ ...g, tentativas: g.tentativas + 1, ultimaFalhaEm: new Date().toISOString() });
     });
-    trackFora('lote_erro', { etapa: 'envio', origem: 'pos_compra_v2' });
+    // `motivo`: o começo da mensagem do erro (rede, Storage, HTTP da função) — sem dado da usuária.
+    const f = await emOrdem(ler).catch(() => null);
+    trackFora('lote_erro', {
+      etapa: 'envio', origem: 'pos_compra_v2',
+      motivo: String((e as Error)?.message ?? e).slice(0, 120),
+      tentativa: f?.tentativas ?? null,
+      repeticao_automatica: repeticoes, // 0 = 1ª falha; 1–2 = as repetições de 5 s e 20 s
+    });
     return 'falhou';
   }
 }

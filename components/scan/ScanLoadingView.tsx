@@ -75,6 +75,8 @@ type Props = {
   onRetry: () => void;
   /** Troca o título e o botão do erro quando a análise deu certo e só faltou salvar. */
   erroAoSalvar?: { titulo: string; botao: string } | null;
+  /** Dica no lugar do `errorHint` padrão (ex.: por que a foto do rosto não serviu). */
+  dicaErro?: string | null;
   /** Fundo branco liso, sem o degradê rosado — usado no onboarding, para combinar com
    *  as outras telas dele (pedido do produto). Os scans de dentro do app seguem o 50a. */
   plainBackground?: boolean;
@@ -90,7 +92,7 @@ type Props = {
 };
 
 export function ScanLoadingView({
-  kind, percentage, showDemandNotice, countdown, countdownPaused, showError, onRetry, erroAoSalvar, plainBackground = false, center, footer,
+  kind, percentage, showDemandNotice, countdown, countdownPaused, showError, onRetry, erroAoSalvar, dicaErro, plainBackground = false, center, footer,
 }: Props) {
   const { width } = useWindowDimensions();
   const { y } = useObFrame();
@@ -136,7 +138,7 @@ export function ScanLoadingView({
 
       {showError ? (
         <ErrorState
-          copy={erroAoSalvar ? { ...copy, errorTitle: erroAoSalvar.titulo, errorHint: '' } : copy}
+          copy={erroAoSalvar ? { ...copy, errorTitle: erroAoSalvar.titulo, errorHint: '' } : dicaErro ? { ...copy, errorHint: dicaErro } : copy}
           botao={erroAoSalvar?.botao ?? t('Tentar novamente')}
           onRetry={onRetry}
         />

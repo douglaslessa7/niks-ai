@@ -143,11 +143,24 @@ export type AcaoAoFechar =
   | { tipo: 'pos_compra'; compra: 'purchased' | 'restored' }
   | { tipo: 'apresentar'; placement: string }
   /** Convidada sem pagar: cria a conta e entra só no grupo. */
-  | { tipo: 'cadastro_convidada'; etapa: 'paywall' | 'downsell' };
+  | { tipo: 'cadastro_convidada'; etapa: 'paywall' | 'downsell' }
+  /** A página do paywall não carregou (`webViewFailedToLoad`): conta como "não apareceu". */
+  | { tipo: 'nao_apareceu' };
+
+/**
+ * O Superwall fechou o paywall porque a página dele não carregou (`PaywallInfo.closeReason`).
+ * Varredura de 01/dez/2026: 17 usuárias em loop (até 643 reaberturas seguidas, nenhuma compra
+ * depois). Antes, esse fechamento era tratado como um "X" e o paywall reabria na hora.
+ */
+export function falhouAoCarregar(closeReason?: string | null): boolean {
+  return closeReason === 'webViewFailedToLoad';
+}
 
 export function decidirAoFechar(p: {
   /** `PaywallResult.type` (`purchased` | `restored` | `declined`), ou nada. */
   resultado?: string | null;
+  /** `PaywallInfo.closeReason` (`manualClose`, `systemLogic`, `webViewFailedToLoad`…). */
+  closeReason?: string | null;
   /** `PaywallInfo.identifier` do paywall que fechou. */
   paywallVisto?: string | null;
   /** Onboarding com código de grupo guardado e sem conta. */
@@ -163,6 +176,13 @@ export function decidirAoFechar(p: {
   if (p.resultado === 'purchased' || p.resultado === 'restored') {
     consumeSuppressReapresentar();
     return { tipo: 'pos_compra', compra: p.resultado };
+  }
+  // A página não carregou: ela não viu nada, então não é recusa. Não gasta o downsell e não
+  // reabre na hora; a tela conta a falha (`registrarFalha`) e, na 3ª seguida, mostra "Tentar
+  // de novo". Uma supressão armada sem o `onDismiss` dela é descartada (como na compra).
+  if (falhouAoCarregar(p.closeReason)) {
+    consumeSuppressReapresentar();
+    return { tipo: 'nao_apareceu' };
   }
   // Supressão (uso único): o fechamento é nosso (cupom, folha da Apple), não dela.
   if (consumeSuppressReapresentar()) return { tipo: 'ignorar' };
@@ -204,6 +224,27 @@ export function decidirAbandonoDaCompra(paywallVisto?: string | null): string | 
  */
 export function decidirPaywallNaoApareceu(p: { convidada: boolean; convidadaViuDownsell: boolean }): 'cadastro_convidada' | 'tentar_de_novo' {
   return p.convidada && p.convidadaViuDownsell ? 'cadastro_convidada' : 'tentar_de_novo';
+}
+
+/** Falhas seguidas do paywall (não apareceu ou não carregou) antes de "Tentar de novo". */
+export const MAX_FALHAS_SEGUIDAS = 3;
+
+/**
+ * Mais uma falha seguida do paywall. `parar`: chegou a MAX_FALHAS_SEGUIDAS → a tela mostra
+ * "Não conseguimos carregar agora / Tentar de novo" e não pede mais sozinha.
+ */
+export function registrarFalha(falhas: number): { falhas: number; parar: boolean } {
+  const n = falhas + 1;
+  return { falhas: n, parar: n >= MAX_FALHAS_SEGUIDAS };
+}
+
+/**
+ * O paywall apareceu (`onPresent`). Zera as falhas, MENOS quando a abertura anterior fechou
+ * por não carregar: o `onPresent` vem antes da falha de carregamento, e zerar ali fazia o
+ * contador nunca chegar ao limite (o loop de 01/dez/2026).
+ */
+export function falhasAoApresentar(falhas: number, anteriorFalhouAoCarregar: boolean): number {
+  return anteriorFalhouAoCarregar ? falhas : 0;
 }
 
 /**

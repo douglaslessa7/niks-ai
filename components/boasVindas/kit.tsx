@@ -7,11 +7,11 @@
 // por `useObFrame().y()`; o que encosta embaixo (botão a 34 pt da base = home indicator)
 // por `useBvFrame().b()`. O X é o do frame, centrado na largura real.
 // ─────────────────────────────────────────────────────────────────────────────
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, BackHandler, useWindowDimensions, type ViewStyle, type StyleProp } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from '../StatusBarDaTela';
-import { Stack, usePathname, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, usePathname, useRouter } from 'expo-router';
 import { useMixpanel } from '../../lib/mixpanel/MixpanelProvider';
 import Svg, { Defs, RadialGradient, Stop, Circle, Path } from 'react-native-svg';
 import { useObFrame } from '../onboarding/kit';
@@ -115,10 +115,15 @@ export function BvScreen({ children, fundo, statusBar = 'dark' }: {
   // Depois do pagamento: fora do funil numerado (Paywallo), só no Mixpanel.
   // ÚNICO evento de visualização das boas-vindas (o `boas_vindas_tela` de cada `bv-*` saiu em
   // 25/nov/2026 — duplicava a contagem). `numero`/`nome` levam o que ele mandava.
+  // 01/dez/2026 (varredura): 72% dos `bv_tela_vista` eram cópias. O `usePathname()` é GLOBAL:
+  // cada `BvScreen` ainda montada na pilha disparava de novo a cada navegação, com a rota nova
+  // (até /home e /protocolo, sem número). Agora: a rota é a da MONTAGEM desta tela, e o evento
+  // sai quando ELA ganha foco (inclusive ao voltar para ela).
   const { track } = useMixpanel();
-  const tela = usePathname();
+  const pathname = usePathname();
+  const [tela] = useState(pathname);
   const dor = useDorPrincipal();
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     const info = BV_TELAS[tela.replace(/^.*\//, '')];
     track('bv_tela_vista', {
       tela,
@@ -126,7 +131,7 @@ export function BvScreen({ children, fundo, statusBar = 'dark' }: {
       nome: info?.[1] ?? null,
       dor: info?.[2] ? dor.problema : null,
     });
-  }, [tela]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tela])); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const s = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => s.remove();

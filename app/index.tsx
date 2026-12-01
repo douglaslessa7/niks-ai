@@ -12,6 +12,7 @@ import {
 } from '../lib/compraPendente';
 import { adiarCompraPendente, compraDestaConta, destinoDaCompra, retomarCompraPendente, tentarEmSegundoPlano } from '../lib/concluirCompra';
 import { trackFora } from '../lib/mixpanel/MixpanelProvider';
+import { enviarCompraConfirmada } from '../lib/mixpanel/compraConfirmada';
 import { compraRecenteNoServidor } from '../lib/assinaturaServidor';
 import { lerCompraNestaSessao, marcarCompraNestaSessao } from '../lib/sinalCompra';
 import { transferirNoCadastro } from '../lib/regraCompra';
@@ -27,7 +28,7 @@ async function compraConfirmadaNaRetomada(label: string, comSessao: boolean): Pr
   if (await confirmPremium({ label })) return true;
   const sinal = await lerCompraNestaSessao();
   if (!comSessao && sinal) {
-    trackFora('compra_confirmada', { tipo: 'retomada', fonte: 'sinal', com_sessao: false });
+    enviarCompraConfirmada({ tipo: 'retomada', fonte: 'sinal', com_sessao: false });
     return true;
   }
   const srv = await compraRecenteNoServidor(comSessao ? transferirNoCadastro(sinal) : undefined);
@@ -36,9 +37,9 @@ async function compraConfirmadaNaRetomada(label: string, comSessao: boolean): Pr
   // pós-compra e o cadastro exigem o sinal). Só "Superwall ACTIVE" não marca (qualquer
   // assinatura do Apple ID passaria).
   if (ok && !sinal) await marcarCompraNestaSessao('compra');
-  trackFora(ok ? 'compra_confirmada' : 'compra_sem_confirmacao', {
-    tipo: 'retomada', fonte: ok ? 'servidor' : null, com_sessao: comSessao, servidor_compra: srv?.confirmado ?? null,
-  });
+  const props = { tipo: 'retomada', fonte: ok ? 'servidor' : null, com_sessao: comSessao, servidor_compra: srv?.confirmado ?? null };
+  if (ok) enviarCompraConfirmada(props);
+  else trackFora('compra_sem_confirmacao', props);
   return ok;
 }
 

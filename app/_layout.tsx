@@ -19,7 +19,7 @@ import type { PurchaseResult, RestoreResult } from 'expo-superwall';
 import Superwall from 'expo-superwall/compat';
 import Purchases from 'react-native-purchases';
 import { MixpanelProvider, trackFora, useMixpanel } from '../lib/mixpanel/MixpanelProvider';
-import { registrarErroApp } from '../lib/erroApp';
+import { erroTelaUmaVez, registrarErroApp } from '../lib/erroApp';
 import { useScreenTracking } from '../lib/mixpanel/useScreenTracking';
 import { identificarSessao, ligarPlanoMixpanel, registrarFirstOpen } from '../lib/mixpanel/perfil';
 import { SuperwallMixpanelBridge } from '../lib/mixpanel/superwallBridge';
@@ -278,9 +278,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
   useEffect(() => {
     console.error('[ErrorBoundary] erro de tela:', error);
-    try {
-      trackFora('erro_tela', { tela: 'raiz', nome: error?.name ?? 'Error', mensagem: String(error?.message ?? '').slice(0, 200) });
-    } catch {}
+    erroTelaUmaVez('raiz', error, trackFora); // 1 vez por sessão (01/dez/2026)
     registrarErroApp('raiz', error); // 1.64: tabela `erros_app` (lib/erroApp)
   }, [error]);
 

@@ -156,9 +156,12 @@ export function produtosVetados(produtos: ProdutoSos[], perfil: Perfil | null, m
 
 export type Quando = 'agora' | 'manha' | 'noite'
 export type Dermatologista = 'inflamada' | 'infeccao' | 'varias'
+// Por que a foto não serviu (01/dez/2026): o app explica em vez de só "tire outra foto".
+export const MOTIVOS_FOTO_SOS = ['escura', 'borrada', 'longe', 'sem_pele', 'sem_lesao'] as const
+export type MotivoFotoSos = (typeof MOTIVOS_FOTO_SOS)[number]
 
 export type RespostaSos =
-  | { status: 'precisa_foto' }
+  | { status: 'precisa_foto'; motivo?: MotivoFotoSos }
   | {
     status: 'ok'
     produtos: Array<{ colecao_id: string; nome: string; marca: string | null; como_usar: string; quando: Quando; na_rotina: boolean }>
@@ -181,7 +184,11 @@ const listaDeTextos = (v: unknown): string[] =>
 /** Confere a resposta da IA. Devolve null quando ela não serve e a análise deve falhar. */
 export function sanearResposta(bruta: any, permitidos: ProdutoSos[], gestacao: boolean, idioma: 'pt' | 'en' = 'pt'): RespostaSos | null {
   if (idioma === 'en') return sanearRespostaEn(bruta, permitidos, gestacao)
-  if (bruta?.status === 'precisa_foto') return { status: 'precisa_foto' }
+  if (bruta?.status === 'precisa_foto') {
+    return (MOTIVOS_FOTO_SOS as readonly unknown[]).includes(bruta?.motivo)
+      ? { status: 'precisa_foto', motivo: bruta.motivo as MotivoFotoSos }
+      : { status: 'precisa_foto' }
+  }
   if (bruta?.status !== 'ok') return null
 
   let cuidados = listaDeTextos(bruta.cuidados)

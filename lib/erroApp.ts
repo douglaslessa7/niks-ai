@@ -23,6 +23,34 @@ const SESSAO = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
 });
 
 const enviados = new Set<string>();
+const noMixpanel = new Set<string>();
+
+/**
+ * `erro_tela` no Mixpanel UMA vez por sessão para a mesma tela + erro (01/dez/2026). Antes,
+ * cada remontagem do boundary mandava de novo: o "tentar sozinha" da aba remontava em loop e
+ * uma usuária chegou a mandar 5 mil eventos. Devolve true se mandou agora.
+ */
+export function erroTelaUmaVez(
+  tela: string,
+  erro: unknown,
+  track: (evento: string, props: Record<string, unknown>) => void,
+): boolean {
+  try {
+    const e = erro instanceof Error ? erro : new Error(String(erro));
+    const nome = String(e.name || 'Error');
+    const mensagem = String(e.message ?? '').slice(0, 200);
+    const chave = `${tela}|${nome}|${mensagem}`;
+    if (noMixpanel.has(chave)) return false;
+    noMixpanel.add(chave);
+    // `stack_topo`: as 3 primeiras linhas do stack (só nomes de função/arquivo do bundle,
+    // sem dado da usuária) para achar a função sem depender da tabela `erros_app`.
+    const stackTopo = String(e.stack ?? '').split('\n').slice(0, 4).join(' | ').slice(0, 300);
+    track('erro_tela', { tela, nome, mensagem, stack_topo: stackTopo || null });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** `tela` = onde o boundary mora ('raiz', 'protocolo', 'home'…). */
 export function registrarErroApp(tela: string, erro: unknown): void {

@@ -8,6 +8,7 @@ import { syncSuperwallAttributes } from '@virex-tech/paywallo-sdk';
 import { supabase } from '../../lib/supabase';
 import { useAppStore } from '../../store/onboarding';
 import { useMixpanel } from '../../lib/mixpanel/MixpanelProvider';
+import { enviarCompraConfirmada } from '../../lib/mixpanel/compraConfirmada';
 import {
   armSuppressReapresentar,
   consumeNextPlacement,
@@ -15,8 +16,12 @@ import {
   decidirAoFechar,
   decidirPaywallNaoApareceu,
   ehDownsell,
+  falhasAoApresentar,
+  falhouAoCarregar,
   INICIO_DO_POS_COMPRA,
+  MAX_FALHAS_SEGUIDAS,
   placementDeReferencia,
+  registrarFalha,
   requestDownsell,
   subscribeDownsellRequest,
 } from '../../lib/paywallFlow';
@@ -79,9 +84,9 @@ function propsDoPortao(r: ResultadoPortao) {
   };
 }
 
-// Paywall sem resposta (onSkip / onError / register que lança) seguidas vezes:
-// depois disso para de pedir em ciclo e mostra "Tentar de novo". Nunca o cadastro.
-const MAX_FALHAS_SEGUIDAS = 3;
+// Paywall sem resposta (onSkip / onError / register que lança / página que não carregou)
+// MAX_FALHAS_SEGUIDAS vezes seguidas (lib/paywallFlow.ts): para de pedir em ciclo e mostra
+// "Tentar de novo". Nunca o cadastro.
 
 export default function PaywallSoft() {
   const router = useRouter();
@@ -89,6 +94,9 @@ export default function PaywallSoft() {
   const { track } = useMixpanel();
   const setSubscriptionVerified = useAppStore((s) => s.setSubscriptionVerified);
   const falhasRef = useRef(0);
+  // A última abertura fechou porque a página não carregou (`webViewFailedToLoad`): o próximo
+  // `onPresent` não zera `falhasRef` (senão o limite nunca chega — loop de 01/dez/2026).
+  const falhouAoCarregarRef = useRef(false);
   const [semPaywall, setSemPaywall] = useState(false);
   // Assinatura no Apple ID que não é desta conta: pergunta antes de usar (lib/regraCompra.ts).
   const [pergunta, setPergunta] = useState(false);
@@ -130,8 +138,9 @@ export default function PaywallSoft() {
   // para liberar — o cadastro só abre por compra/restauração confirmada.
   const paywallNaoApareceu = async (placement: string, motivo: string) => {
     if (await convidadaSemDownsell(motivo)) return;
-    falhasRef.current += 1;
-    if (falhasRef.current > MAX_FALHAS_SEGUIDAS) {
+    const f = registrarFalha(falhasRef.current);
+    falhasRef.current = f.falhas;
+    if (f.parar) {
       await pwDecisao(motivo, 'PARADO em "Não conseguimos carregar agora"', 'parado',
         `O paywall não apareceu ${MAX_FALHAS_SEGUIDAS}x seguidas. Nunca libera o cadastro.`);
       setSemPaywall(true);
@@ -202,7 +211,7 @@ export default function PaywallSoft() {
         return;
       }
     }
-    if (ok) track('compra_confirmada', { ...dadosEvento, fonte, tentativas: r.tentativas.length, ms_total: r.ms_total });
+    if (ok) enviarCompraConfirmada({ ...dadosEvento, fonte, tentativas: r.tentativas.length, ms_total: r.ms_total }, track);
     if (!ok) {
       await pwDecisao(`onDismiss(${tipo})`, 'PAYWALL de novo (paywall_onboarding)', 'paywall',
         'O Superwall disse que houve compra/restauração, mas o RevenueCat não confirmou o premium.');
@@ -278,7 +287,7 @@ export default function PaywallSoft() {
 
   const { registerPlacement } = usePlacement({
     onPresent: () => {
-      falhasRef.current = 0;
+      falhasRef.current = falhasAoApresentar(falhasRef.current, falhouAoCarregarRef.current);
       setSemPaywall(false);
     },
     onDismiss: async (info, result?: PaywallResult) => {
@@ -291,16 +300,26 @@ export default function PaywallSoft() {
       // 4. usuária normal: na 1ª saída da sessão o downsell, depois o `paywall_onboarding`.
       //    Qual downsell sai do paywall visto: "Paywall OG 149" → paywall_downsell_149;
       //    senão, paywall_downsell. Nada de RevenueCat nem restore automático.
+      // 0. a página não carregou (`webViewFailedToLoad`, 01/dez/2026): conta como "não
+      //    apareceu" — 3 seguidas → "Tentar de novo". Antes virava um "X" e reabria em loop.
       const convidada = ehConvidada();
+      const closeReason = info?.closeReason ?? null;
+      falhouAoCarregarRef.current = falhouAoCarregar(closeReason);
       const acao = decidirAoFechar({
         resultado: result?.type ?? null,
+        closeReason,
         paywallVisto: info?.identifier ?? null,
         convidada,
         convidadaViuDownsell: downsellDaConvidada.current !== null,
       });
       const gatilho = `onDismiss(${result?.type ?? 'sem resultado'})${convidada ? ' — convidada' : ''}`;
+      // Fechou de verdade (carregou e ela fechou, comprou…): a sequência de falhas acabou.
+      if (acao.tipo !== 'nao_apareceu') falhasRef.current = 0;
       switch (acao.tipo) {
         case 'ignorar':
+          return;
+        case 'nao_apareceu':
+          void paywallNaoApareceu(ultimoPlacement.current ?? placementBase(), `onDismiss(webViewFailedToLoad: ${info?.identifier ?? '?'})`);
           return;
         case 'pos_compra':
           await confirmarESeguir(acao.compra, {
@@ -476,6 +495,7 @@ export default function PaywallSoft() {
   const tentarDeNovo = () => {
     haptics.action();
     falhasRef.current = 0;
+    falhouAoCarregarRef.current = false;
     setSemPaywall(false);
     void present(placementBase(), 'tentar_de_novo');
   };

@@ -9,35 +9,41 @@
 //
 // Aba pré-carregada que falhou por trás: quando ela é ABERTA de verdade, tenta de novo
 // sozinha uma vez (o foco traz dado fresco do servidor; o que quebrou pode ter sido o
-// cache). Se falhar de novo, fica a mensagem com "Tentar de novo".
+// cache). Se falhar de novo, fica a mensagem com "Tentar de novo" e "Ir para o início".
+//
+// 01/dez/2026: o "uma vez" morava num `useRef` — mas cada `retry()` desmonta este
+// componente e monta outro, com o ref zerado. Com a aba em foco, ele tentava de novo na
+// hora, quebrava de novo… em loop (19 mil `erro_tela`, uma usuária com 5 mil). Agora a
+// marca é do MÓDULO (por aba, por sessão do app) e o evento sai uma vez por sessão.
 // ─────────────────────────────────────────────────────────────────────────────
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
-import { registrarErroApp } from '../lib/erroApp';
+import { useRouter } from 'expo-router';
+import { erroTelaUmaVez, registrarErroApp } from '../lib/erroApp';
 import { trackFora } from '../lib/mixpanel/MixpanelProvider';
 import { haptics } from '../lib/haptics';
 import { t } from '../lib/i18n';
 
 type Props = { error: Error; retry: () => Promise<void> };
 
+// Abas que já tentaram de novo sozinhas nesta sessão do app (sobrevive à remontagem).
+const tentouSozinha = new Set<string>();
+
 export function erroDaAba(tela: string) {
   function ErroDaAba({ error, retry }: Props) {
     const focada = useIsFocused();
-    const tentouSozinha = useRef(false);
+    const router = useRouter();
 
     useEffect(() => {
       console.error(`[ErrorBoundary:${tela}] erro de tela:`, error);
-      try {
-        // O mesmo evento do boundary da raiz, agora com a tela.
-        trackFora('erro_tela', { tela, nome: error?.name ?? 'Error', mensagem: String(error?.message ?? '').slice(0, 200) });
-      } catch {}
+      erroTelaUmaVez(tela, error, trackFora); // o mesmo evento do boundary da raiz, com a tela
       registrarErroApp(tela, error);
     }, [error]);
 
     useEffect(() => {
-      if (!focada || tentouSozinha.current) return;
-      tentouSozinha.current = true;
+      if (!focada || tentouSozinha.has(tela)) return;
+      tentouSozinha.add(tela);
       void retry();
     }, [focada, retry]);
 
@@ -53,6 +59,16 @@ export function erroDaAba(tela: string) {
         >
           <Text style={estilos.botaoTexto}>{t('Tentar de novo')}</Text>
         </Pressable>
+        {tela !== 'home' && (
+          <Pressable
+            onPress={() => { haptics.tap(); router.navigate('/(app)/(abas)/home'); }}
+            style={estilos.botaoSecundario}
+            accessibilityRole="button"
+            accessibilityLabel={t('Ir para o início')}
+          >
+            <Text style={estilos.botaoSecundarioTexto}>{t('Ir para o início')}</Text>
+          </Pressable>
+        )}
       </View>
     );
   }
@@ -67,4 +83,6 @@ const estilos = StyleSheet.create({
   texto: { fontSize: 15, color: '#818181', textAlign: 'center' },
   botao: { height: 52, paddingHorizontal: 32, borderRadius: 100, backgroundColor: '#FF5EA8', justifyContent: 'center', marginTop: 8 },
   botaoTexto: { fontSize: 17, fontWeight: '600', letterSpacing: -0.4, color: '#FFFFFF' },
+  botaoSecundario: { height: 44, paddingHorizontal: 24, justifyContent: 'center' },
+  botaoSecundarioTexto: { fontSize: 16, fontWeight: '600', letterSpacing: -0.3, color: '#FF5EA8' },
 });

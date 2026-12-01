@@ -17,7 +17,9 @@ import { idioma } from './i18n';
 export type ProblemaId = 'acne' | 'manchas' | 'cravos' | 'oleosidade' | 'rugas' | 'poros' | 'olheiras' | 'ressecamento' | 'textura';
 export type RegiaoId = 'testa' | 'nariz_zona_t' | 'bochechas' | 'queixo_mandibula' | 'area_periocular';
 export type ItemProblema = { problema: ProblemaId; intensidade: 0 | 1 | 2 | 3; regiao: RegiaoId | null };
-export type AnaliseRapida = { foto_valida: boolean; idade_pele: number | null; problemas: ItemProblema[] };
+/** Por que a foto não serviu (`analise-rapida`, 01/dez/2026). Servidor antigo: ausente. */
+export type MotivoFoto = 'sem_rosto' | 'borrada' | 'escura' | 'cortada' | 'coberta' | 'outro';
+export type AnaliseRapida = { foto_valida: boolean; idade_pele: number | null; problemas: ItemProblema[]; motivo_foto?: MotivoFoto };
 
 /** Opção de "O que mais te incomoda" (valor gravado em `onboarding.concerns`) → problema.
  *  "Outro" fica de fora: não tem como virar carta. */

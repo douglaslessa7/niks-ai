@@ -79,7 +79,13 @@ export default function LoteRevisao() {
       router.replace({ pathname: '/(scan)/lote-montando', params: { id: loteId } } as any);
     } catch (e) {
       console.warn('[lote-revisao] montar falhou:', e);
-      trackFora('lote_erro', { qtd_produtos: produtos.length, etapa: e instanceof TetoDoDiaError ? 'teto_do_dia' : 'envio' });
+      trackFora('lote_erro', {
+        qtd_produtos: produtos.length,
+        etapa: e instanceof TetoDoDiaError ? 'teto_do_dia' : 'envio',
+        motivo: String((e as Error)?.message ?? e).slice(0, 120), // 01/dez/2026
+        // As fotos já subiram? (falhou no upload × na criação do lote na função)
+        fase: enviados.length ? 'iniciar_lote' : 'upload',
+      });
       if (e instanceof TetoDoDiaError) {
         // As fotos não vão ser usadas: sai do bucket (com as frentes ao lado).
         const todas = enviados.flatMap((c) => [c, c.replace(/\.jpg$/, '-frente.jpg')]);
