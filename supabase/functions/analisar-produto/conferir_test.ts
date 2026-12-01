@@ -4,7 +4,10 @@ const base = (over: any = {}) => ({ status: 'ok', produto: { nome: 'X', ativos_d
   resumo: 'r', explicacao: 'e', resultado_esperado_para_voce: 'v', avisos: [],
   decisao_rotina: { tipo: 'adicionar', passo: 'Sérum', periodo: 'pm', dias: null, justificativa: 'j' }, ...over })
 const passo = (id: string, name: string, ingredient: string, dias: string[] | null = null) => ({ _rowId: id, name, ingredient, dias })
-const ctx = (perfil: any = {}, am: any[] = [], pm: any[] = []) => ({ profile: perfil, lastScan: { full_result: { barrier_status: 'integra' } }, memories: [], protocol: { rotina_am: am, rotina_pm: pm } } as any)
+// Perfil padrão COMPLETO e não gestante (01/dez/2026): desde a regra "perfil incompleto conta como
+// gestante" (_shared/motor/perfil.ts, perfilIncompleto), um perfil vazio vira gestante. Os testes
+// que querem gestante passam `pregnancy_status` e sobrescrevem este valor.
+const ctx = (perfil: any = {}, am: any[] = [], pm: any[] = []) => ({ profile: { pregnancy_status: 'none', ...perfil }, lastScan: { full_result: { barrier_status: 'integra' } }, memories: [], protocol: { rotina_am: am, rotina_pm: pm } } as any)
 const rotinaDono = [passo('p1', 'Gel de Limpeza Suave', 'Gel de Limpeza Suave'), passo('p2', 'Sérum de Ácido Salicílico', 'Sérum de Ácido Salicílico 2% (Seg/Qua/Sex)', ['Seg','Qua','Sex']), passo('p3', 'Hidratante Leve', 'Hidratante com Ceramidas')]
 
 Deno.test('gestante + retinol pode_usar 85 → evitaria ≤35, rotina manter', () => {
