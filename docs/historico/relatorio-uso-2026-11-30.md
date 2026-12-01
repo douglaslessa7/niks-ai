@@ -1,3 +1,5 @@
+> **Histórico.** Retrato da data do arquivo; não descreve o app de hoje.
+
 # Relatório de uso — 2026-11-30
 
 Período: **16/11 a 29/11/2026** (horário de Brasília). Fonte: Mixpanel NIKS AI (4009822) via JQL. Gerado por `scripts/relatorio-uso.py`.

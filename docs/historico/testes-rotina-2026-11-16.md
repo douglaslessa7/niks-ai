@@ -1,3 +1,5 @@
+> **Histórico.** Retrato da data do arquivo; não descreve o app de hoje.
+
 # Bateria de testes do motor da rotina v2 (16/nov/2026)
 
 Simulação pela `motor-teste` (sem conta, nada gravado). Scan sem achados para só as dores marcadas pesarem; títulos calculados pela mesma regra do app (`focoDoPeriodo`).

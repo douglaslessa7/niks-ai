@@ -1,0 +1,78 @@
+# Monetização
+
+Painel do Superwall e banco lidos em 01/dez/2026.
+
+## Quem faz o quê
+
+| Peça | Papel |
+|---|---|
+| Superwall | Mostra o paywall e compra direto na StoreKit |
+| Servidor (`assinaturas_loja`) | Sabe quem paga: webhook do Superwall, prova da Apple, notificações da Apple |
+| RevenueCat | **Reserva legada.** Não é mais pago nem fonte principal desde nov/2026. Segue configurado no portão; não remover sem decisão. Entitlements não confirmados. Ver [revenuecat-legado.md](revenuecat-legado.md) |
+| Paywallo | Só atribuição e funil |
+
+## Paywalls no ar (iOS)
+
+| Placement | Público | Paywall | Produtos |
+|---|---|---|---|
+| `paywall_onboarding` | Brasil, 100% | Paywall OG 149 (296850) | `br.com.niksai.app.anual.149`, `br.com.niksai.app.mensal.v2` |
+| `paywall_onboarding` | Fora do Brasil, 100% | Paywall OG - Mensal 59,90 (297409) | `com.niksai.anual129`, `mensal.v2` |
+| `paywall_downsell` | sem assinatura | Downsell Anual 99 - 129 (270105) | `anual.99`, `mensal.v2` |
+| `paywall_downsell_149` | sem assinatura | Downsell 149 (297078): 129, presente, 99 | `anual129`, `mensal.39`, `anual.99`, `anual.149` |
+| `paywall_convidada` | todas | Novo Convidada (292376) | `anual.149`, `mensal.v2` |
+| `paywall_cupom` | sem assinatura | Paywall Cupom 10 (247150) | `anual.promo10`, `mensal.notrial` |
+
+- O terceiro público de `paywall_onboarding` (50/50 entre OG e Mensal) vem depois de "Brasil (todos)", que não tem filtro. Na prática não é alcançado.
+- "Paywall OG" (268614) está com 0% nos públicos ativos.
+- Cupom: campanha e funções ativas. CONFIRMAR COM FELIPE se vale ou sai.
+- Android: só `paywall_onboarding`, Paywall OG (android).
+
+Os preços escritos no paywall são texto fixo. Mudar na App Store não muda o paywall. Preços por país: `scripts/store/`.
+
+## Sequência do paywall (`lib/paywallFlow.ts`)
+
+1. Compra ou restauração: sempre pós-compra. Vem antes de qualquer supressão.
+2. Página que não carregou (`webViewFailedToLoad`) conta como "não apareceu". Três seguidas: "Tentar de novo".
+3. Primeira saída da sessão sem pagar, inclusive cancelar a folha da Apple: um downsell. Quem viu OG 149 ou Novo Convidada recebe o `paywall_downsell_149`.
+4. Depois, `paywall_onboarding` outra vez. Não há saída que deixe entrar sem pagar.
+5. Convidada: `paywall_convidada` → um downsell → cadastro → grupo.
+
+## Portão (`lib/subscriptionGate.ts`)
+
+Superwall → servidor e prova da Apple → RevenueCat como reserva. Nada confirmou: sem assinatura. Discordância vai para `assinatura_divergencias`.
+
+- Cadastro só com assinatura confirmada. Exceções: convidada com código válido, compra confirmada pelo servidor, sinal de compra das últimas 24 h.
+- A compra só muda de conta com compra ou "Restaurar" nesta sessão. Assinatura já existente no Apple ID passa pela pergunta "Usar nesta conta".
+- Compra sem confirmação no aparelho: servidor e portão a cada 3 s por 30 s. **Nunca libera por tempo.** O servidor aceita compra deste aparelho de até 15 min sem conta, 60 min com conta.
+- Conta em `contas_teste` é sempre assinante.
+- A tabela `subscriptions` não é prova de pagamento.
+- Versão mínima: `grupos_config.versao_minima`. Desfazer: `update grupos_config set versao_minima = null where id = 1;`
+- Desligar convidada: `update grupos_config set convidada_ligada = false where id = 1;`
+
+## Reembolso
+
+A Apple manda o pedido a `apple-notificacoes`, que repassa tudo ao Superwall e responde conforme `apple_reembolso_config.responder` (ligado). Responde só se a conta é conhecida, aceitou os Termos antes e recebeu algo. No app não há tela: "Gerenciar assinatura" abre a loja.
+
+## Regras
+
+- Ordem no cancelamento: marca o flag → arma a supressão → `dismiss` → pede o downsell.
+- Compare paywalls pelo identifier. Duplicou ou recriou: atualize `PAYWALL_OG_149_IDENTIFIER` e `PAYWALL_CONVIDADA_IDENTIFIER`.
+- Nada de estado de paywall, supressão ou `subscriptionVerified` em disco.
+- O downsell é pedido pelo `registerPlacement` da `paywall-soft`, nunca por `Superwall.shared.register`. `registerPlacement` resolve na hora: navegue só nos callbacks.
+- `await syncSuperwallAttributes({ timeoutMs: 1500 })` antes de todo `registerPlacement`.
+- Use o evento `transactionAbandon`, não o placement `transaction_abandon` (plano Scale).
+- Na API compat do Superwall, métodos que usam `awaitConfig` (`getSubscriptionStatus`, `reset`, `handleDeepLink`, `preloadAllPaywalls`, `register`) esperam para sempre. Só `dismiss()` funciona.
+- `CustomPurchaseController` está inativo pela ordem dos providers. Não inverter sem auditar os produtos no RevenueCat e testar em Release com Sandbox Tester novo: `anual.149` vende hoje e o RevenueCat pode não reconhecê-lo.
+- Sem `restorePurchases()` automático no fechamento do paywall.
+- O entitlement `pro` (Superwall) e o `premium` (RevenueCat) são diferentes de propósito.
+- Diagnóstico do paywall por link oculto: valor em `lib/paywallDebug.ts`. Vale em Release; só lê.
+- O cadastro manda a compra (`enviarComprovantes`) antes de entrar no grupo guardado.
+- Validação da Apple com WebCrypto e `@peculiar/x509`; o `X509Certificate` do `node:crypto` recusa tudo no Supabase.
+
+## Testar compra
+
+- No Metro: `EXPO_PUBLIC_PAYWALL_REAL=1` e `--clear`. Em Release o paywall sempre aparece.
+- Use Sandbox Tester novo ou limpe o histórico de compras. "Fui direto ao cadastro" no TestFlight costuma ser Apple ID com assinatura ativa; reinstalar não limpa.
+- Testes: `deno test --no-lock --no-config lib/paywallFlow_test.ts`.
+- Monitor de "pagou e voltou ao paywall": `superwall query --file scripts/monitor/compra-paywall-volta.sql`. Normal é zero.
+- Desligar o pedido de avaliação: `update avaliacao_config set avaliacao_onboarding = 'desligado' where id = 1;`

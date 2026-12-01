@@ -1,0 +1,148 @@
+# Servidor e funções
+
+Lido em produção em 01/dez/2026. Ao publicar uma função ou mudar uma config, atualize a linha aqui.
+
+Para conferir: `supabase functions list --project-ref <ref> -o json` e `supabase migration list --linked`. O ref do projeto está em `supabase/.temp/project-ref` depois do `supabase link`.
+
+## Edge Functions no ar (33)
+
+JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a maioria confere a sessão dentro da função (`_shared/jwt.ts`). "Igual" compara com o `newdesign3` em `16f2f1c`, ignorando espaços, incluindo os arquivos de `_shared` que a função leva.
+
+| Função | Versão | JWT | Repo × ar | O que faz |
+|---|---|---|---|---|
+| `analisar-produto` | 51 | não | difere | Analisa um produto escaneado |
+| `analise-rapida` | 15 | sim | igual | Análise leve antes da compra |
+| `analyze-food` | 44 | não | difere | Refeição (escondida no app) |
+| `analyze-skin` | 61 | não | difere | Análise completa do onboarding, depois da compra |
+| `analyze-skin-app` | 28 | não | difere | Análise do scan dentro do app |
+| `apple-notificacoes` | 3 | não | igual | Notificações da Apple: repassa ao Superwall e responde reembolso |
+| `approve-coach-protocol-change` | 37 | não | difere | Aprova ou recusa a mudança proposta no chat |
+| `assinatura` | 14 | não | difere | Vincula e confere a assinatura da conta |
+| `atribuir-cupom` | 22 | não | igual | Completa o cupom com a conta real |
+| `cartas` | 19 | não | igual | Cartas, pontos, missões, boas-vindas |
+| `cleanup-orphan-storage` | 20 | não | só comentário | Apaga arquivos de contas que não existem (remoção ligada) |
+| `cleanup-skin-previews` | 20 | não | igual | Apaga previews com mais de 2 h |
+| `comprovar-assinatura` | 7 | não | difere | Valida a prova da Apple e liga a compra à conta |
+| `confirmar-compra` | 2 | não | igual | Confirma no servidor a compra que o aparelho não confirmou |
+| `convite` | 11 | não | igual | Redireciona links antigos de convite |
+| `delete-account` | 23 | sim | igual | Apaga conta e arquivos |
+| `extrair-imagem-produto` | 25 | não | difere | Foto e título a partir de um link |
+| `generate-protocol` | 66 | sim | difere | Gera a rotina ideal |
+| `generate-skin-preview` | 31 | sim | igual | Preview de pele; o app atual não chama (builds antigas) |
+| `grupos` | 26 | não | igual | Tudo dos grupos, moderação e `convidada_status` |
+| `identificar-produto-casa` | 3 | sim | igual | Identifica produto de casa no pós-compra |
+| `montar-rotina-com-produtos` | 35 | não | difere | Monta a rotina com os produtos dela |
+| `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
+| `niks-chat` | 78 | não | difere | Chat |
+| `recomendar-produtos` | 45 | não | difere | Produtos por passo da rotina |
+| `recortar-catalogo` | 21 | não | igual | Recorta fotos do catálogo |
+| `recortar-produto` | 29 | não | difere | Recorta foto de produto sob demanda |
+| `revenuecat-webhook` | 30 | não | igual | Webhook do RevenueCat (reserva legada) |
+| `send-notifications` | 34 | não | igual | Envia pushes |
+| `sos-espinha` | 13 | não | difere | SOS espinha e a conversa dela |
+| `superwall-webhook` | 13 | não | igual | Eventos da loja pelo Superwall |
+| `suporte-equipe` | 13 | não | igual | Suporte da equipe. Sem tela no app; tabelas vazias |
+| `validar-cupom` | 21 | não | igual | Valida cupom |
+
+`analyze-skin` está no ar **sem** JWT, mas o `config.toml` diz `verify_jwt = true`: publique com `--no-verify-jwt`.
+
+### Repo × ar
+
+São 16 com diferença, contando a `motor-teste` e quem só tem um `_shared` mais antigo. Em geral o repo está à frente: são mudanças ainda não publicadas. As principais:
+
+- `montar-rotina-com-produtos` e `analisar-produto`: sem "perfil incompleto conta como gestante", sem termos em inglês no perfil, e o lote leva uma versão antiga do prompt e do contexto.
+- `generate-protocol` e `recomendar-produtos`: sem a parte do motor que põe o produto de casa primeiro.
+- `assinatura` e `comprovar-assinatura`: `assinatura.ts` de 09/nov.
+- `niks-chat`: a estante ainda sem separar tenho, acabou e quero.
+- `analisar-produto` e `sos-espinha`: registro de custo pelo formato antigo. O custo é gravado.
+
+## IA
+
+| Uso | Modelo | Reserva |
+|---|---|---|
+| Chat, análise de produto, SOS | `claude-sonnet-5-5` | `gpt-5.4-mini` |
+| Identificar produto no scan; busca de ingredientes | `claude-haiku-5-5` | nenhuma: o scan segue sem a lista |
+| Identificar produto no lote e de casa | `claude-haiku-5-5` | `gpt-5.4-mini` |
+| Análises de pele, rotina, recomendação, motor, memória do chat | `gpt-5.4-mini` | — |
+| Refeição | `gemini-2.5-pro` (sem crédito) | — |
+| Moderação de foto | `omni-moderation-latest` | falhou = não publica |
+| Recorte de produto | BiRefNet no Replicate | fica a foto original |
+
+**Contas da Anthropic** (`anthropic_contas`): três, US$ 99 por ciclo cada. Estado em 01/dez/2026:
+
+| Conta | Segredo | Renova dia | Situação |
+|---|---|---|---|
+| 1 | `ANTHROPIC_API_KEY` | 17 | sem crédito |
+| 2 | `ANTHROPIC_API_KEY_2` | 30 | sem crédito |
+| 3 | `ANTHROPIC_API_KEY_3` | 24 | atendendo; crédito promocional até 24/dez/2026 |
+
+Ordem em `ia_config.criterio_contas` = `ciclo_termina_antes`: gasta primeiro a que vence antes. Sem crédito ou com chave inválida, a mesma pergunta vai à próxima; sem nenhuma, vai para o gpt. Leituras ficam 60 s em memória. Depois de recarregar: `update anthropic_contas set sem_credito_em = null where id = <n>;`
+
+Trocar o provedor sem deploy (vale em até 1 min): `update chat_config set provedor = 'openai';` e `update analise_produto_config set provedor = 'openai';`
+
+**Custos.** Toda chamada grava em `ia_custos`, em segundo plano. A coluna `parte` separa onboarding (nunca assinou) de app, por gatilho no banco. Registro nunca leva `await`.
+
+**Limite por IP.** 20 por hora, por função: `analyze-skin`, `analise-rapida`, `generate-skin-preview`, `generate-protocol` (sem sessão) e `identificar-produto-casa`. Se o limite falhar, a chamada segue.
+
+**Trava de assinatura nas IAs.** `ASSINATURA_TRAVA` não existe no ar, então vale AVISAR: só registra. Decisão: continua assim.
+
+**Motor da rotina (v2).** Em `_shared/motor`: o código escolhe os ativos, a IA só escreve, o código confere. Ligado para contas criadas desde 19/nov/2026 (e para quem ainda não tem conta); lote v2 para todas.
+
+## Trava de contraindicação
+
+Migration `20261231140000`, no ar. Vale para qualquer caminho que grave.
+
+- `perfil_seguranca(uid)`: sem status de gravidez **e** sem queixas conta como gestante.
+- Gatilhos: `protocolos_trava`, `recomendacoes_trava`, `minha_rotina_trava` e `protocolos_monitor`. Tiram ou trocam o contraindicado e registram em `rotina_eventos`.
+- O produto que ela mesma escolhe pelo app não é removido: ganha aviso forte.
+- Rotina mais antiga (`protocolos.gerado_em`) nunca vira a atual.
+- O veredito exibido pelo scan de produto não passa pelos gatilhos.
+
+## Configs em produção
+
+| Tabela | Valor em 01/dez/2026 |
+|---|---|
+| `chat_config` | Anthropic, Sonnet 5.5, esforço low, cache 1 h, 20 s até o primeiro texto |
+| `analise_produto_config` | Anthropic, Sonnet 5.5, esforço low, cache 1 h, 30 s |
+| `ia_config` | limite mensal US$ 199, `ciclo_termina_antes` |
+| `ingredientes_config` | busca ligada, teto 100 por dia, tenta de novo em 90 dias |
+| `motor_config` | ativo, lote v2 `todas` |
+| `cartas_config` | regras em [fluxos-do-app.md](fluxos-do-app.md#regras-de-jogo); modo pontos ativo pela versão do app |
+| `grupos_config` | convidada ligada, versão mínima 1.66, cria grupo sem assinatura no servidor |
+| `avaliacao_config` | `brasil` |
+| `apple_reembolso_config` | `ligado` |
+
+Listas por conta: `contas_teste` (1), `contas_scan_ilimitado` (1), `convidada_testers` (4), `moderadores` (0), `scan_resultados_fixos`. Não copie e-mails nem ids para os docs.
+
+## Crons (`pg_cron`, UTC)
+
+| Job | Quando |
+|---|---|
+| `scan-available` | 13:00 |
+| `reparar-users` | a cada 15 min |
+| `cleanup-skin-previews-hourly` | de hora em hora |
+| `cleanup-orphan-storage-daily` | 06:30 |
+| `recortar-catalogo-daily` | 07:15 |
+| `premiar-semana-grupos` | segunda, 07:05 |
+| `grupos-falta-voce` | a cada 15 min |
+| `espinha-retorno` | a cada 15 min |
+| `denuncias-prazo` | minuto 7 de cada hora |
+| `grupos-resumo-diario` | 01:00 |
+| `apple-reembolso-pendentes` | a cada 15 min |
+
+Os antigos `morning-routine` e `night-routine` não existem mais; os lembretes são locais.
+
+## Banco e Storage
+
+- 111 migrations. Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada.
+- RLS ligada em todas as tabelas de `public`.
+- Buckets públicos: `cartas`, `produtos`. Privados (URL assinada): `scans`, `product-scans`, `coach-images`, `colecao`, `grupos`, `rotina-lotes`, `routine-photos`, `skin-previews`.
+- `orphan_storage_folders` e `delete-account` cobrem `scans`, `product-scans`, `coach-images`, `routine-photos`, `colecao`, `rotina-lotes` e `grupos`.
+- Catálogo: 326 produtos. Marca nova entra em `marcas_faixa_preco` antes do produto.
+- Quem redefinir `estado_cartas_v2` mantém `poderes.scan_antecipado` (senão a trava de 7 dias volta para as contas liberadas).
+- `delete_user` (RPC) fica: builds antigas usam.
+- Há duas tabelas `backup_protocolo_*` de um caso de suporte. CONFIRMAR COM FELIPE se podem sair.
+
+## Segredos (só nomes)
+
+OpenAI, Anthropic (3), Gemini, Replicate (`REPLICATE_API_TOKEN` é o usado; `REPLICATE_API_KEY` e `FAL_API_KEY` sobraram), Apple IAP, Superwall, RevenueCat, JWT próprio, e um por rotina de cron (`CLEANUP_SECRET`, `ORPHAN_CLEANUP_SECRET`, `SEND_NOTIFICATIONS_SECRET`, `CATALOG_CUTOUT_SECRET`, `SUPORTE_EQUIPE_SECRET`, `APPLE_NOTIF_ADMIN_SECRET`). `CATALOG_CUTOUT_SECRET` também está no Vault: troque nos dois. Existe um segredo chamado `NIKS 2` de uso desconhecido.

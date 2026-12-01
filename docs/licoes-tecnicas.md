@@ -1,0 +1,75 @@
+# Lições técnicas
+
+Armadilhas já pagas. Cada uma custou um bug.
+
+## Tela e layout
+
+- iOS: `lineHeight` menor que `fontSize` corta letras. `TextInput multiline` sem `height` fixo. `adjustsFontSizeToFit` num `<Text>` só.
+- `overflow: 'hidden'` e sombra não convivem na mesma `View`. Em pai de `ScrollView`, o `overflow` bloqueia o toque na New Architecture: envolva por fora.
+- Grade justa com `flexWrap` quebra no Fabric: use linhas com `flex: 1`.
+- `stickyHeaderIndices` desloca a tela no Fabric: cabeçalho em camada absoluta.
+- `zIndex` não resolve cruzamento 3D: cada face numa `View collapsable={false}`.
+- `Pressable` com `style` em função perde o estilo (NativeWind): use `TouchableOpacity`.
+- `ScrollView` em linha cresce: `flexGrow: 0, flexShrink: 0`.
+- Dois `Modal` ao mesmo tempo falham no iOS: espere cerca de 350 ms. O consentimento do share é inline por isso.
+- Sem gesture-handler dentro de `Modal` no Android.
+- Texto de IA em `ScrollView` com o botão em fluxo, nunca `position: absolute`.
+
+## SVG, Skia e imagem
+
+- `<Path>` só com traço precisa de `fill="none"`. Tracejado de um lado só: use SVG.
+- `LinearGradient` com `'transparent'` escurece a borda: use a cor com alpha 0.
+- `<Pattern>` com `<Image>` não desenha: use Skia. `filter: blur` não existe.
+- Véu do tutorial em Skia. `Mask` animada em SVG derrubou para 45 fps.
+- Foto passa pelo `ImageManipulator` antes do Skia (EXIF). Foto remota por `expo-image` (AVIF).
+- `captureRef`: largura é em pontos (`1080 / PixelRatio.get()`), com `collapsable={false}`.
+- `expo-video` pinta branco atrás de HEVC transparente.
+- Peso 800 e 900 exato vira contorno SVG.
+
+## Animação
+
+- Worklet precisa de `'worklet'`, inclusive em `clamp`. Reanimated só refaz o estilo se o `useAnimatedStyle` lê o valor.
+- State em callback de animação precisa de ref espelho.
+- Animação infinita só com a tela à vista (`hooks/useTelaFocada.ts`). Idem laço por quadro no JS.
+- t=0 no `transitionStart`, com rede de segurança.
+- Contador, `TextInput` animada e `width` animada no confete travavam no iPhone: não voltar.
+- Flags do Reanimated em `package.json`: mudou, `pod install` e recompilar.
+- Não reordenar `[translateX, translateY, scale]` na tela de ajuste.
+
+## Câmera
+
+- Uma `CameraView` sempre montada: mover não reinicia, desmontar sim. `mirror` só espelha a foto.
+- A foto do scan sai do quadro ao vivo, sem obturador nem som.
+- Não usar `niks-camera-mirror` junto do rastreador de rosto.
+- A câmera espelho não tem segunda prévia e não se reconfigura parada.
+
+## Navegação
+
+- `irPara`, `abrirComTrilha` e `voltar` de `lib/navegar.ts`. De modal da raiz nunca `router.push`. Toque duplo é barrado por 800 ms.
+- Foto e resultado vão pelo store, nunca por parâmetro de rota.
+- O share só é consumido no `(app)/_layout`, depois do guard. Link nunca pula o paywall.
+- Aba nova exporta `ErrorBoundary = erroDaAba('<nome>')`.
+- No dev, nada de `await import()` depois do login.
+
+## Estado e dados
+
+- Dado de rede por `useCachedQuery`; escreveu no banco, `invalidateCache`. Cache é por usuária e o logout limpa tudo. Não cachear URL assinada nem base64.
+- `partialize` do store é lista branca.
+- Usuária por `getUserId()` ou `useUserId()`, não `supabase.auth.getUser()`.
+- Dado do banco ou do cache: confira o formato antes de `.map` e `.length`; campo novo com `?.`.
+- O supabase-js não lança: cheque `error`. Insert sob RLS pode falhar em silêncio: releia.
+- Guard de função assíncrona crítica com `useRef`.
+- Payload com base64 por `fetch` direto, nunca `functions.invoke`.
+- `generate-protocol` responde `text/plain`.
+- Tipo de pele por `peleParaAviso`, não `users.tipo_pele` cru.
+- `signOut` com `scope: 'local'`.
+- `lib/productMatch.ts` é cópia de `_shared/scanCutout.ts`; `lib/pageImageScript.ts` acompanha o `preprocessorInjectJS` do `app.json`.
+- Tutorial: aplicar "já viu" do servidor e liberar o palco no mesmo efeito.
+
+## Haptics
+
+Todo clicável chama `haptics.*` de `lib/haptics.ts` na primeira linha. Nunca `expo-haptics` direto. Não em teclado, fundo, rolagem nem `Alert`, e não em função que também roda em `useEffect`.
+
+## Android
+
+Tudo atrás de `Platform.OS === 'android'`. Teclado com `keyboardDidShow/Hide`, `paddingBottom = altura + insets.bottom`.

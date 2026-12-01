@@ -1,7 +1,7 @@
 # Plano de tracking — Mixpanel (NIKS)
 
 > Fonte única de quais eventos o app manda ao Mixpanel. **Mudou um evento no código, mude aqui.**
-> Última atualização: 01/dez/2026 (propriedades de diagnóstico em erro_tela, transaction_failed, scan_failed, lote_erro e sos_erro — ver docs/bugs-2026-12-01.md; 2ª rodada: `bv_tela_vista` só no foco, `compra_confirmada.primeira`, `webViewFailedToLoad` e os eventos que faltavam no plano — ver docs/varredura-2026-12-01.md).
+> Última atualização: 01/dez/2026 (propriedades de diagnóstico em erro_tela, transaction_failed, scan_failed, lote_erro e sos_erro — ver docs/historico/bugs-2026-12-01.md; 2ª rodada: `bv_tela_vista` só no foco, `compra_confirmada.primeira`, `webViewFailedToLoad` e os eventos que faltavam no plano — ver docs/historico/varredura-2026-12-01.md).
 
 ## Compras e assinaturas: Superwall (principal). RevenueCat: configurado como reserva no portão de acesso; não remover sem decisão
 

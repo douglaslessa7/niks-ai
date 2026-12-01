@@ -1,3 +1,5 @@
+> **Histórico.** Retrato da data do arquivo; não descreve o app de hoje.
+
 # Handoff: "Minha rotina" feita com os produtos dela
 
 Atualizado em 10/10/2026 (noite). Branch: `newdesign2`. **Todo o trabalho está commitado na `newdesign2`** (Fases 1–8: `744f38b` a `0d1d779`; junção com a `douglas-local`: `90b0336`; rodada de 10/10 — tutorial, rotina ideal, fluxo do lote, chat e home: commits seguintes).
@@ -10,15 +12,15 @@ A ideia: além da **rotina ideal** (gerada pela IA, tabela `protocolos`), cada u
 
 ## Regras
 
-- **Não fazer commit** sem o ok do Douglas.
-- **Não publicar nada que afete o app em produção** (Edge Function, migração, mudança no banco) sem o ok do Douglas.
+- **Não fazer commit** sem o ok do responsável.
+- **Não publicar nada que afete o app em produção** (Edge Function, migração, mudança no banco) sem o ok do responsável.
 - **A rotina ideal salva (`protocolos`) nunca é alterada** por essa feature. A Minha rotina é uma cópia nova.
 - A rotina ideal só muda num scan de pele novo. Ela é gerada em 3 caminhos, e os 3 ficam como estão: no cadastro, no 1º scan dentro do app que der certo, e ao abrir a Rotina sem rotina salva.
 - Subagentes nunca rodam git.
 
 ---
 
-## Decisões já tomadas (respostas do Douglas às 8 perguntas do plano)
+## Decisões já tomadas (respostas do responsável às 8 perguntas do plano)
 
 1. Um produto recomendado que ela não tem pode entrar num passo. ⚠️ **Substituída depois:** agora **todo produto da rotina vai para a estante**, sem duplicar.
 2. Quem já usa o app vê a intro de 3 telas **uma única vez**.
@@ -42,12 +44,12 @@ Mais duas decisões:
 | **0. Teste técnico** | Função `montar-rotina-com-produtos` testada com 7 produtos reais | ✅ Feita e aprovada |
 | **1. Minha rotina no servidor** | Tabela, cópia da ideal, aba Rotina lendo a Minha rotina, passo concluído marcado pelo código do passo | ✅ Feita e aprovada |
 | **2. "Escolher produto"** | Folha com estante, escaneados e recomendados; avisos leve e forte; escanear pela folha | ✅ Feita e aprovada, com ajustes |
-| **3. Editar rotina** | Tremor, arrastar, remover, "+ Novo passo", dias da semana | ✅ Feita, com ajustes. **Falta o teste do Douglas nos últimos ajustes** |
+| **3. Editar rotina** | Tremor, arrastar, remover, "+ Novo passo", dias da semana | ✅ Feita, com ajustes. **Falta o teste do responsável nos últimos ajustes** |
 | **4. Rotina ideal visível** | Card "Faltam N passos", tela da ideal com ✓ e "Adicionar à minha rotina", aviso "Sua rotina ideal mudou" (só no 1º scan dentro do app) | ✅ Feita e aprovada |
 | **5. Scan em lote (só as fotos)** | Frente → rótulo → imagem combinada, pular o rótulo, limite de 7, envio ao armazenamento. | ✅ Feita e aprovada |
 | **6. Montar rotina com a IA** | Ligar o app à função, tabela `rotina_lotes`, "Montando sua rotina…", aviso no app e push, teto de 1 lote por dia | ✅ Feita e aprovada (falta o push num iPhone de verdade) |
 | **7. Intro de 3 telas** | Primeira abertura da aba, três caminhos, acesso ao "escanear depois". Campo `users.rotina_intro_status`. | ✅ Feita e aprovada |
-| **8. Scan avulso + IA lendo a Minha rotina** | "Adicionar à minha rotina" com "Desfazer" no resultado do scan; `analisar-produto` e `niks-chat` lendo e alterando a Minha rotina | ✅ Feita e publicada (09/10). Falta o teste do Douglas. ⚠️ Ver a pendência 1 (sugestões do chat paradas desde a troca de modelo, que não é da Fase 8) |
+| **8. Scan avulso + IA lendo a Minha rotina** | "Adicionar à minha rotina" com "Desfazer" no resultado do scan; `analisar-produto` e `niks-chat` lendo e alterando a Minha rotina | ✅ Feita e publicada (09/10). Falta o teste do responsável. ⚠️ Ver a pendência 1 (sugestões do chat paradas desde a troca de modelo, que não é da Fase 8) |
 
 ### O que foi feito em cada fase
 
@@ -70,21 +72,21 @@ Mais duas decisões:
   - só **lê** `protocolos`;
   - a marca `users.minha_rotina_criada_em` impede que a cópia seja recriada.
 - No app:
-  - [lib/minhaRotina.ts](lib/minhaRotina.ts) cria a cópia na 1ª abertura da Rotina e migra os produtos salvos no celular (`savedProducts`) para o servidor;
-  - [protocolo.tsx](app/(app)/protocolo.tsx) lê a Minha rotina, e o passo concluído é marcado pelo código do passo;
-  - [home.tsx](app/(app)/home.tsx) e [routineReminders.ts](lib/routineReminders.ts) contam os passos da Minha rotina;
+  - [lib/minhaRotina.ts](../../lib/minhaRotina.ts) cria a cópia na 1ª abertura da Rotina e migra os produtos salvos no celular (`savedProducts`) para o servidor;
+  - [protocolo.tsx](../../app/(app)/protocolo.tsx) lê a Minha rotina, e o passo concluído é marcado pelo código do passo;
+  - [home.tsx](../../app/(app)/home.tsx) e [routineReminders.ts](../../lib/routineReminders.ts) contam os passos da Minha rotina;
   - "O que esperar" e "Como introduzir" continuam vindo da ideal.
 - Ajuste: a cópia pula passos com retinoide para grávida, amamentando ou tentando engravidar. É o mesmo detector do `generate-protocol`, agora em SQL, e acertou 14 de 14 casos.
 
 **Fase 2:**
-- Folha [EscolherProdutoSheet.tsx](components/rotina/EscolherProdutoSheet.tsx), aberta pelo passo vazio, por "Trocar produto" ou pelo círculo do produto no guia.
-- Avisos em [lib/avisoProduto.ts](lib/avisoProduto.ts):
+- Folha [EscolherProdutoSheet.tsx](../../components/rotina/EscolherProdutoSheet.tsx), aberta pelo passo vazio, por "Trocar produto" ou pelo círculo do produto no guia.
+- Avisos em [lib/avisoProduto.ts](../../lib/avisoProduto.ts):
   - **forte:** alerta "Escolher outro / Usar mesmo assim" (retinoide, hidroquinona ou não seguro na gestação, para grávida, amamentando ou tentando engravidar; e alergia);
   - **leve:** texto embaixo do produto.
 - "Escanear produto" pela folha manda o produto para a estante e para o passo. O pedido expira em 15 min.
 - Saíram o "Salvar na minha rotina" do Recomendado e o atalho da Rotina para Produtos.
 - Coluna `product_scan_id`.
-- Arquivos novos: [lib/productCategory.ts](lib/productCategory.ts), [lib/escaneados.ts](lib/escaneados.ts) e [lib/productMatch.ts](lib/productMatch.ts).
+- Arquivos novos: [lib/productCategory.ts](../../lib/productCategory.ts), [lib/escaneados.ts](../../lib/escaneados.ts) e [lib/productMatch.ts](../../lib/productMatch.ts).
 - Ajustes da folha:
   - as três seções viraram fileiras horizontais com "Ver todos";
   - "Recomendados pra você" mostra todos, com os do passo primeiro quando o passo veio da ideal;
@@ -93,15 +95,15 @@ Mais duas decisões:
 - "Ver todos" abre a aba Produtos em **modo escolha**:
   - o da estante abre as próprias prateleiras, com a nota "Toque num produto para usar no passo X";
   - sem arrastar, sem Editar, sem compartilhar, sem carrosséis e sem pílula;
-  - [Shelf.tsx](components/product/Shelf.tsx) ganhou o modo "só tocar".
+  - [Shelf.tsx](../../components/product/Shelf.tsx) ganhou o modo "só tocar".
 
 **Fase 3:**
-- Modo Editar em [ListaEditavel.tsx](components/rotina/ListaEditavel.tsx):
+- Modo Editar em [ListaEditavel.tsx](../../components/rotina/ListaEditavel.tsx):
   - "Editar rotina" liga o modo, e o contador vira "OK";
   - os cards tremem e mostram o x, que remove com confirmação;
   - a alça ≡ arrasta para reordenar;
   - "+ Novo passo" fica no fim da lista.
-- Folha [PassoSheet.tsx](components/rotina/PassoSheet.tsx) para criar e editar: nome, dias e produto.
+- Folha [PassoSheet.tsx](../../components/rotina/PassoSheet.tsx) para criar e editar: nome, dias e produto.
 - Coluna `dias`: a cópia lê "(Ter/Qui/Sáb)" do texto da ideal. Passo que alterna dois ativos ("A Seg/Qua/Sex OU B Ter/Qui/Sáb") fica como todo dia.
 - Ajustes depois da Fase 3:
   - passo sem produto mostra o ícone da categoria (genérico, de brilho, se não houver categoria);
@@ -110,10 +112,10 @@ Mais duas decisões:
   - **todo produto da rotina vai para a estante, sem duplicar.** Uma migração passou para a estante os produtos dos passos que já tinham produto.
 
 **Ajustes depois da Fase 3 (09/10):**
-- **Ícones:** cada categoria tem um desenho próprio, em [StepIcon.tsx](components/rotina/StepIcon.tsx): sérum = conta-gotas, hidratante = pote de creme aberto, protetor = sol, limpeza = frasco com válvula, tônico = garrafinha, olhos = olho, genérico = brilho.
-- **Categoria pelo nome primeiro:** a categoria do passo, em [lib/tipoPasso.ts](lib/tipoPasso.ts), olha primeiro o nome e só depois o ingrediente. O "Hidratante Leve" caía em sérum por causa do ácido hialurônico.
+- **Ícones:** cada categoria tem um desenho próprio, em [StepIcon.tsx](../../components/rotina/StepIcon.tsx): sérum = conta-gotas, hidratante = pote de creme aberto, protetor = sol, limpeza = frasco com válvula, tônico = garrafinha, olhos = olho, genérico = brilho.
+- **Categoria pelo nome primeiro:** a categoria do passo, em [lib/tipoPasso.ts](../../lib/tipoPasso.ts), olha primeiro o nome e só depois o ingrediente. O "Hidratante Leve" caía em sérum por causa do ácido hialurônico.
 - **"Escolher produto" rosa:** abre direto a folha, sem expandir o card.
-- **Notificações sem número de passos** ([lib/routineReminders.ts](lib/routineReminders.ts)):
+- **Notificações sem número de passos** ([lib/routineReminders.ts](../../lib/routineReminders.ts)):
   - **Manhã:** "Seu skincare da manhã está te esperando".
   - **Noite:** "Seu skincare noturno está te esperando".
   - **Título e "ainda dá tempo":** iguais a antes.
@@ -125,12 +127,12 @@ Mais duas decisões:
   - "Faltam N passos pra sua pele: A, B e C · Ver rotina ideal ›";
   - "Sua rotina cobre tudo o que sua pele precisa ✓ · Ver rotina ideal ›";
   - "Sua rotina ideal mudou com o novo scan · Ver o que mudou ›".
-- **Folha "Rotina ideal"** ([RotinaIdealSheet.tsx](components/rotina/RotinaIdealSheet.tsx)):
+- **Folha "Rotina ideal"** ([RotinaIdealSheet.tsx](../../components/rotina/RotinaIdealSheet.tsx)):
   - Manhã e Noite;
   - ✓ "Na sua rotina", com o nome do passo dela quando é outro;
   - **"Adicionar à minha rotina"** nos que faltam;
   - selo **"Novo"** e uma faixa explicando a mudança, quando aberta por "Ver o que mudou".
-- **Lógica** ([lib/rotinaIdeal.ts](lib/rotinaIdeal.ts)). A cobertura é calculada pelo texto, um para um, em 3 níveis: mesmo nome → ativo em comum → mesma categoria.
+- **Lógica** ([lib/rotinaIdeal.ts](../../lib/rotinaIdeal.ts)). A cobertura é calculada pelo texto, um para um, em 3 níveis: mesmo nome → ativo em comum → mesma categoria.
   - **Por que não pelo índice:** o índice guardado em `passo_ideal` não serve depois de um scan novo, porque a ideal vira outra linha.
   - **Grávida, amamentando ou tentando engravidar:** passos com retinoide da ideal não aparecem.
   - **"Adicionar":** copia o passo, sem produto, na posição da ordem da ideal. Lê os dias pela função do banco `dias_do_ingrediente`. A ideal não muda.
@@ -152,7 +154,7 @@ Mais duas decisões:
 - **Implementação:** só `translateX` (driver nativo) com mola. A largura é fixa, a do expandido; recolhido, um pedaço fica além da borda.
 
 **Frequência dos passos não diários (09/10):**
-- **App** ([lib/frequencia.ts](lib/frequencia.ts) e [protocolo.tsx](app/(app)/protocolo.tsx)):
+- **App** ([lib/frequencia.ts](../../lib/frequencia.ts) e [protocolo.tsx](../../app/(app)/protocolo.tsx)):
   - **selo rosa com calendário** abaixo do nome: "3x por semana · Seg, Qua, Sex";
   - **no dia em que o passo não vale:** o card fica apagado e o selo diz "Hoje não · Use só Seg, Qua e Sex", e o passo continua fora do checklist e do guia;
   - **card expandido:** 1ª linha em negrito, "Use só 3 vezes por semana: segunda, quarta e sexta.";
@@ -164,30 +166,30 @@ Mais duas decisões:
   - **Na Fase 6, o passo criado nasce com esses `dias`.**
 - **`analisar-produto` (publicado, v17):**
   - `decisao_rotina` ganha `dias` (null = diário, só em adicionar/substituir), com a mesma normalização;
-  - o resultado do scan mostra o chip "3x por semana · Seg, Qua, Sex" ou "Todo dia", ao lado de Manhã/Noite ([ProductAnalysis.tsx](components/product/ProductAnalysis.tsx));
+  - o resultado do scan mostra o chip "3x por semana · Seg, Qua, Sex" ou "Todo dia", ao lado de Manhã/Noite ([ProductAnalysis.tsx](../../components/product/ProductAnalysis.tsx));
   - análise antiga, sem o campo, fica sem o chip;
   - **na Fase 8, o "Adicionar à minha rotina" usa esses `dias`.**
 - **Verificação:** as duas funções passam no `deno check`. O único erro, `EdgeRuntime`, já existia e é do próprio Supabase.
 
 **Fase 5 (scan em lote, só as fotos):**
-- **Lógica** ([lib/loteProdutos.ts](lib/loteProdutos.ts)):
+- **Lógica** ([lib/loteProdutos.ts](../../lib/loteProdutos.ts)):
   - o lote em montagem fica só na memória (zustand `useLote`), até 7 produtos;
   - `montarProduto` monta a imagem combinada com o Skia: **1024×1536**, frente no terço de cima e rótulo nos 2/3 de baixo, as duas inteiras sobre branco; **sem rótulo, 1024×1024**, só a frente. É o formato testado na Fase 0;
   - antes do Skia, a foto passa pelo ImageManipulator, para a rotação da câmera (EXIF) ficar gravada na imagem;
   - `enviarLote` envia para o bucket `rotina-lotes`, em `{user_id}/{lote_id}/{n}.jpg`. Se um envio falha, apaga o que já subiu daquele lote.
-- **Câmera** ([lote-camera.tsx](app/(scan)/lote-camera.tsx)):
+- **Câmera** ([lote-camera.tsx](../../app/(scan)/lote-camera.tsx)):
   - "Produto N de 7"; foto da frente (moldura quadrada) e depois do rótulo (moldura alta + "Vire o produto e enquadre a lista de ingredientes inteira. Chegue perto, com boa luz e sem reflexo.");
   - "Pular rótulo"; miniaturas dos produtos já fotografados; "Pronto (N)"; no 7º produto, vai direto para a revisão;
   - sair no meio pede confirmação; no simulador, o disparador abre a galeria;
   - `?rotuloDe=<id>` abre direto no rótulo de um produto ("Adicionar foto do rótulo"), sem o "Pular".
-- **Revisão** ([lote-revisao.tsx](app/(scan)/lote-revisao.tsx)):
+- **Revisão** ([lote-revisao.tsx](../../app/(scan)/lote-revisao.tsx)):
   - grade com as imagens combinadas; tocar abre em tela cheia ("É assim que a IA vai ver esse produto");
   - remover com confirmação;
   - sem rótulo: "Precisão baixa" + "Sem a lista de ingredientes, essa análise é menos exata" + "Adicionar foto do rótulo";
   - "Adicionar outro produto"; com 7: "Você pode adicionar mais depois pela estante";
   - **"Pronto, montar minha rotina"** envia as fotos e mostra "Fotos enviadas". **A IA é simulada**: a Fase 6 troca essa tela pelo "Montando sua rotina…".
 - **Entrada PROVISÓRIA:** link "Escanear meus produtos" na Rotina, abaixo do "Editar rotina". O lugar definitivo é a Fase 7.
-- **Banco:** migração [20261009170000_rotina_lotes_storage.sql](supabase/migrations/20261009170000_rotina_lotes_storage.sql), com o bucket privado `rotina-lotes` (JPEG, até 5 MB) e as políticas de enviar, ler e apagar só na própria pasta. **Aplicada (09/10).**
+- **Banco:** migração [20261009170000_rotina_lotes_storage.sql](../../supabase/migrations/20261009170000_rotina_lotes_storage.sql), com o bucket privado `rotina-lotes` (JPEG, até 5 MB) e as políticas de enviar, ler e apagar só na própria pasta. **Aplicada (09/10).**
 - **`delete-account` v7 (publicado):** `rotina-lotes` na lista de buckets + listagem com subpastas.
 - **Limpeza de arquivos sem dono:** a lista de buckets fica na função SQL da migração `20261001130000_cleanup_orphan_storage.sql`, e `rotina-lotes` (e `colecao`) não estão nela. Vale uma migração depois.
 - **Testado pelo depurador:**
@@ -214,19 +216,19 @@ Mais duas decisões:
   - **Não identificado:** não vira registro.
   - **"Não indicado" (evitaria):** vai para a estante, e ao ser escolhido num passo o aviso aparece pela regra que já existe (`avaliarProduto`).
   - **Modo direto** (base64, Fase 0): continua, para testes.
-- **Banco:** migração [20261009180000_create_rotina_lotes.sql](supabase/migrations/20261009180000_create_rotina_lotes.sql), **aplicada e registrada**:
+- **Banco:** migração [20261009180000_create_rotina_lotes.sql](../../supabase/migrations/20261009180000_create_rotina_lotes.sql), **aplicada e registrada**:
   - tabela `rotina_lotes`, em que ela lê e marca visto/aplicado, e só a função cria;
   - função `aplicar_lote_rotina(lote)`: numa transação, troca os passos da Minha rotina pelos do lote (origem `ia_produtos`, com o item da estante, os dias e o aviso), marca `minha_rotina_criada_em` e `aplicado_em`.
-  - migração [20261009190000_rotina_lotes_aplicar_automatico.sql](supabase/migrations/20261009190000_rotina_lotes_aplicar_automatico.sql), **aplicada e registrada**: a função passa a aceitar o service role (a dona vem do lote), aceita lote ainda `processando` e **não mexe na rotina se a montada estiver vazia**.
+  - migração [20261009190000_rotina_lotes_aplicar_automatico.sql](../../supabase/migrations/20261009190000_rotina_lotes_aplicar_automatico.sql), **aplicada e registrada**: a função passa a aceitar o service role (a dona vem do lote), aceita lote ainda `processando` e **não mexe na rotina se a montada estiver vazia**.
 - **App:**
-  - [lib/rotinaLotes.ts](lib/rotinaLotes.ts): iniciar, buscar, pendente, de hoje, marcar visto, aplicar, tentar de novo;
-  - [lote-montando.tsx](app/(scan)/lote-montando.tsx): acompanha a cada 3 s; em erro, "Tentar de novo" com as mesmas fotos;
-  - [lote-resultado.tsx](app/(scan)/lote-resultado.tsx): confirmação **"Sua rotina está pronta"** ("…e ela já é a sua rotina"): rotina manhã/noite com produto, instrução, dias e ressalva; "Pra chegar na sua rotina ideal, falta"; "Ficaram de fora" ("Não indicado pra você" + motivo); "Não identificados" com a mensagem combinada; precisão baixa; botão **"Começar"** → Rotina. Nenhum produto serviu → "sua rotina continua como estava";
-  - [AvisoLote.tsx](components/rotina/AvisoLote.tsx), no layout do (app): o cartão "Sua rotina está pronta ✨ · Ver" ou o de erro, por cima de qualquer aba. Confere ao abrir e ao voltar ao app, e a cada 5 s enquanto há lote processando. **Trata o toque no push** (inclusive o que abre o app do zero);
-  - [lib/notifications.ts](lib/notifications.ts): o push do lote não vira banner do sistema com o app aberto, porque quem avisa é o `AvisoLote`;
+  - [lib/rotinaLotes.ts](../../lib/rotinaLotes.ts): iniciar, buscar, pendente, de hoje, marcar visto, aplicar, tentar de novo;
+  - [lote-montando.tsx](../../app/(scan)/lote-montando.tsx): acompanha a cada 3 s; em erro, "Tentar de novo" com as mesmas fotos;
+  - [lote-resultado.tsx](../../app/(scan)/lote-resultado.tsx): confirmação **"Sua rotina está pronta"** ("…e ela já é a sua rotina"): rotina manhã/noite com produto, instrução, dias e ressalva; "Pra chegar na sua rotina ideal, falta"; "Ficaram de fora" ("Não indicado pra você" + motivo); "Não identificados" com a mensagem combinada; precisão baixa; botão **"Começar"** → Rotina. Nenhum produto serviu → "sua rotina continua como estava";
+  - [AvisoLote.tsx](../../components/rotina/AvisoLote.tsx), no layout do (app): o cartão "Sua rotina está pronta ✨ · Ver" ou o de erro, por cima de qualquer aba. Confere ao abrir e ao voltar ao app, e a cada 5 s enquanto há lote processando. **Trata o toque no push** (inclusive o que abre o app do zero);
+  - [lib/notifications.ts](../../lib/notifications.ts): o push do lote não vira banner do sistema com o app aberto, porque quem avisa é o `AvisoLote`;
   - **link provisório da Rotina** segue o lote de hoje: "Escanear meus produtos" / "Montando sua rotina…" / "Ver a rotina montada com seus produtos" (pronto e ainda não visto) / aviso do teto;
   - revisão: teto atingido → aviso e as fotos enviadas são apagadas do bucket.
-- **Decisão (Douglas, 09/10):** quando o lote termina, a rotina montada **substitui a Minha rotina automaticamente**, sem botão e sem confirmação. A tela de resultado é só a confirmação, com "Começar". (Substituiu a decisão anterior, de "Usar essa rotina" com confirmação.)
+- **Decisão (responsável, 09/10):** quando o lote termina, a rotina montada **substitui a Minha rotina automaticamente**, sem botão e sem confirmação. A tela de resultado é só a confirmação, com "Começar". (Substituiu a decisão anterior, de "Usar essa rotina" com confirmação.)
 - **Teste de ponta a ponta (09/10, conta de teste gestante, 5 produtos: Effaclar, CeraVe, ISDIN, retinoide The Ordinary, Hydro Boost sem rótulo):**
   - envio das fotos em cerca de 12 s, análise em 36 s (15 mil tokens);
   - rotina trocada sozinha: manhã com CeraVe + ISDIN (aviso leve), noite com Effaclar (aviso leve) + CeraVe;
@@ -240,7 +242,7 @@ Mais duas decisões:
 
 **Fase 7 (intro de 3 telas):**
 - **Quando aparece:** na primeira abertura da aba Rotina, **uma vez por conta**, inclusive para quem já usava o app. É controlada por `users.rotina_intro_status` (null = ainda não viu). Só aparece com a Minha rotina e a ideal carregadas.
-- **Componente** ~~IntroRotina.tsx (tela cheia, duas telas deslizando)~~ → **substituído em 10/10/2026** pelo tutorial em cima da própria Rotina, [RotinaTutorial.tsx](components/rotina/RotinaTutorial.tsx) — réplica do Claude Design 54a/54b (tela cheia, rotina dela alternando manhã/noite, produtos indo para a moldura de scan). Mesma regra e mesmas 3 opções; ver README, "7 · Intro → tutorial".
+- **Componente** ~~IntroRotina.tsx (tela cheia, duas telas deslizando)~~ → **substituído em 10/10/2026** pelo tutorial em cima da própria Rotina, [RotinaTutorial.tsx](../../components/rotina/RotinaTutorial.tsx) — réplica do Claude Design 54a/54b (tela cheia, rotina dela alternando manhã/noite, produtos indo para a moldura de scan). Mesma regra e mesmas 3 opções; ver README, "7 · Intro → tutorial".
   - **Tela 1:** "Essa é a rotina ideal pra sua pele" / "Montada pela IA a partir da sua análise de pele.", com os passos da ideal de manhã e de noite (ícones de categoria) e "Continuar". Para gestantes, os passos com retinoide não aparecem (mesma regra de `lib/rotinaIdeal`).
   - **Tela 2:** "Você não precisa comprar nada pra começar" / "Me mostra os produtos que você tem em casa e eu monto uma rotina eficaz com eles.", com **Escanear meus produtos** / **Não tenho produtos** / **Fazer isso depois** e a seta para voltar.
   - **Tela 3:** é a "Sua rotina está pronta" da Fase 6 (rotina, o que falta da ideal, "Você pode mudar quando quiser").
@@ -249,16 +251,16 @@ Mais duas decisões:
   - `sem_produtos`: fica na rotina ideal com os passos vazios;
   - `depois`: também fica na rotina ideal. ~~A Rotina mostrava o card "Monte sua rotina com o que você tem"~~ **Mudou em 10/10/2026: o card saiu da Rotina de vez, em qualquer situação ("Fazer isso depois", "Não tenho produtos" ou desistir no meio do lote). A única entrada permanente para montar a rotina com os produtos de casa é a 1ª opção do NIKS Chat ("Monte uma rotina para mim com os produtos que eu tenho em casa."). As 3 opções do tutorial continuam iguais; o "Escanear meus produtos" do tutorial abre o lote pela mesma função do chat (`lib/abrirMontarRotina.ts`, com o teto de 1 por dia).**
 - **Link "Escanear meus produtos"** abaixo da lista: deixou de ser provisório e virou a entrada permanente. Some quando o card do "depois" está na tela.
-- **Banco:** migração [20261009200000_users_rotina_intro_status.sql](supabase/migrations/20261009200000_users_rotina_intro_status.sql), **aplicada e registrada**: coluna `users.rotina_intro_status` (`escanear` / `sem_produtos` / `depois`, ou null).
+- **Banco:** migração [20261009200000_users_rotina_intro_status.sql](../../supabase/migrations/20261009200000_users_rotina_intro_status.sql), **aplicada e registrada**: coluna `users.rotina_intro_status` (`escanear` / `sem_produtos` / `depois`, ou null).
 - **Testado no simulador:**
   - a intro abriu na Rotina da conta de teste e as duas telas aparecem certas (corrigi a largura das páginas e o rodapé da tela 1);
   - "Fazer isso depois" gravou `depois`;
   - o card aparece no topo dos passos (conferido ignorando por um instante o lote de hoje, depois desfeito).
-  - **A conta de teste voltou para "ainda não viu"**, para o Douglas ver a intro.
+  - **A conta de teste voltou para "ainda não viu"**, para o responsável ver a intro.
 
 **Fase 8 (scan avulso + IA lendo e alterando a Minha rotina):**
 - **Regra de compatibilidade:** só quem tem `users.minha_rotina_criada_em` (a build nova criou a cópia) passa a ter o chat e a análise de produto lendo e alterando a **Minha rotina**. Para todos os outros, inclusive quem usa o app das lojas, tudo continua na **rotina ideal** (`protocolos`), exatamente como antes.
-- **[`_shared/minha-rotina.ts`](supabase/functions/_shared/minha-rotina.ts) (novo):**
+- **[`_shared/minha-rotina.ts`](../../supabase/functions/_shared/minha-rotina.ts) (novo):**
   - `temMinhaRotina`;
   - `lerMinhaRotina`: a Minha rotina no formato de passo que o chat e a análise já usam. Cada passo leva `_rowId`, o produto da estante e os dias no texto do ingrediente;
   - `gravarMudanca`: aplica o resultado de `applyProposal` (as **mesmas travas clínicas** de hoje). Mantém os passos que não mudaram, apaga os que saíram, cria os que entraram (origem `chat`, sem produto, com os dias) e renumera.
@@ -271,21 +273,21 @@ Mais duas decisões:
   - o contexto lê a Minha rotina quando existe;
   - a aprovação por texto (`protocol-actions.ts`) grava na Minha rotina por `gravarMudanca`.
 - **`approve-coach-protocol-change` (publicado, v20):** a aprovação pelo cartão grava na Minha rotina e responde `{ success, action: 'applied', rotina: 'minha_rotina' }`.
-- **Banco:** migração [20261009210000_minha_rotina_origem_chat.sql](supabase/migrations/20261009210000_minha_rotina_origem_chat.sql), **aplicada e registrada**. A origem `chat` passa a ser aceita nos passos.
+- **Banco:** migração [20261009210000_minha_rotina_origem_chat.sql](../../supabase/migrations/20261009210000_minha_rotina_origem_chat.sql), **aplicada e registrada**. A origem `chat` passa a ser aceita nos passos.
 - **App:**
-  - [lib/adicionarDoScan.ts](lib/adicionarDoScan.ts) (novo): "Adicionar à minha rotina".
+  - [lib/adicionarDoScan.ts](../../lib/adicionarDoScan.ts) (novo): "Adicionar à minha rotina".
     - **Adicionar:** cria o passo no período sugerido (am, pm ou os dois), logo depois do `depois_do_passo_id`; sem ele, **antes do primeiro passo de categoria posterior** (passo sem categoria, como "Máscara de LED", não conta).
     - **Substituir:** troca o produto do passo indicado; se não achar, vira adicionar.
     - **Também:** usa os `dias` sugeridos, põe o produto na estante e calcula o aviso.
     - **Desfazer:** apaga os passos criados, devolve o produto trocado, tira da estante só o que entrou agora e renumera.
     - **Leitura enxuta** dos passos (sem fotos assinadas): o toque leva cerca de 3 s.
-  - [ProductAnalysis.tsx](components/product/ProductAnalysis.tsx): no card "Sobre a sua rotina", o botão **"Adicionar à minha rotina"** (ou "Trocar na minha rotina"), que vira "✓ Na sua rotina". Só aparece quando a sugestão é adicionar ou substituir.
-  - [product-result.tsx](app/(scan)/product-result.tsx):
+  - [ProductAnalysis.tsx](../../components/product/ProductAnalysis.tsx): no card "Sobre a sua rotina", o botão **"Adicionar à minha rotina"** (ou "Trocar na minha rotina"), que vira "✓ Na sua rotina". Só aparece quando a sugestão é adicionar ou substituir.
+  - [product-result.tsx](../../app/(scan)/product-result.tsx):
     - o botão não aparece quando o scan veio da folha "Escolher produto";
     - **aviso forte pede confirmação**;
     - sem Minha rotina ainda, cria a cópia antes;
     - aviso escuro acima do botão da estante: "Adicionado à sua rotina da manhã, depois do hidratante · **Desfazer**" (8 s).
-  - [niks-chat.tsx](app/(app)/niks-chat.tsx): depois de aprovar uma mudança, invalida `minharotina`, `protocolo` e `rotinaideal`.
+  - [niks-chat.tsx](../../app/(app)/niks-chat.tsx): depois de aprovar uma mudança, invalida `minharotina`, `protocolo` e `rotinaideal`.
 - **Testado no simulador** (com uma sugestão de exemplo, sem IA, sobre o Hydro Boost da conta de teste):
   - "Hidratante leve" entrou em 3º, entre o hidratante e o protetor;
   - o aviso dizia "depois do hidratante";
@@ -310,7 +312,7 @@ Mais duas decisões:
   5. **Vários produtos num passo:** o formato só permitia um passo e proibia "rotina inteira", então a IA espremia três produtos num passo (está no banco, 28/09).
   6. **gpt-5.4-mini:** a frase sem o bloco (log `phrase-without-block`).
 - **Etapa 1 — servidor (publicado: `niks-chat` v46):**
-  - a IA chama a **ferramenta `propor_mudanca_rotina`** (tool calling da OpenAI), em [`niks-chat/proposta.ts`](supabase/functions/niks-chat/proposta.ts) e [`model.ts`](supabase/functions/niks-chat/model.ts). O bloco antigo continua como reserva;
+  - a IA chama a **ferramenta `propor_mudanca_rotina`** (tool calling da OpenAI), em [`niks-chat/proposta.ts`](../../supabase/functions/niks-chat/proposta.ts) e [`model.ts`](../../supabase/functions/niks-chat/model.ts). O bloco antigo continua como reserva;
   - a sugestão é gravada **antes de a resposta terminar** (no `flush` do stream), depois de validada, **testada na rotina atual** (proposta que falharia nem vira cartão) e passada pela **trava de gravidez**;
   - a proposta nova **substitui** a pendente (status `superseded`);
   - a pendente com +24 h é **expirada de verdade**;
@@ -319,14 +321,14 @@ Mais duas decisões:
   - **resposta sem texto:** linha que descreve a proposta. Sem nada: "Me perdi aqui…". **Recusada:** o motivo em linguagem simples;
   - **pedido à IA:** saiu o contrato do bloco e a regra "resolva a pendente primeiro"; entrou a **regra de ouro** (nunca dizer que alterou; "sim" por texto → "toque em Aprovar"); `<UltimaMudanca>` com o que de fato aconteceu; passos com `[passo_id]`;
   - aprovação por texto só no app **sem** cartão e só de sugestão de até 30 min.
-- **Etapa 2 — trocar o período inteiro** (`replace_period`, só app novo), em [`_shared/protocol-write.ts`](supabase/functions/_shared/protocol-write.ts):
+- **Etapa 2 — trocar o período inteiro** (`replace_period`, só app novo), em [`_shared/protocol-write.ts`](../../supabase/functions/_shared/protocol-write.ts):
   - lista de passos, um produto por passo, com as travas sobre a lista inteira: ativo proibido de manhã, ativo repetido, limpeza/hidratante/protetor que o período tinha continuam, protetor por último de manhã;
   - **passo por código** (`target_id`) em remove/replace;
   - recusa de **vários produtos num passo** (`pareceVariosProdutos`);
-  - na Minha rotina ([`_shared/minha-rotina.ts`](supabase/functions/_shared/minha-rotina.ts)), passo novo equivalente a um antigo **mantém o produto** (e o aviso).
+  - na Minha rotina ([`_shared/minha-rotina.ts`](../../supabase/functions/_shared/minha-rotina.ts)), passo novo equivalente a um antigo **mantém o produto** (e o aviso).
 - **Endpoint de aprovação (publicado: `approve-coach-protocol-change` v21):** aplica `replace_period` e grava na conversa a **confirmação verdadeira** ("Pronto, sua rotina da manhã foi atualizada ✓" ou o motivo de não ter aplicado), devolvida em `mensagem`.
-- **Banco:** migração [20261009220000_coach_suggestions_superseded.sql](supabase/migrations/20261009220000_coach_suggestions_superseded.sql), **aplicada e registrada**: o CHECK de status ganhou `superseded`. A tabela foi criada fora das migrations e o CHECK original barrava a substituição.
-- **Etapa 3 — app** ([niks-chat.tsx](app/(app)/niks-chat.tsx), só local):
+- **Banco:** migração [20261009220000_coach_suggestions_superseded.sql](../../supabase/migrations/20261009220000_coach_suggestions_superseded.sql), **aplicada e registrada**: o CHECK de status ganhou `superseded`. A tabela foi criada fora das migrations e o CHECK original barrava a substituição.
+- **Etapa 3 — app** ([niks-chat.tsx](../../app/(app)/niks-chat.tsx), só local):
   - manda `rotinaV2: true` e lê o código da sugestão no fim da resposta (o marcador nunca aparece na tela);
   - **cartão fixo** no fim da conversa, também com a conversa vazia, buscado a cada foco, de qualquer conversa dela;
   - cartão com o **período em destaque** ("ROTINA DA NOITE") e a **lista de passos** no `replace_period`;
@@ -387,11 +389,11 @@ As migrações foram aplicadas direto no banco de produção e registradas no hi
 
 
 - **Todo o código do app** das Fases 1 a 4 e dos ajustes:
-  - [lib/rotinaIdeal.ts](lib/rotinaIdeal.ts), [lib/tipoPasso.ts](lib/tipoPasso.ts), [lib/routineReminders.ts](lib/routineReminders.ts), [aviso-lembretes.tsx](app/(onboarding)/aviso-lembretes.tsx);
-  - [lib/minhaRotina.ts](lib/minhaRotina.ts), [lib/avisoProduto.ts](lib/avisoProduto.ts), [lib/escaneados.ts](lib/escaneados.ts), [lib/productCategory.ts](lib/productCategory.ts) e [lib/productMatch.ts](lib/productMatch.ts);
-  - [components/rotina/](components/rotina/), [components/product/Shelf.tsx](components/product/Shelf.tsx) e [components/product/ShelfStatus.tsx](components/product/ShelfStatus.tsx);
-  - [protocolo.tsx](app/(app)/protocolo.tsx), [recomendacao-produtos.tsx](app/(app)/recomendacao-produtos.tsx), [home.tsx](app/(app)/home.tsx), [product-result.tsx](app/(scan)/product-result.tsx), [store/onboarding.ts](store/onboarding.ts) etc. (ver `git status`).
-- **[supabase/functions/generate-protocol/index.ts](supabase/functions/generate-protocol/index.ts) no repositório** = mudança do onboarding (`a3db723`) + `gpt-5.4-mini` + trava de gravidez estendida. É a versão que deve ir ao ar com a build nova.
+  - [lib/rotinaIdeal.ts](../../lib/rotinaIdeal.ts), [lib/tipoPasso.ts](../../lib/tipoPasso.ts), [lib/routineReminders.ts](../../lib/routineReminders.ts), [aviso-lembretes.tsx](../../app/(onboarding)/aviso-lembretes.tsx);
+  - [lib/minhaRotina.ts](../../lib/minhaRotina.ts), [lib/avisoProduto.ts](../../lib/avisoProduto.ts), [lib/escaneados.ts](../../lib/escaneados.ts), [lib/productCategory.ts](../../lib/productCategory.ts) e [lib/productMatch.ts](../../lib/productMatch.ts);
+  - [components/rotina/](../../components/rotina/), [components/product/Shelf.tsx](../../components/product/Shelf.tsx) e [components/product/ShelfStatus.tsx](../../components/product/ShelfStatus.tsx);
+  - [protocolo.tsx](../../app/(app)/protocolo.tsx), [recomendacao-produtos.tsx](../../app/(app)/recomendacao-produtos.tsx), [home.tsx](../../app/(app)/home.tsx), [product-result.tsx](../../app/(scan)/product-result.tsx), [store/onboarding.ts](../../store/onboarding.ts) etc. (ver `git status`).
+- **[supabase/functions/generate-protocol/index.ts](../../supabase/functions/generate-protocol/index.ts) no repositório** = mudança do onboarding (`a3db723`) + `gpt-5.4-mini` + trava de gravidez estendida. É a versão que deve ir ao ar com a build nova.
   - ⚠️ A cópia usada na publicação da v45 (sem a mudança do onboarding) ficou numa pasta temporária do Mac (`/private/tmp/.../scratchpad/deploy-gp`), que pode ser apagada.
 
 ---
@@ -400,8 +402,8 @@ As migrações foram aplicadas direto no banco de produção e registradas no hi
 
 
 - ~~Notificação conta todos os passos~~ **Resolvido de outro jeito:** a notificação não mostra mais o número de passos.
-1. **Teste do Douglas da Fase 8 e do chat novo:** pedir uma mudança à NIKS, ver o cartão fixo, aprovar e ver a confirmação e a Rotina mudar; pedir para reorganizar a manhã ou a noite inteira; responder "sim" por texto. E o "Adicionar à minha rotina" num scan cuja análise sugira adicionar.
-2. **Emoji aparecendo como "?"** ("oi, Amanda! 👋" no chat): **diagnosticado em 10/10/2026: é do SIMULADOR (iOS 26.3), não do app.** O texto do app está certo (U+1F44B inteiro), sem fonte própria, e tirar `letterSpacing`/`lineBreakStrategyIOS` não muda nada; o próprio Safari do simulador mostra o 👋 como "?". Falta só conferir num iPhone de verdade (TestFlight); se lá aparecer certo, não há nada a corrigir.
+1. **Teste do responsável da Fase 8 e do chat novo:** pedir uma mudança à NIKS, ver o cartão fixo, aprovar e ver a confirmação e a Rotina mudar; pedir para reorganizar a manhã ou a noite inteira; responder "sim" por texto. E o "Adicionar à minha rotina" num scan cuja análise sugira adicionar.
+2. **Emoji aparecendo como "?"** ("oi, [nome]! 👋" no chat): **diagnosticado em 10/10/2026: é do SIMULADOR (iOS 26.3), não do app.** O texto do app está certo (U+1F44B inteiro), sem fonte própria, e tirar `letterSpacing`/`lineBreakStrategyIOS` não muda nada; o próprio Safari do simulador mostra o 👋 como "?". Falta só conferir num iPhone de verdade (TestFlight); se lá aparecer certo, não há nada a corrigir.
 3. **App muito antigo, sem cartão** (`supportsProtocolCard` ausente): a regra "toque em Aprovar" vale para todos, mas nesse app não existe botão (a aprovação é por texto). Provavelmente ninguém mais usa; conferir antes de remover o caminho.
 4. **Push do lote num iPhone de verdade** (no simulador não chega push) e o caminho de erro ("Tentar de novo") da Fase 6.
 5. **Publicar o `generate-protocol` de novo quando a build nova sair:** a versão do repositório (com a mudança do onboarding) precisa ir ao ar junto com a build nova. A mudança traz:
@@ -410,7 +412,7 @@ As migrações foram aplicadas direto no banco de produção e registradas no hi
 
    Antes de publicar, conferir que a versão do repositório ainda tem o `gpt-5.4-mini` e a trava de gravidez com os 3 casos.
 6. **Limpeza de arquivos sem dono:** incluir `rotina-lotes` (e `colecao`) na lista de buckets da função SQL da migração `20261001130000_cleanup_orphan_storage.sql`. É uma migração nova no banco, então precisa de ok.
-7. **Teste do Douglas nos ajustes da escolha de produto e dos ícones:**
+7. **Teste do responsável nos ajustes da escolha de produto e dos ícones:**
    1. filtros dos Recomendados na folha;
    2. "Ver todos" da estante abrindo as prateleiras em modo escolha;
    3. arraste desligado nesse modo;
