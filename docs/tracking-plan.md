@@ -3,9 +3,9 @@
 > Fonte única de quais eventos o app manda ao Mixpanel. **Mudou um evento no código, mude aqui.**
 > Última atualização: 01/dez/2026 (propriedades de diagnóstico em erro_tela, transaction_failed, scan_failed, lote_erro e sos_erro — ver docs/bugs-2026-12-01.md).
 
-## Compras e assinaturas: Superwall. RevenueCat: legado, em remoção
+## Compras e assinaturas: Superwall (principal). RevenueCat: configurado como reserva no portão de acesso; não remover sem decisão
 
-Compra, restauração e status de assinante vêm do **Superwall** (eventos do app pela ponte `lib/mixpanel/superwallBridge.tsx`; renovação, cancelamento e reembolso pelos eventos de servidor do Superwall — `Subscription Start`, `Renewal`, `Subscription Cancelled`…, ligados à usuária pela super property `superwall_alias`). O RevenueCat não gera nenhum evento de produto e não é fonte de verdade de nada aqui; está em remoção (`docs/revenuecat-legado.md`). A propriedade `plano` sai do portão de acesso, que decide por Superwall → servidor.
+Compra, restauração e status de assinante vêm do **Superwall** (eventos do app pela ponte `lib/mixpanel/superwallBridge.tsx`; renovação, cancelamento e reembolso pelos eventos de servidor do Superwall — `Subscription Start`, `Renewal`, `Subscription Cancelled`…, ligados à usuária pela super property `superwall_alias`). O RevenueCat não gera nenhum evento de produto; ele só é consultado pelo portão de acesso como **reserva**, quando Superwall e servidor dizem não (cada vez que ele discorda fica em `assinatura_divergencias`, `rc_discordou`). A propriedade `plano` sai do portão de acesso (Superwall → servidor → RevenueCat como reserva).
 
 ## ⚠️ Relatórios: filtrar `usuario_interno = false`
 
@@ -55,7 +55,7 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 | `nivel`, `sequencia_atual` | set (só quando muda) | estado das cartas chega | `perfilNivelSequencia` (`lib/cartasServidor.ts`) |
 
 **Regra do plano (fonte: o portão de acesso — a mesma regra que libera o app):**
-- `subscriptionVerified` (store) ou `useAcesso.estado = 'assinante'` → `trial` ou `pago`. Os dois só viram "sim" depois do `confirmPremium` (Superwall → servidor; o RevenueCat ainda é reserva legada, em remoção) ou de compra/restauração confirmada no paywall/cadeado. **Trial × pago:** `trial` se o comprovante da Apple (JWS lido pelo `expo-iap`) tem oferta de teste grátis válida (`offerDiscountType = FREE_TRIAL`, ou oferta de introdução de preço 0) ou se este aparelho viu a compra com trial / `freeTrialStart` e o teste ainda não acabou (`mx:trial_ate`); senão `pago`.
+- `subscriptionVerified` (store) ou `useAcesso.estado = 'assinante'` → `trial` ou `pago`. Os dois só viram "sim" depois do `confirmPremium` (Superwall → servidor → RevenueCat como reserva) ou de compra/restauração confirmada no paywall/cadeado. **Trial × pago:** `trial` se o comprovante da Apple (JWS lido pelo `expo-iap`) tem oferta de teste grátis válida (`offerDiscountType = FREE_TRIAL`, ou oferta de introdução de preço 0) ou se este aparelho viu a compra com trial / `freeTrialStart` e o teste ainda não acabou (`mx:trial_ate`); senão `pago`.
 - `useAcesso.estado = 'convidada'` → `convidada`.
 - `useAcesso.estado = 'sem_acesso'` → `expirado` se este aparelho já viu acesso de assinante (`mx:ja_assinou`); senão `free`.
 - Portão ainda sem resposta: **com conta logada**, nada é publicado (vale o `plano` gravado na sessão anterior); **sem conta** (onboarding anônimo, quando não há portão), decide o status do Superwall (ACTIVE → trial/pago; INACTIVE → free/expirado).

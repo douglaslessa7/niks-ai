@@ -1,6 +1,6 @@
-# RevenueCat: legado, em remoção (01/dez/2026)
+# RevenueCat: mapa do que ainda o usa (01/dez/2026)
 
-**Compras e assinaturas: Superwall. RevenueCat: legado, em remoção.**
+> **Decisão (01/dez/2026): NÃO remover.** Compras e assinaturas: Superwall (principal). RevenueCat: configurado como reserva no portão de acesso; não remover sem decisão. A remoção abaixo ficou preparada e arquivada (branch `remover-revenuecat`, PR #7 fechado sem merge). Reavaliar só se o `erro_detalhe` da 1.68 mostrar conflito com o RevenueCat nas falhas de pagamento. Este documento fica como mapa.
 - **Quem vende, compra, restaura e diz quem é assinante:** o Superwall (StoreKit 2) e o nosso servidor.
 - **No servidor:** `assinaturas_loja`, alimentada pelo `superwall-webhook`; a função `assinatura`; e a prova da Apple, pela `comprovar-assinatura`.
 - **O que este documento traz:** cada ponto que ainda toca o RevenueCat, o substituto e o risco de trocar.
