@@ -20,12 +20,12 @@ Painel do Superwall e banco lidos em 01/dez/2026.
 | `paywall_downsell` | sem assinatura | Downsell Anual 99 - 129 (270105) | `anual.99`, `mensal.v2` |
 | `paywall_downsell_149` | sem assinatura | Downsell 149 (297078): 129, presente, 99 | `anual129`, `mensal.39`, `anual.99`, `anual.149` |
 | `paywall_convidada` | todas | Novo Convidada (292376) | `anual.149`, `mensal.v2` |
-| `paywall_cupom` | sem assinatura | Paywall Cupom 10 (247150) | `anual.promo10`, `mensal.notrial` |
+| `paywall_cupom` (aposentado) | sem assinatura | Paywall Cupom 10 (247150) | `anual.promo10`, `mensal.notrial` |
 
 - O terceiro público de `paywall_onboarding` (50/50 entre OG e Mensal) vem depois de "Brasil (todos)", que não tem filtro. Na prática não é alcançado.
 - "Paywall OG" (268614) está com 0% nos públicos ativos.
-- Cupom: campanha e funções ativas. CONFIRMAR COM FELIPE se vale ou sai.
-- Android: só `paywall_onboarding`, Paywall OG (android).
+- Cupom de influenciadora: **aposentado**. A campanha, as funções (`validar-cupom`, `atribuir-cupom`) e a tela `promo-cupom` ainda existem; desligar está em [em-aberto.md](em-aberto.md).
+- Android (pausado): só `paywall_onboarding`, Paywall OG (android).
 
 Os preços escritos no paywall são texto fixo. Mudar na App Store não muda o paywall. Preços por país: `scripts/store/`.
 

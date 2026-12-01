@@ -6,7 +6,9 @@ Só a decisão que vale hoje, com a data e o motivo. Quando uma for revertida, t
 
 | Data | Decisão | Motivo |
 |---|---|---|
-| 01/dez/2026 | Refeição escondida no chat | Gemini sem crédito, pouco uso |
+| 01/dez/2026 | Refeição aposentada | Gemini sem crédito, pouco uso |
+| 01/dez/2026 | Alarme pausado (volta em breve); Dica do dia pausada | Motivo não registrado |
+| 01/dez/2026 | Suporte só por e-mail; chat no app planejado | A usuária vai falar direto com a equipe |
 | 01/dez/2026 | Pós-compra retoma na tela em que parou; cadastro continua no fim; ex-convidada não retoma | Compradoras que não viravam conta; a retomada levava a ex-convidada ao fluxo errado |
 | 30/nov/2026 | Ponto só por produto de casa reconhecido e único, até 7 | Contava foto, não produto |
 | 24/nov/2026 | 40% e 30% fixos nas cartas do onboarding | Pedido de produto; não vêm de dado da usuária |
@@ -36,6 +38,7 @@ Só a decisão que vale hoje, com a data e o motivo. Quando uma for revertida, t
 
 | Data | Decisão | Motivo |
 |---|---|---|
+| 01/dez/2026 | Cupom de influenciadora aposentado | Não é mais usado |
 | 01/dez/2026 | RevenueCat fica como reserva legada, sem mudanças. Não é mais pago nem fonte principal (nov/2026) | Decisão do dono; a remoção foi preparada e arquivada (PR #7) |
 | 01/dez/2026 | Trava de assinatura nas IAs continua só avisando | Motivo não registrado |
 | 01/dez/2026 | Versão mínima 1.66 | 1.365 usuárias presas na 1.65 |
@@ -53,7 +56,9 @@ Só a decisão que vale hoje, com a data e o motivo. Quando uma for revertida, t
 |---|---|---|
 | 01/dez/2026 | Design só no Claude Design; Figma Make é histórico | Decisão do dono |
 | 01/dez/2026 | `motor-teste` era temporária: a apagar | Decisão do dono |
-| 01/dez/2026 | Oficial é o `newdesign3` do GitHub; uma sessão gera builds por vez | Builds de bases diferentes |
+| 01/dez/2026 | Oficial é o `newdesign3` do GitHub, na pasta `~/Developer/niks-ai`; uma sessão gera builds por vez; worktrees são temporárias | Builds de bases diferentes |
+| 01/dez/2026 | Quem aprova textos e publicações é o Felipe | Decisão do dono |
+| 01/dez/2026 | Android pausado | Ainda não está ativo |
 | 01/dez/2026 | Trava de contraindicação no banco; perfil incompleto conta como gestante | Caso de suporte de 30/nov |
 | 01/dez/2026 | Docs curtos por assunto no lugar do README único | O README tinha 1 MB e estava desatualizado |
 | 23/nov/2026 | Todo custo de IA em `ia_custos`, separado por parte | Saber onde se gasta |

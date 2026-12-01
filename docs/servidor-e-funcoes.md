@@ -12,13 +12,13 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 |---|---|---|---|---|
 | `analisar-produto` | 51 | não | difere | Analisa um produto escaneado |
 | `analise-rapida` | 15 | sim | igual | Análise leve antes da compra |
-| `analyze-food` | 44 | não | difere | Refeição (escondida no app) |
+| `analyze-food` | 44 | não | difere | Refeição (aposentada) |
 | `analyze-skin` | 61 | não | difere | Análise completa do onboarding, depois da compra |
 | `analyze-skin-app` | 28 | não | difere | Análise do scan dentro do app |
 | `apple-notificacoes` | 3 | não | igual | Notificações da Apple: repassa ao Superwall e responde reembolso |
 | `approve-coach-protocol-change` | 37 | não | difere | Aprova ou recusa a mudança proposta no chat |
 | `assinatura` | 14 | não | difere | Vincula e confere a assinatura da conta |
-| `atribuir-cupom` | 22 | não | igual | Completa o cupom com a conta real |
+| `atribuir-cupom` | 22 | não | igual | Completa o cupom com a conta real (cupom aposentado) |
 | `cartas` | 19 | não | igual | Cartas, pontos, missões, boas-vindas |
 | `cleanup-orphan-storage` | 20 | não | só comentário | Apaga arquivos de contas que não existem (remoção ligada) |
 | `cleanup-skin-previews` | 20 | não | igual | Apaga previews com mais de 2 h |
@@ -41,8 +41,8 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `send-notifications` | 34 | não | igual | Envia pushes |
 | `sos-espinha` | 13 | não | difere | SOS espinha e a conversa dela |
 | `superwall-webhook` | 13 | não | igual | Eventos da loja pelo Superwall |
-| `suporte-equipe` | 13 | não | igual | Suporte da equipe. Sem tela no app; tabelas vazias |
-| `validar-cupom` | 21 | não | igual | Valida cupom |
+| `suporte-equipe` | 13 | não | igual | Suporte: planejado, ver abaixo |
+| `validar-cupom` | 21 | não | igual | Valida cupom (aposentado) |
 
 `analyze-skin` está no ar **sem** JWT, mas o `config.toml` diz `verify_jwt = true`: publique com `--no-verify-jwt`.
 
@@ -142,6 +142,10 @@ Os antigos `morning-routine` e `night-routine` não existem mais; os lembretes s
 - Quem redefinir `estado_cartas_v2` mantém `poderes.scan_antecipado` (senão a trava de 7 dias volta para as contas liberadas).
 - `delete_user` (RPC) fica: builds antigas usam.
 - Há duas tabelas `backup_protocolo_*` de um caso de suporte. CONFIRMAR COM FELIPE se podem sair.
+
+## Suporte (planejado)
+
+Hoje o suporte é só por e-mail. O plano é um chat no app para a usuária falar direto com a equipe. No ar já existem a função `suporte-equipe`, as tabelas `suporte_faq` e `suporte_mensagens` (vazias) e a migration `20261025120000` (`create_suporte`), que não está no repositório. Podem ser o começo disso; nenhuma tela usa. Antes de continuar, traga a migration para o repo.
 
 ## Segredos (só nomes)
 

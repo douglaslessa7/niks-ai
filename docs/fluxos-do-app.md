@@ -76,6 +76,8 @@ Ligado no servidor (`grupos_config.convidada_ligada`). A convidada entra com o c
 
 **Avisos.** Lembretes da rotina são locais (manhã, noite e "ainda dá tempo"). Do servidor: grupo, falta você, espinha, scan disponível, lote, denúncia, resumo diário.
 
+**Suporte.** Só pelo e-mail do NIKS (Perfil). Planejado: chat no app para a usuária falar com a equipe (ver [servidor](servidor-e-funcoes.md#suporte-planejado)).
+
 **Idiomas.** Português e inglês. Qualquer idioma do celular que não seja português vira inglês.
 
 **Erros.** ErrorBoundary na raiz e por aba, tabela `erros_app`, evento `erro_tela`.
@@ -103,12 +105,11 @@ Valores de `cartas_config`, lidos em produção. Mudam sem deploy.
 
 ## Escondido, desligado ou sem entrada
 
-CONFIRMAR COM FELIPE se Refeição, Alarme e Dica do dia estão pausados ou aposentados.
-
 | Item | Situação |
 |---|---|
-| Refeição | `MOSTRAR_REFEICAO = false`; `analyze-food` sem crédito do Gemini; nenhum scan nos 30 dias até 01/dez |
-| Alarme, Dica do dia | Telas no repo, sem navegação |
+| Refeição | **Aposentada.** `MOSTRAR_REFEICAO = false`; `analyze-food` sem crédito do Gemini; nenhum scan nos 30 dias até 01/dez |
+| Alarme | **Pausado, volta em breve.** Tela no repo, sem navegação; hoje só liga e desliga uma chave local |
+| Dica do dia | **Pausada.** Tela e catálogo no repo, sem navegação |
 | Aviso de dermatologista (SOS) | `MOSTRAR_AVISO_DERMATOLOGISTA` e `MOSTRAR_DERMATOLOGISTA` em `false` |
 | Checklist e guia antigos da Rotina | Mortos por `CAMINHO_UNICO = true` |
 | Carta da idade | `CARTA_IDADE_NO_ONBOARDING = false` |
@@ -122,7 +123,7 @@ Telas órfãs: `(app)/skin-result`; em `(scan)`: `camera-multi`, `loading`, `res
 
 ## Android
 
-Preparado em parte: sem Share Extension, sem login Apple, sem módulos nativos de câmera. As 6 assinaturas de Android no banco são de antes de 03/nov. CONFIRMAR COM FELIPE se é produto ativo.
+**Pausado**, ainda não está ativo. Preparado em parte: sem Share Extension, sem login Apple, sem módulos nativos de câmera. As 6 assinaturas de Android no banco são de antes de 03/nov.
 
 ## Design
 

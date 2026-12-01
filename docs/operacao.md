@@ -5,7 +5,7 @@ Build, deploy, banco, testes e regras. Comandos de Xcode e aparelho vêm de buil
 ## Regras gerais
 
 1. Só uma sessão gera builds por vez. As outras sobem branch; quem builda junta no `newdesign3` sem squash, rebase ou force.
-2. Aprovações: migration, deploy e texto novo só com OK. CONFIRMAR COM FELIPE quem aprova hoje.
+2. Migration, publicação e texto novo só com a aprovação do Felipe.
 3. A árvore de trabalho pode estar em uso por outra sessão. Nada de `git stash`, `checkout` amplo, `git add .`, patch por pasta. Incidente: um subagente rodou `git stash` e `drop` e apagou o trabalho de todos (recuperado por `git fsck`). **Subagente não roda git.**
 4. Nenhum segredo no repositório, nem em doc, nem em log.
 5. Na interface, "análise" ou "avaliação", nunca "diagnóstico". Foto de rosto é dado biométrico (LGPD).
@@ -14,7 +14,13 @@ Build, deploy, banco, testes e regras. Comandos de Xcode e aparelho vêm de buil
 ## Branch e pastas
 
 - Oficial: `newdesign3` no GitHub.
-- Pasta local que builda: CONFIRMAR COM FELIPE. A 1.67 (5) saiu de `~/Developer/niks-ai-1.68` (branch local `consolidacao`). A `~/Developer/niks-ai` ficou atrás em 01/dez/2026.
+- Pasta oficial de build: `~/Developer/niks-ai` (a do Cursor), no branch `newdesign3`. Sincronizada com o GitHub em 01/dez/2026, com dependências instaladas, `tsc` e testes passando.
+- Antes de buildar: `git status` limpo (só o `.claude/settings.json` local pode aparecer), `git fetch` e `git merge --ff-only origin/newdesign3`.
+- Worktrees são temporárias: uma por tarefa, branch enviado ao GitHub, e apagada no fim. Antes de apagar: `git status` limpo, nada por enviar (`git rev-list HEAD --not --remotes`) e nenhum `node_modules` de outra pasta apontando para ela. Depois `git worktree remove <pasta>`.
+- O que é útil e não é do repositório (design, vídeo, planilhas de preço) fica em `~/Developer/niks-ai-arquivos`. Nada solto na pasta oficial.
+
+**Primeira build na pasta oficial.** O `ios/` dela é de antes da consolidação: build 2, sem Sentry nos Pods e com o caminho antigo do `hermesc`. Antes do primeiro archive: prebuild sem `--clean`, `pod install`, número de build, e `export SENTRY_DISABLE_AUTO_UPLOAD=true` no `ios/.xcode.env.local`. As builds até a 1.67 (5) saíram de `~/Developer/niks-ai-1.68`; guarde aquele `ios/` até a primeira build sair daqui. Feito isso, apague este parágrafo.
+
 - Nunca trabalhe dentro de pasta do iCloud (Mesa, Documentos): build parado em "Planning build" e cópias " 2" (`'glog/logging.h' file not found`). Correção: `rm -rf ios/Pods node_modules ~/Library/Developer/Xcode/DerivedData/NIKS-*`, `npm ci`, `cd ios && pod install`.
 - `~/Desktop/billion-dollar/niks-ai` parece cópia velha, mas é o `.git` pai de outros worktrees. Não apagar.
 
@@ -63,7 +69,7 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 xcodebuild archive -workspace ios/NIKS.xcworkspace -scheme NIKS -configuration Release \
   -destination 'generic/platform=iOS' -archivePath ~/Developer/builds/NIKS-<versão>-<n>.xcarchive \
   -allowProvisioningUpdates DEVELOPMENT_TEAM=<appleTeamId do app.json> CODE_SIGN_STYLE=Automatic \
-  HERMES_CLI_PATH=<pasta real do node_modules>/hermes-compiler/hermesc/osx-bin/hermesc \
+  HERMES_CLI_PATH="$PWD/node_modules/hermes-compiler/hermesc/osx-bin/hermesc" \
   > ~/Developer/builds/archive-<versão>-<n>.log 2>&1; echo $?
 xcodebuild -exportArchive -archivePath ~/Developer/builds/NIKS-<versão>-<n>.xcarchive \
   -exportOptionsPlist ~/Developer/builds/ExportOptions-appstore-local.plist \

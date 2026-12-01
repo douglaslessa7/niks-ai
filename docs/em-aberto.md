@@ -4,13 +4,13 @@ Atualizado em 01/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
 ## CONFIRMAR COM FELIPE
 
-1. Pasta local oficial de build. A 1.67 (5) saiu de `~/Developer/niks-ai-1.68`.
-2. Quem aprova textos e deploys.
-3. Android: ativo ou pausado.
-4. Cupom de influenciadora: vale ou sai. Campanha e funções estão ativas.
-5. Refeição, Alarme e Dica do dia: pausados ou aposentados.
-6. Suporte: existe painel externo? A migration `20261025120000` (`create_suporte`) só existe no banco.
-7. Tabelas `backup_protocolo_*` e o segredo `NIKS 2`: podem sair?
+1. Tabelas `backup_protocolo_*` e o segredo `NIKS 2`: podem sair?
+2. O push da cortesia de boas-vindas foi disparado?
+
+## Planejado
+
+- Alarme volta em breve.
+- Chat de suporte no app ([servidor](servidor-e-funcoes.md#suporte-planejado)).
 
 ## Decisões de produto em aberto
 
@@ -25,6 +25,11 @@ Atualizado em 01/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 ## Técnico
 
 - Apagar `motor-teste` (era temporária).
+- Cupom aposentado: desligar a campanha no Superwall, as funções e a tela.
+- Refeição aposentada: remover `analyze-food`, `food-camera` e `food-report` quando nenhuma versão em uso chamar.
+- Trazer a migration `20261025120000` (`create_suporte`) para o repo.
+- Primeira build na pasta oficial: preparar o `ios/` ([operacao.md](operacao.md#branch-e-pastas)) e depois apagar as worktrees antigas.
+- `.claude/settings.json` local tem permissões com ids de contas: não enviar ao GitHub sem limpar.
 - Anthropic: contas 1 e 2 sem crédito; a promoção da conta 3 acaba em 24/dez/2026.
 - `montar-rotina-com-produtos` e `analisar-produto` no ar sem "perfil incompleto conta como gestante". No que é gravado, os gatilhos do banco cobrem; o veredito exibido pelo scan, não.
 - A geração sob demanda da aba Rotina não usa `comTravaDaRotina`.
@@ -34,7 +39,6 @@ Atualizado em 01/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 - "Próximas conquistas" mostra progresso zero para todas em produção.
 - Horário noturno entre 00:00 e 03:59 quebra o herói da Home (a roda do Perfil deixa escolher).
 - Perfil sem Termos e sem "Restaurar compra", que uma mensagem de erro manda usar.
-- `food-camera` sem o consentimento de IA.
 - "Agora não" na pergunta da assinatura só vibra.
 - Em `loading-rotina`, os botões "Tentar de novo" e "Entrar no app" são código morto.
 - `grupo.tsx` usa `ActionSheetIOS` sem alternativa no Android.

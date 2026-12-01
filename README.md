@@ -7,6 +7,7 @@ App de skincare para iPhone. Ela tira uma foto do rosto, recebe uma análise da 
 | App | Expo SDK 55, React Native 0.83 (New Architecture), TypeScript, Expo Router, Zustand |
 | Servidor | Supabase (Postgres, Storage, 33 Edge Functions) |
 | IA | OpenAI, Anthropic e Replicate, sempre por Edge Function |
+| Plataforma | iPhone. Android pausado |
 | Assinatura | Superwall + servidor próprio. RevenueCat só como reserva legada |
 | Medição | Mixpanel, Paywallo (atribuição); Sentry instalado e desligado |
 | Branch oficial | `newdesign3` no GitHub |

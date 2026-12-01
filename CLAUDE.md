@@ -23,11 +23,11 @@ O `README.md` só muda se mudar como rodar, testar, buildar ou onde fica cada do
 
 ## Regras que não podem ser quebradas
 
-1. Migration em produção, por menor que seja, só com OK. Uma de cada vez, nunca `supabase db push`.
+1. Quem aprova textos e publicações é o Felipe. Migration em produção, por menor que seja, só com OK. Uma de cada vez, nunca `supabase db push`.
 2. Publicar Edge Function só com OK, partindo da versão NO AR, cada função em pasta própria (o download sobrescreve `_shared`).
 3. DELETE em produção só por `id` explícito, depois de listar. Nunca por `user_id`, data ou filtro amplo.
 4. Backup e arquivo de volta antes de mexer em produção.
-5. Só uma sessão gera builds. As outras sobem branch. Base: `newdesign3` do GitHub.
+5. Só uma sessão gera builds, na pasta `~/Developer/niks-ai`, branch `newdesign3` igual ao do GitHub. As outras sobem branch. Worktree é temporária: apague no fim da tarefa, depois de enviar tudo.
 6. `npx expo prebuild -p ios` sem `--clean`.
 7. A árvore pode estar em uso por outra sessão: nada de `git stash`, `checkout` amplo, `git add .` ou patch por pasta. Subagente não roda git.
 8. RevenueCat fica como está (reserva legada). Não remover nem usar como fonte principal.
