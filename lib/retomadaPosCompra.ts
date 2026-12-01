@@ -12,9 +12,13 @@
 //     ("Vamos ver o que você já tem"): a câmera aberta do nada, sem contexto, confunde. O
 //     "gerando" retoma nele mesmo (ele espera a rotina, que a retomada da compra recomeça).
 //   • SEM conta: qualquer tela, inclusive o cadastro (`signup`).
-//   • COM conta (ex-convidada que assinou, ou quem comprou já logada): só se o progresso é
+//   • COM conta (quem comprou já logada): só se o progresso é
 //     desta conta, e nunca no cadastro (ela já tem conta; o fim do fluxo é outro).
 //   • Progresso com mais de 7 dias não vale (a mesma validade da fila de produtos de casa).
+//   • Ex-convidada que assinou (`ex`): NUNCA retoma (01/dez/2026). Na compra pelo cadeado o
+//     progresso dela é gravado no 1º instante, antes de o tutorial dos Grupos tirá-la de lá; a
+//     retomada a levaria ao pós-compra completo na próxima abertura — o caminho em que as abas
+//     travaram no teste da 1.67 (3). Ela segue pelo caminho de sempre (tutorial dos Grupos / home).
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Telas do pós-compra v2 (pathname do Expo Router, sem os grupos), na ordem do fluxo. */
@@ -103,7 +107,7 @@ export function lerProgressoSerializado(bruto: string | null): ProgressoPosCompr
 
 export type DecisaoRetomada =
   | { retomar: true; rota: string; tela: TelaPosCompra }
-  | { retomar: false; motivo: 'sem_progresso' | 'vencido' | 'outra_conta' | 'cadastro_com_conta' };
+  | { retomar: false; motivo: 'sem_progresso' | 'vencido' | 'ex_convidada' | 'outra_conta' | 'cadastro_com_conta' };
 
 /**
  * Para onde a abertura leva. `uidSessao` = conta logada agora (null = sem conta).
@@ -113,9 +117,11 @@ export function decidirRetomada(p: ProgressoPosCompra | null, uidSessao: string 
   if (!p) return { retomar: false, motivo: 'sem_progresso' };
   const em = Date.parse(p.em);
   if (!Number.isFinite(em) || agora - em > VALIDADE_PROGRESSO_MS) return { retomar: false, motivo: 'vencido' };
+  // Ex-convidada: nunca retoma, com ou sem sessão (ver o cabeçalho).
+  if (p.ex) return { retomar: false, motivo: 'ex_convidada' };
   if (uidSessao) {
-    // Com conta: o progresso tem de ser desta conta (gravado com ela, ou de quem já era ex-convidada
-    // logada). Progresso anônimo + sessão = ela criou a conta: o fim do fluxo cuida (tela de espera).
+    // Com conta: o progresso tem de ser desta conta (gravado com ela logada).
+    // Progresso anônimo + sessão = ela criou a conta: o fim do fluxo cuida (tela de espera).
     if (p.uid !== uidSessao) return { retomar: false, motivo: 'outra_conta' };
     if (p.tela === '/signup') return { retomar: false, motivo: 'cadastro_com_conta' };
   }
