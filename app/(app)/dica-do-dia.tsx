@@ -15,7 +15,7 @@ import { View, Text, ScrollView, TouchableOpacity, Animated, StyleSheet } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar } from '../../components/StatusBarDaTela';
 import { BlurView } from 'expo-blur';
 import Svg, { Path } from 'react-native-svg';
 import { useAppStore } from '../../store/onboarding';

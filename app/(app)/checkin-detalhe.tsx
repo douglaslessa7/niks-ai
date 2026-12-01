@@ -32,7 +32,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, Touc
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar } from '../../components/StatusBarDaTela';
 import Svg, { Circle, Path } from 'react-native-svg';
 import Animated, {
   Easing, FadeIn, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming,

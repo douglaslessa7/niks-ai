@@ -5,6 +5,7 @@ import { t } from '../../lib/i18n';
 import { getCustomerInfo, ENTITLEMENT_ID } from '../../lib/revenuecat';
 import { useObName } from '../../components/onboarding/kit';
 import { sairDoPosCompraV2 } from '../../lib/posCompraV2';
+import { planoDoProduto, type Plano } from '../../lib/planoDoProduto';
 import {
   BV, BvScreen, BolhaBranca, BolhaRadial, SEMANAS_ROTINA, diaMesCurto, BvEtiqueta, BvTitulo, BvBotao, LOGO_ROSA, useBvFrame,
 } from '../../components/boasVindas/kit';
@@ -14,16 +15,9 @@ import {
 // Fluxo das 8 telas e o que é gravado: `lib/boasVindas.ts`.
 // 23/nov/2026 (decisão do produto): sem número de membro inventado — "Membro desde <hoje>".
 // Plano = o REAL comprado (1.64): lido do RevenueCat (`entitlements.active.premium`), pelo id do
-// produto (`br.com.niksai.app.anual.*` / `.mensal.*`). Sem dado (RevenueCat lento, sem rede,
-// id fora do padrão) → só "Rotina de 4 semanas", nunca um plano chutado.
-type Plano = 'anual' | 'mensal' | null;
-
-function planoDoProduto(id: string | undefined): Plano {
-  if (!id) return null;
-  if (/\.anual\./.test(id)) return 'anual';
-  if (/\.mensal\./.test(id)) return 'mensal';
-  return null;
-}
+// produto (`lib/planoDoProduto.ts`: `…anual.149`, `…anual.99`, `com.niksai.anual129`, `…mensal.v2`).
+// Sem dado (RevenueCat lento, sem rede, id fora do padrão) → só "Rotina de 4 semanas", nunca um
+// plano chutado.
 
 function textoPlano(plano: Plano): string {
   const semanas = SEMANAS_ROTINA;

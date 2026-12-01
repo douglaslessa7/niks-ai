@@ -4,7 +4,7 @@ import {
   View, Text, Image, ScrollView, TouchableOpacity, Alert, Animated, useWindowDimensions,
 } from 'react-native';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar } from '../../components/StatusBarDaTela';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { haptics } from '../../lib/haptics';

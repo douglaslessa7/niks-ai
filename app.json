@@ -3,7 +3,7 @@
     "name": "NIKS",
     "newArchEnabled": true,
     "slug": "niks-ai",
-    "version": "1.66",
+    "version": "1.67",
     "orientation": "portrait",
     "icon": "./assets/icon-niks-rosa.png",
     "userInterfaceStyle": "light",

@@ -8,6 +8,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { haptics } from '../../lib/haptics';
+import { prepararSons, tocar } from '../../lib/sons';
 import { t } from '../../lib/i18n';
 import { BvScreen } from '../../components/boasVindas/kit';
 import { Confete, Odometro } from '../../components/boasVindas/comemoracao';
@@ -15,10 +16,11 @@ import Medalha from '../../components/medalhas/Medalha';
 import { PC, PcBotao, usePcFrame } from '../../components/posCompra/pcKit';
 import { PONTOS_BOAS_VINDAS, pontosDoPacto, pontosDosProdutos, usePosCompraV2 } from '../../lib/posCompraV2';
 import { TABELA_NIVEIS, fracaoNivel, nivelDe } from '../../lib/niveis';
+import { criarAgendaDaTela } from '../../lib/agendaDaTela';
 
 // Pós-compra v2 · tela 9 "Recompensa" (design-handoff/pos-compra-v2/09-recompensa.html).
 // "+<total>" NIKS Points, a medalha do nível atingido (a de verdade do app, components/medalhas),
-// "Ponto de partida", o extrato (produtos escaneados × 20 e pacto selado +100) e a barra do nível
+// "Ponto de partida", o extrato (produtos reconhecidos × 20, até 7, e pacto selado +100) e a barra do nível
 // atingido ao próximo, pela curva de verdade (lib/niveis.ts).
 //
 // ANIMAÇÃO (26/nov/2026, pedido do produto: "a animação dessa tela tá muito fraca"). Começa quando
@@ -68,7 +70,8 @@ export default function PcRecompensa() {
   const router = useRouter();
   const navigation = useNavigation();
   const { top, bottom } = usePcFrame();
-  const [{ fotos, semProdutos }] = useState(() => usePosCompraV2.getState());
+  const [{ aceitos, semProdutos }] = useState(() => usePosCompraV2.getState());
+  const fotos = aceitos.length; // produtos reconhecidos e únicos (os que deram ponto)
   const total = pontosDoPacto();
   const nivel = nivelDe(total, TABELA_NIVEIS);
   const fracao = fracaoNivel(total, nivel.piso, nivel.teto);
@@ -99,14 +102,20 @@ export default function PcRecompensa() {
 
   useEffect(() => {
     let foi = false;
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    const depois = (ms: number, fn: () => void) => { timers.push(setTimeout(fn, ms)); };
+    // Timers morrem com a tela: a promessa abaixo pode resolver depois da limpeza.
+    const agenda = criarAgendaDaTela();
+    const depois = agenda.depois;
+    prepararSons(['recompensa']);
     const comecar = () => {
       if (foi) return;
       foi = true;
       AccessibilityInfo.isReduceMotionEnabled().then((reduzir) => {
+        if (!agenda.viva()) return; // saiu da tela antes de a promessa resolver
         if (reduzir) {
           for (const v of [numeroIn, conta, legenda, queda, titulo, linha1, linha2, barraBloco, barraV, botao]) v.value = 1;
+          // Som não é movimento: com "Reduzir movimento" ele toca uma vez, com a tela já pronta.
+          haptics.success();
+          tocar('recompensa');
           return;
         }
         // 0 — número
@@ -121,6 +130,7 @@ export default function PcRecompensa() {
         queda.value = withDelay(T_MEDALHA, withTiming(1, { duration: 500, easing: SAI }));
         depois(T_POUSO, () => {
           haptics.success();
+          tocar('recompensa'); // som da recompensa no pouso da medalha, junto com a vibração
           setFesta(true);
           onda.value = withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) });
           faiscas.value = withSequence(withTiming(1, { duration: 350 }), withDelay(500, withTiming(0, { duration: 500 })));
@@ -141,7 +151,7 @@ export default function PcRecompensa() {
     };
     const t1 = setTimeout(comecar, 700);
     const sai = navigation.addListener('transitionEnd' as never, () => { clearTimeout(t1); comecar(); });
-    return () => { clearTimeout(t1); timers.forEach(clearTimeout); sai(); };
+    return () => { clearTimeout(t1); agenda.encerrar(); sai(); };
   }, []);
 
   // ── Estilos animados ──

@@ -16,13 +16,14 @@ import { PC, PcBotao, PcCheck, usePcFrame } from '../../components/posCompra/pcK
 // (design-handoff/pos-compra-v2/05-sua-rotina-esta-pronta.html).
 // Topo rosa com a onda, o selo de check e o card com manhã · noite · scan semanal; "Foco do
 // plano" = a DOR PRINCIPAL (a da carta de alerta) e "Data do marco" = hoje + 30 dias.
-// Os passos vêm da rotina pré-gerada (manhã: quantos e quais; noite: quantos); sem ela ainda,
-// os números do design (4 e 3).
+// Os passos vêm da rotina pré-gerada (manhã: quantos e quais; noite: quantos).
+// 1.67 (3): SEM rotina ainda (ex-convidada, que só escaneia depois, ou "Não tenho produtos" sem a
+// rotina pré-gerada), a tela não promete números nem "rotina pronta": título "Seu plano está
+// quase pronto" e manhã/noite sem contagem. Antes mostrava 4 e 3 fixos. Se a rotina chegar com a
+// tela aberta, ela passa a mostrar os números reais (o store é reativo).
 // As três caixas: "Me lembrar…" é o mesmo interruptor da bv-sequencia (`setLembreteBoasVindas`).
 // As outras duas ainda só ficam na tela (registradas no Mixpanel): não há preferência
 // guardada para elas no app.
-const MANHA_PROVISORIO = 4;
-const NOITE_PROVISORIO = 3;
 
 /** "Gel de limpeza suave, hidratante leve e protetor solar" — os nomes vêm da IA em Título
  *  ("Hidratante Leve"): a frase fica em minúsculas, só a 1ª letra maiúscula. */
@@ -60,13 +61,18 @@ export default function PcRotinaPronta() {
   const { top, bottom } = usePcFrame();
   const dy = top - 59;
   const rotina = useAppStore((s) => s.prefetchedProtocol?.result ?? s.protocolResult);
-  const manha = rotina?.morning ?? [];
-  const noite = rotina?.night ?? [];
-  const nManha = manha.length || MANHA_PROVISORIO;
-  const nNoite = noite.length || NOITE_PROVISORIO;
-  const descManha = manha.length
-    ? `${listaNatural(manha.map((p) => p.name))}.`
-    : t('Limpeza, sérum, hidratante e protetor.');
+  const manha = Array.isArray(rotina?.morning) ? rotina.morning : [];
+  const noite = Array.isArray(rotina?.night) ? rotina.night : [];
+  const temRotina = manha.length + noite.length > 0;
+  const titulo = temRotina
+    ? (name ? t('Sua rotina está pronta,\n{{name}}!', { name }) : t('Sua rotina está pronta!'))
+    : (name ? t('Seu plano está quase pronto,\n{{name}}!', { name }) : t('Seu plano está quase pronto!'));
+  const tituloManha = temRotina ? t('Manhã · {{n}} passos', { n: manha.length }) : t('Rotina da manhã');
+  const descManha = temRotina
+    ? (manha.length ? `${listaNatural(manha.map((p) => p.name))}.` : t('Os passos vêm da análise da sua pele.'))
+    : t('Os passos vêm da análise da sua pele.');
+  const tituloNoite = temRotina ? t('Noite · {{n}} passos', { n: noite.length }) : t('Rotina da noite');
+  const descNoite = temRotina ? t('Menos de 3 minutos antes de dormir.') : t('Rápida, para fazer antes de dormir.');
 
   const [lembrar, setLembrar] = useState(boasVindasAtual().lembrete);
   const [avisarScan, setAvisarScan] = useState(true);
@@ -105,7 +111,7 @@ export default function PcRotinaPronta() {
     >
       <View style={{ flex: 1, paddingTop: 76 + dy, paddingBottom: bottom, paddingHorizontal: 16 }}>
         <Text style={{ fontSize: 28, lineHeight: 33, fontWeight: '700', letterSpacing: -0.4, textAlign: 'center', color: '#FFFFFF' }}>
-          {name ? t('Sua rotina está pronta,\n{{name}}!', { name }) : t('Sua rotina está pronta!')}
+          {titulo}
         </Text>
 
         {/* Selo de check (metade em cima do card) */}
@@ -131,15 +137,15 @@ export default function PcRotinaPronta() {
               <Circle cx={12} cy={12} r={4} />
               <Path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
             </Svg>,
-            t('Manhã · {{n}} passos', { n: nManha }),
+            tituloManha,
             descManha,
           )}
           {item(
             <Svg width={19} height={19} viewBox="0 0 24 24" fill="none" stroke={PC.pink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
               <Path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
             </Svg>,
-            t('Noite · {{n}} passos', { n: nNoite }),
-            t('Menos de 3 minutos antes de dormir.'),
+            tituloNoite,
+            descNoite,
           )}
           {item(
             <Svg width={19} height={19} viewBox="0 0 24 24" fill="none" stroke={PC.pink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">

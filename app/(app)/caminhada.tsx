@@ -6,7 +6,7 @@ import { useTelaFocada } from '../../hooks/useTelaFocada';
 import { View, Text, TextInput, Image, StyleSheet, TouchableOpacity, Pressable, useWindowDimensions, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar } from '../../components/StatusBarDaTela';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Path } from 'react-native-svg';
 import Animated, {

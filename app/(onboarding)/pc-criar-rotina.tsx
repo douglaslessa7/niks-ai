@@ -9,7 +9,7 @@ import Animated, {
 import { t } from '../../lib/i18n';
 import { haptics } from '../../lib/haptics';
 import { useLote } from '../../lib/loteProdutos';
-import { escolherSemProdutos, usePosCompraV2, PONTOS_POR_FOTO } from '../../lib/posCompraV2';
+import { escolherSemProdutos, usePosCompraV2, PONTOS_POR_PRODUTO } from '../../lib/posCompraV2';
 import { BvScreen } from '../../components/boasVindas/kit';
 import { PC, PcBotao, usePcFrame } from '../../components/posCompra/pcKit';
 
@@ -125,7 +125,7 @@ function Palco() {
       position: 'absolute', left: 104, top: -14, height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: PC.pink,
       justifyContent: 'center', shadowColor: PC.pink, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.4, shadowRadius: 9,
     }, estilo]}>
-      <Text style={{ fontSize: 15, fontWeight: '700', color: '#FFFFFF' }}>+{PONTOS_POR_FOTO}</Text>
+      <Text style={{ fontSize: 15, fontWeight: '700', color: '#FFFFFF' }}>+{PONTOS_POR_PRODUTO}</Text>
     </Animated.View>
   );
   const lugar = (rotulo: string, conteudo: React.ReactNode) => (
@@ -192,7 +192,7 @@ export default function PcCriarRotina() {
 
   const escanear = () => {
     useLote.getState().limpar();
-    usePosCompraV2.setState({ fotos: 0 });
+    usePosCompraV2.setState({ aceitos: [] });
     router.push('/(scan)/pc-camera' as any);
   };
 
@@ -211,7 +211,7 @@ export default function PcCriarRotina() {
           {t('Vamos ver o que você já tem')}
         </Text>
         <Text style={{ marginTop: 10, fontSize: 15, lineHeight: 22, color: PC.body, textAlign: 'center' }}>
-          {t('Escaneie os produtos que você tem em casa. A gente monta sua rotina com eles, e cada um vale +{{n}} NIKS Points.', { n: PONTOS_POR_FOTO })}
+          {t('Escaneie os produtos que você tem em casa. A gente monta sua rotina com eles, e cada um vale +{{n}} NIKS Points.', { n: PONTOS_POR_PRODUTO })}
         </Text>
         <PcBotao label={t('Escanear meus produtos')} onPress={escanear} style={{ marginTop: 28, alignSelf: 'stretch' }} />
         <TouchableOpacity

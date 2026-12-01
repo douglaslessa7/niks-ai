@@ -167,6 +167,15 @@ function HouseGlyph({ color, active }: { color: string; active: boolean }) {
 // Ordem da pílula, esquerda→direita: rosto (Rotina) · frasco (Produtos) · duas pessoas
 // (Grupos — aba Grupos, 80q: perfil + calendário de check-ins). O Perfil abre pela foto
 // ao lado de "Olá, Nome" na home e pela engrenagem da aba Grupos (fase 3, grupos reais).
+// Leitor de tela (1.67 (3)): antes só "Início" tinha nome; as outras abas eram só ícone. Com
+// o cadeado da convidada, o nome diz que está bloqueada e o que fazer.
+function rotuloDaAba(key: NavKey, travada: boolean): string {
+  if (key === 'rotina') return travada ? t('Rotina, bloqueada. Assine para liberar.') : t('Rotina');
+  if (key === 'produtos') return travada ? t('Produtos, bloqueados. Assine para liberar.') : t('Produtos');
+  if (key === 'perfil') return t('Perfil');
+  return t('Grupos');
+}
+
 const NAV_ITEMS: { key: NavKey; route: string }[] = [
   { key: 'rotina',   route: '/protocolo' },
   { key: 'produtos', route: '/recomendacao-produtos' },
@@ -199,6 +208,7 @@ function GlobalBottomBar() {
 
   const itens = NAV_ITEMS.map((it) => {
     const active = isActive(it.route);
+    const travada = convidada && it.key !== 'grupos';
     // Alvo do tour e das dicas (06/nov/2026): o item inteiro (60 × 46).
     return (
       <AlvoGuia key={it.key} chave={`nav-${it.key}` as 'nav-rotina' | 'nav-produtos' | 'nav-grupos'} style={styles.item}>
@@ -206,10 +216,13 @@ function GlobalBottomBar() {
           activeOpacity={0.85}
           onPress={() => {
             haptics.tap();
-            if (convidada && it.key !== 'grupos') { abrirTrava(it.key === 'rotina' ? 'rotina' : 'produtos'); return; }
+            if (travada) { abrirTrava(it.key === 'rotina' ? 'rotina' : 'produtos'); return; }
             irPara(it.route);
           }}
           style={styles.item}
+          accessibilityRole="button"
+          accessibilityLabel={rotuloDaAba(it.key, travada)}
+          accessibilityState={{ selected: active }}
         >
           {/* Sem o ponto embaixo da aba ativa: no design 75 a aba ativa é só o ícone rosa. */}
           <View style={{ opacity: convidada && it.key !== 'grupos' ? 0.25 : 1 }}>

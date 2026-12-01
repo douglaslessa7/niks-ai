@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar } from '../../components/StatusBarDaTela';
 import { useFonts } from 'expo-font';
 import { Nunito_700Bold } from '@expo-google-fonts/nunito';
 import { X, RefreshCw, ArrowRight, Camera } from 'lucide-react-native';

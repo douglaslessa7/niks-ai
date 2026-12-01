@@ -13,7 +13,7 @@ import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar } from '../../components/StatusBarDaTela';
 import Svg, { Path } from 'react-native-svg';
 import { useAppStore } from '../../store/onboarding';
 import { useEstadoCartas } from '../../lib/cartasServidor';

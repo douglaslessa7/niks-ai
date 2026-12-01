@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { verifyJWT } from '../_shared/jwt.ts'
+import { distintosPontuaveis, idsDoCorpo, PRODUTOS_CASA_MAX } from '../_shared/produtosCasa.ts'
 
 // Sistema de cartas do NIKS — o SORTEIO é feito aqui (no banco, via funções SQL com
 // service role), nunca no app. Ver migrations 20261101120000…150000, o motor
@@ -221,12 +222,29 @@ serve(async (req) => {
     // Boas-vindas pós-pagamento (07/nov/2026, migration 20261114120000): depois do
     // cadastro, +100 NIKS Points (Nível 2), sequência de 1 dia. Uma vez por conta, só conta
     // nova; repetir não faz nada (`{ ok: false, motivo }`).
-    // Pós-compra v2 (26/nov/2026): `produtos` = quantos produtos de casa ela fotografou antes
-    // do cadastro (+20 cada; o banco limita a 10 — migration 20261225120000). Build antiga não manda → 0.
+    // Pós-compra v2 (30/nov/2026): `produtos_ids` = os produtos de casa que a câmera aceitou
+    // (`identificar-produto-casa`). Só vale um id por produto, desta conta ou sem dona, até 7
+    // (_shared/produtosCasa.ts) — o banco confere de novo e marca os ids como usados
+    // (`boas_vindas_com_produtos`, migration 20261231120000).
+    // Builds da loja até a 1.67 mandam só `produtos` (o número de fotos): segue valendo, com o
+    // teto de 7 (era 10). Sem nenhum dos dois → 0.
     if (acao === 'boas_vindas') {
       if (!v2) return json({ error: 'regras inválidas' }, 400)
       await marcarV2(supabase, userId, appPontos)
-      const produtos = Math.max(0, Math.min(10, Math.trunc(Number(body?.produtos) || 0)))
+      const ids = idsDoCorpo(body?.produtos_ids)
+      if (ids) {
+        const { data: linhas, error: e1 } = ids.length
+          ? await supabase.from('pos_compra_produtos')
+              .select('id, marca, nome, categoria, corpo, criado_em, resgatado_por')
+              .in('id', ids)
+          : { data: [], error: null }
+        if (e1) throw e1
+        const distintos = distintosPontuaveis(linhas ?? [], userId, Date.now())
+        const { data, error } = await supabase.rpc('boas_vindas_com_produtos', { p_uid: userId, p_ids: distintos })
+        if (error) throw error
+        return json(data)
+      }
+      const produtos = Math.max(0, Math.min(PRODUTOS_CASA_MAX, Math.trunc(Number(body?.produtos) || 0)))
       const { data, error } = await supabase.rpc('boas_vindas', { p_uid: userId, p_produtos: produtos })
       if (error) throw error
       return json(data)

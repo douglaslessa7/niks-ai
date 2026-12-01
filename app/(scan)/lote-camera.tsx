@@ -12,7 +12,7 @@ import Sensivel from '../../components/Sensivel';
 import { useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, Alert, ActivityIndicator, Animated, Easing, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar } from '../../components/StatusBarDaTela';
 import { Image as ExpoImage } from 'expo-image';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';

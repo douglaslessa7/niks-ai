@@ -3,7 +3,7 @@ import {
   BackHandler, Image, ImageSourcePropType, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions,
 } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar } from '../../components/StatusBarDaTela';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing, FadeIn, FadeOut, LinearTransition, SharedValue, cancelAnimation, useAnimatedProps, useAnimatedStyle,

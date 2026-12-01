@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Text, Image, Pressable, Animated, Easing, useWindowDimensions } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar } from '../../components/StatusBarDaTela';
 import { Stack, useRouter } from 'expo-router';
 import Svg, { Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
 import { haptics } from '../../lib/haptics';

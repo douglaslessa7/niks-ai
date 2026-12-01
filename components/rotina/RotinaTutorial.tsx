@@ -27,7 +27,7 @@ import Reanimated, {
   Easing, cancelAnimation, interpolateColor, useAnimatedStyle, useSharedValue,
   withDelay, withRepeat, withSequence, withTiming, type SharedValue,
 } from 'react-native-reanimated';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar } from '../StatusBarDaTela';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image as ExpoImage } from 'expo-image';
 import Svg, { Circle, Defs, FeGaussianBlur, Filter, G, Line, Path, Rect } from 'react-native-svg';

@@ -25,6 +25,7 @@ import { getRoutineHistory, type RoutinePeriod } from './routineProgress';
 import { useCachedQuery, invalidateCache, writeCache, peekCache } from './cache';
 import { getUserId, useUserId } from './currentUser';
 import { trackFora } from './mixpanel/MixpanelProvider';
+import { deveReenviarPendente, lerPendenteBoasVindas } from './creditoBoasVindas';
 import { perfilNivelSequencia } from './mixpanel/perfil';
 import { ajustarMedalhas } from './niveis';
 import { t, emIngles, horaEn, MESES_CURTOS_EN } from './i18n';
@@ -230,8 +231,9 @@ async function historicoLocal() {
   return Object.entries(hist).map(([dia, v]) => ({ dia, am: !!v?.am, pm: !!v?.pm }));
 }
 
-/** Boas-vindas pós-pagamento que não chegaram ao servidor (sem rede na tela de espera):
- *  guarda `{ uid, produtos }` (antes: só o uid); `estadoCartas` tenta de novo. Ver `lib/boasVindas.ts`. */
+/** Boas-vindas pós-pagamento que não chegaram ao servidor (sem rede): guarda `{ uid, produtos_ids }`
+ *  (desde 30/nov/2026; antes `{ uid, produtos }` ou só o uid); `estadoCartas` tenta de novo.
+ *  Ver `lib/boasVindas.ts` (`creditarBoasVindas`). */
 export const BOAS_VINDAS_PENDENTE = 'boas_vindas_pendente';
 
 /** Estado das cartas e da sequência. Sobe o histórico (1ª vez) e a fila offline. */
@@ -246,19 +248,14 @@ export function estadoCartas(): Promise<EstadoCartas> {
 
 async function buscarEstado(): Promise<EstadoCartas> {
   const pendenteBv = await AsyncStorage.getItem(BOAS_VINDAS_PENDENTE).catch(() => null);
-  // `{ uid, produtos }` (pós-compra v2); registro antigo = só o uid.
-  let bv: { uid: string; produtos: number } | null = null;
-  if (pendenteBv) {
+  // Formatos e regra em lib/creditoBoasVindas.ts (`lerPendenteBoasVindas`, `deveReenviarPendente`):
+  // inclui o pendente gravado no PACTO da ex-convidada (app fechado antes da saída).
+  const bv = lerPendenteBoasVindas(pendenteBv);
+  if (deveReenviarPendente(bv, bv ? await getUserId() : null) && bv) {
     try {
-      const j = pendenteBv.startsWith('{') ? JSON.parse(pendenteBv) : { uid: pendenteBv, produtos: 0 };
-      bv = { uid: String(j.uid), produtos: Number(j.produtos) || 0 };
-    } catch { bv = null; }
-  }
-  if (bv && bv.uid === (await getUserId())) {
-    try {
-      const r = await chamar<{ ok?: boolean; motivo?: string; pontos?: number }>({ acao: 'boas_vindas', produtos: bv.produtos });
+      const r = await chamar<{ ok?: boolean; motivo?: string; pontos?: number }>({ acao: 'boas_vindas', ...bv.corpo });
       const { registrarRespostaBoasVindas } = await import('./boasVindas');
-      registrarRespostaBoasVindas(r, bv.produtos, 'nova_tentativa');
+      registrarRespostaBoasVindas(r, bv.n, 'nova_tentativa');
       await AsyncStorage.removeItem(BOAS_VINDAS_PENDENTE).catch(() => {});
     } catch { /* tenta de novo no próximo estado */ }
   }
