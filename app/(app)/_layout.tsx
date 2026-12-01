@@ -19,6 +19,7 @@ import { comTetoRc, confirmPremium } from '../../lib/subscriptionGate';
 import { convidadaLigada, meusGrupos, statusApp } from '../../lib/gruposServidor';
 import Constants from 'expo-constants';
 import { carregarAcesso, definirAcesso, reconferirAcesso, useAcesso, useEhConvidada } from '../../lib/acesso';
+import { tutorialGruposLiberado } from '../../lib/tutorialGruposLiberado';
 import { abrirTrava } from '../../lib/trava';
 import AvisoCadeado from '../../components/trava/AvisoCadeado';
 import { Lock } from 'lucide-react-native';
@@ -586,7 +587,13 @@ export default function AppLayout() {
   // ── Tutorial dos Grupos: obrigatório, um de cada vez, atravessa até 3 telas ────────
   const etapaGrupos = useEtapaTutorialGrupos();
   const convidadaNoApp = useEhConvidada();
-  const gruposLiberado = splashDone && ready && !needsName && !pendingShare && !showCoachMarks && !guiaAtiva && !convidadaNoApp;
+  // 1.67 (3): espera as boas-vindas da ex-convidada (lib/tutorialGruposLiberado.ts) — antes, ao virar
+  // assinante pelo cadeado, o tutorial a levava de volta a Grupos e o pós-compra não abria.
+  const boasVindasEx = useAcesso((s) => s.boasVindasEx);
+  const gruposLiberado = tutorialGruposLiberado({
+    splashDone, ready, needsName, pendingShare: !!pendingShare, showCoachMarks: !!showCoachMarks, guiaAtiva: !!guiaAtiva, convidada: !!convidadaNoApp, boasVindasEx,
+    naAreaDoApp: segments[0] === '(app)',
+  });
   const gruposStageReady = useCoachStageReady(etapaGrupos?.stage ?? 'grupos');
   const showGruposTutorial = gruposLiberado && !!etapaGrupos && pathname === etapaGrupos.rota && gruposStageReady;
   const tutorialGruposAtivo = !!etapaGrupos;
