@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { View, Text, Image } from 'react-native';
 import { useRouter } from 'expo-router';
 import { t } from '../../lib/i18n';
-import { getCustomerInfo, ENTITLEMENT_ID } from '../../lib/revenuecat';
+import { produtoAtivoApple } from '../../lib/comprovanteApple';
 import { useObName } from '../../components/onboarding/kit';
 import { sairDoPosCompraV2 } from '../../lib/posCompraV2';
 import { planoDoProduto, type Plano } from '../../lib/planoDoProduto';
@@ -36,9 +36,10 @@ export default function BvEntrou() {
   useEffect(() => {
     let vivo = true;
     const teto = new Promise<null>((r) => setTimeout(() => r(null), 3000));
-    Promise.race([getCustomerInfo().catch(() => null), teto]).then((info) => {
-      if (!vivo || !info) return;
-      setPlano(planoDoProduto(info.entitlements.active[ENTITLEMENT_ID]?.productIdentifier));
+    // Produto da assinatura ativa pela StoreKit (expo-iap); o RevenueCat saiu.
+    Promise.race([produtoAtivoApple(), teto]).then((produto) => {
+      if (!vivo || !produto) return;
+      setPlano(planoDoProduto(produto));
     });
     return () => { vivo = false; };
   }, []);

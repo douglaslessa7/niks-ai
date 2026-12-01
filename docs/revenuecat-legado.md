@@ -53,7 +53,27 @@ Desde a Fase 0C (08/nov), o portão pergunta primeiro ao Superwall e ao servidor
 
 ## 2. Plano de remoção (branch `remover-revenuecat`, NÃO vai na 1.68)
 
-Ver o branch `remover-revenuecat` (worktree `~/Developer/niks-ai-remover-rc`). Decidir com 2–3 dias de `erro_detalhe` da 1.68 no ar.
+Branch `remover-revenuecat` (worktree `~/Developer/niks-ai-remover-rc`, a partir da `release-1.68`). Decidir com 2–3 dias de `erro_detalhe` da 1.68 no ar.
+
+**Feito no branch (não vai na 1.68):**
+- **Portão:** `confirmarPremiumDetalhado` é só `conferirPortao` (Superwall → servidor → prova da Apple). Sem reserva do RevenueCat; os eventos de compra perderam `rc_*`.
+- **Restauração:**
+  - `source: 'restore'` chama `restaurarPeloSuperwall()` (`Superwall.shared.restorePurchases()`, exposto no `patches/expo-superwall+1.0.9.patch`) antes de conferir;
+  - o botão "Restaurar" de dentro do paywall já era do Superwall.
+- **Configuração:**
+  - sem `initRevenueCat` / `loginRevenueCat` / `ensureAnonymousRevenueCat` / `resetRevenueCatIdentity`;
+  - sem o `superwallPurchaseController` morto;
+  - sem o `manualPurchaseManagement: true`.
+
+  O RevenueCat não é mais configurado, então não observa nem finaliza transações.
+- **Cadastro:** sai o `logIn` + `restorePurchases`. A compra vai à conta pela prova da Apple no `finishOnboarding`.
+- **Cupom:** guarda o alias do Superwall no lugar do id do RevenueCat (mesmo campo `rc_app_user_id`). **Pendente:** marcar a conversão no `superwall-webhook`, já que hoje ela vem do `revenuecat-webhook`.
+- **Storefront:** `paisDaLojaApple()` (`expo-iap`). A "Você entrou" usa `produtoAtivoApple()` (`expo-iap`).
+- **Diagnóstico e dev:** sem RevenueCat (alias do Superwall, servidor, StoreKit).
+- **Arquivos apagados:** `lib/revenuecat.ts` e `hooks/useSubscription.ts` (que não era usado).
+- **Fica para o fim:** tirar `react-native-purchases` do `package.json` (build nativa nova) e desligar o `revenuecat-webhook`.
+
+**Para rodar o roteiro:** o worktree precisa do próprio `node_modules`, porque o `patch-package` aplica o patch novo na instalação. Rode `npm ci` no worktree (hoje ele é um link para o `node_modules` da árvore principal, que não tem o trecho do `restorePurchases`), `cd ios && pod install`, e depois o build Release.
 
 ### Roteiro de teste em Sandbox (Release no iPhone, Sandbox Tester NOVO)
 

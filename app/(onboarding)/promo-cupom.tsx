@@ -15,7 +15,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
-import Purchases from 'react-native-purchases';
+import { aliasSuperwallDoAparelho } from '../../lib/assinaturaServidor';
 import { haptics } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { useAppStore } from '../../store/onboarding';
@@ -69,9 +69,10 @@ export default function PromoCupom() {
     setErro(null);
     setLoading(true);
     try {
-      // Identidade provisória: id do RevenueCat no momento (anônimo). Vai junto para
-      // a Edge Function registrar/deduplicar a aplicação.
-      const rcAppUserId = await Purchases.getAppUserID();
+      // Identidade provisória: o alias anônimo do Superwall deste aparelho (o mesmo
+      // `app_user_id` da compra no webhook do Superwall). Vai no campo `rc_app_user_id`
+      // (nome antigo, da época do RevenueCat) para a Edge Function registrar a aplicação.
+      const rcAppUserId = (await aliasSuperwallDoAparelho()) ?? '';
 
       const res = await fetch(FUNCTION_URL, {
         method: 'POST',

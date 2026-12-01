@@ -22,3 +22,28 @@ index 42a8396..9ca3035 100644
          "paywallInfo": paywallInfo.toJson(),
        ]
      case .transactionAbandon(let product, let paywallInfo):
+diff --git a/node_modules/expo-superwall/ios/SuperwallExpoModule.swift b/node_modules/expo-superwall/ios/SuperwallExpoModule.swift
+--- a/node_modules/expo-superwall/ios/SuperwallExpoModule.swift
++++ b/node_modules/expo-superwall/ios/SuperwallExpoModule.swift
+@@ -240,6 +240,21 @@
+       }
+     }
+ 
++    // NIKS (patch-package, branch remover-revenuecat, 01/dez/2026): "Restaurar compra" fora do
++    // paywall pelo próprio Superwall (`Superwall.shared.restorePurchases()`), para o app não
++    // depender do RevenueCat. Resolve { result: "restored" } ou { result: "failed", error }.
++    AsyncFunction("restorePurchases") { (promise: Promise) in
++      Task {
++        let resultado = await Superwall.shared.restorePurchases()
++        switch resultado {
++        case .restored:
++          promise.resolve(["result": "restored"])
++        case .failed(let erro):
++          promise.resolve(["result": "failed", "error": erro?.localizedDescription ?? ""])
++        }
++      }
++    }
++
+     AsyncFunction("getSubscriptionStatus") { (promise: Promise) in
+       print("Getting subscription status")
+       let subscriptionStatus = Superwall.shared.subscriptionStatus

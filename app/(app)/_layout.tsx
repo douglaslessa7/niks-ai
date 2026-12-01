@@ -14,8 +14,7 @@ import { useVidroNavbar } from '../../lib/vidroNavbar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../lib/supabase';
 import { haptics } from '../../lib/haptics';
-import { loginRevenueCat } from '../../lib/revenuecat';
-import { comTetoRc, confirmPremium } from '../../lib/subscriptionGate';
+import { comTeto, confirmPremium } from '../../lib/subscriptionGate';
 import { convidadaLigada, meusGrupos, statusApp } from '../../lib/gruposServidor';
 import Constants from 'expo-constants';
 import { carregarAcesso, definirAcesso, reconferirAcesso, useAcesso, useEhConvidada } from '../../lib/acesso';
@@ -391,9 +390,6 @@ export default function AppLayout() {
         return;
       }
 
-      // Garante que o RC está logado com o usuário correto antes de verificar a assinatura
-      // (corrige race condition: _layout.tsx faz loginRevenueCat de forma assíncrona)
-      await comTetoRc(loginRevenueCat(session.user.id));
 
       // Guard de assinatura — fail closed: resposta negativa ou nenhuma confirmação vai para o
       // paywall. Se o RevenueCat falhar ou não responder, `confirmPremium` confere no Superwall
@@ -408,7 +404,7 @@ export default function AppLayout() {
         // Parte B: convidada abre sempre no grupo; sem resposta e sem histórico, paywall.
         const estado = await carregarAcesso(session.user.id);
         if (estado === 'convidada') {
-          const grupos = await comTetoRc(meusGrupos());
+          const grupos = await comTeto(meusGrupos());
           void vincularAssinatura(session.user.id);
           setReady(true);
           if (grupos?.[0]) abrirComTrilha(['/grupos', { pathname: '/grupo', params: { id: grupos[0].id } }]);

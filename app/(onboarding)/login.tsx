@@ -15,8 +15,7 @@ import Svg, { Path } from 'react-native-svg';
 import { haptics } from '../../lib/haptics';
 import { OB, ObScreen, ObHeader, ObPillButton, useObFrame } from '../../components/onboarding/kit';
 import { useAuth } from '../../hooks/useAuth';
-import { loginRevenueCat } from '../../lib/revenuecat';
-import { comTetoRc, confirmPremium } from '../../lib/subscriptionGate';
+import { confirmPremium } from '../../lib/subscriptionGate';
 import { useMixpanel } from '../../lib/mixpanel/MixpanelProvider';
 import { t } from '../../lib/i18n';
 
@@ -45,11 +44,6 @@ export default function Login() {
   const [localLoading, setLocalLoading] = useState(false);
 
   const routeAfterLogin = async (userId?: string, user?: { id: string; created_at?: string } | null) => {
-    // Garante que o RevenueCat está logado com o usuário que acabou de autenticar
-    // ANTES de verificar a assinatura. Sem isso, getCustomerInfo() lê o customer
-    // anônimo (o loginRevenueCat do _layout.tsx é fire-and-forget e pode não ter
-    // completado) → isSubscribed false → usuário existente cai no paywall/signup.
-    if (userId) await comTetoRc(loginRevenueCat(userId));
     // 1.64 (2): assinante pelo aparelho entra, com ou sem onboarding. A compra de OUTRA conta
     // já é barrada dentro do `confirmPremium` (prova da Apple → `outraConta`).
     if (await confirmPremium({ label: 'login' })) {

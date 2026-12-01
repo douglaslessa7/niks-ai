@@ -1,12 +1,11 @@
 // Atribuição de cupom no app: liga o cupom aplicado ao user_id real.
 //
-// ⚠️ Usa o rc_app_user_id GUARDADO no store (o id anônimo do momento da aplicação),
-// NÃO o Purchases.getAppUserID() atual. No signup o app faz Purchases.logIn, que troca
-// o id do RevenueCat do anônimo para o identificado — se dependêssemos do id atual, a
-// busca não acharia a linha. Usando o id guardado, a atribuição independe da ordem das
-// chamadas de logIn/restore/saveToSupabase.
+// ⚠️ Usa o id GUARDADO no store (`rcAppUserId`, nome antigo): desde a remoção do RevenueCat
+// é o alias anônimo do Superwall do momento da aplicação. A atribuição independe da ordem
+// das chamadas do cadastro.
 //
-// A CONVERSÃO (converteu=true) é confirmada pelo revenuecat-webhook, não por aqui.
+// A CONVERSÃO (converteu=true) era confirmada pelo revenuecat-webhook; sem o RevenueCat, falta
+// marcá-la no superwall-webhook (pelo mesmo alias) — pendência em docs/revenuecat-legado.md.
 // Esta função só faz o link do user_id.
 //
 // NUNCA lança: atribuição falhando não pode travar o signup nem a entrada no app.

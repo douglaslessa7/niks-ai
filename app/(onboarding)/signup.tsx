@@ -18,7 +18,7 @@ import { supabase } from '../../lib/supabase';
 import { useMixpanel } from '../../lib/mixpanel/MixpanelProvider';
 import { atualizarCompraPendente } from '../../lib/compraPendente';
 import { attributeCouponIfAny } from '../../lib/couponAttribution';
-import { avisarTransferenciaFalhou, comTetoRc, confirmPremium, ensureAnonymousRevenueCat } from '../../lib/subscriptionGate';
+import { avisarTransferenciaFalhou, confirmPremium } from '../../lib/subscriptionGate';
 import { entrarNoGrupoGuardado, lerCodigoGrupo } from '../../lib/convidada';
 import { convidadaLigada, validarCodigo } from '../../lib/gruposServidor';
 import { mensagemDoCodigo } from '../../lib/codigoConvite';
@@ -27,7 +27,6 @@ import { pwDecisao } from '../../lib/paywallDebug';
 import { PULAR_PAYWALL } from '../../lib/devPaywall';
 // Import fixo (16/nov/2026): o `await import()` carregava o RevenueCat como pacote à parte no
 // Metro e reiniciava o app logo depois do login — o cadastro não terminava (sem perfil, scan e rotina).
-import Purchases from 'react-native-purchases';
 import { haptics } from '../../lib/haptics';
 import { OB, ObScreen, ObPillButton, useObFrame, OB_STEPS, OB_STEP_TOTAL, obStep } from '../../components/onboarding/kit';
 import { atualizarNomePerfil, perfilOnboardingConcluido } from '../../lib/mixpanel/perfil';
@@ -54,7 +53,7 @@ export default function Signup() {
   const { saveToSupabase, armHomeTutorial, setSubscriptionVerified } = useAppStore();
   const { track, identify } = useMixpanel();
 
-  // ── Trava: o cadastro só aparece com `premium` CONFIRMADO no RevenueCat ──────
+  // ── Trava: o cadastro só aparece com a assinatura CONFIRMADA (Superwall → servidor) ──
   // Regra de negócio (out/2026): qualquer outra resposta — erro, timeout, sem
   // internet, link direto `niks-ai://signup`, qualquer caminho que um dia chegue
   // aqui por engano — volta para o paywall. Na dúvida, paywall. Ver
@@ -72,7 +71,6 @@ export default function Signup() {
     if (PULAR_PAYWALL) return;
     let ativo = true;
     (async () => {
-      await ensureAnonymousRevenueCat('cadastro');
       const sinal = await lerCompraNestaSessao();
       // Convidada: sem compra nesta sessão, só com o código ainda válido no servidor e a função ligada.
       let conviteValido = false;
@@ -109,7 +107,7 @@ export default function Signup() {
   // (conta existente que refaz o onboarding também passa; quem barra é o servidor,
   // `users.home_tutorial_seen_at`).
   // ⚠️ Confere o `premium` DE NOVO, já com a identidade da conta nova (o
-  // Purchases.logIn troca a identidade do RevenueCat). Só então marca o
+  // cadastro liga a compra à conta pela prova da Apple). Só então marca o
   // `subscriptionVerified` que faz o guard do (app)/_layout pular a verificação.
   // Sem premium → paywall (já com sessão: comprar ou restaurar leva à home).
   const grupoDaConvidada = useRef<string | null>(null);
@@ -143,7 +141,7 @@ export default function Signup() {
       }
       if (!ok) {
         await pwDecisao('Conta criada (confere na identidade nova)', 'PAYWALL — conta criada sem premium', 'paywall',
-          'Depois do Purchases.logIn a conta nova não tinha o premium.');
+          'Depois de criar a conta, o portão (Superwall → servidor) não confirmou a assinatura.');
         if (transferenciaFalhou) await avisarTransferenciaFalhou();
         router.replace('/(onboarding)/paywall-soft');
         return;
@@ -244,15 +242,8 @@ export default function Signup() {
         setWaitingConfirmation(true);
       } else if (!error && data.session) {
         if (data.session.user?.id) {
-          try {
-            await comTetoRc(Purchases.logIn(data.session.user.id));
-            // Sincroniza o receipt da Apple com o usuário RC identificado.
-            // Sem isso, a compra feita pelo usuário anônimo não é transferida
-            // quando o usuário identificado já existia no RC (fluxo: paywall → signup).
-            await comTetoRc(Purchases.restorePurchases(), 30000);
-          } catch (rcErr) {
-            console.warn('[RevenueCat] logIn/restore failed after signup:', rcErr);
-          }
+          // RevenueCat removido (legado): a compra anônima vai à conta pela prova da Apple no
+          // `finishOnboarding` (`confirmPremium` com `transferir` → `conferirPortao`).
           identify(data.session.user.id);
           track('signup_completed', { method: 'email' });
           atualizarNomePerfil(useAppStore.getState().pendingName);
@@ -290,12 +281,8 @@ export default function Signup() {
       const data = await signInWithApple();
       if (!data) return;
       if (data.user?.id) {
-        try {
-          await comTetoRc(Purchases.logIn(data.user.id));
-          await comTetoRc(Purchases.restorePurchases(), 30000);
-        } catch (rcErr) {
-          console.warn('[RevenueCat] logIn/restore failed after signup:', rcErr);
-        }
+        // RevenueCat removido (legado): a compra anônima vai à conta pela prova da Apple no
+        // `finishOnboarding` (`confirmPremium` com `transferir` → `conferirPortao`).
         identify(data.user.id);
         track('signup_completed', { method: 'apple' });
         atualizarNomePerfil(useAppStore.getState().pendingName);
@@ -313,12 +300,8 @@ export default function Signup() {
     try {
       const session = await signInWithGoogle();
       if (session?.user?.id) {
-        try {
-          await comTetoRc(Purchases.logIn(session.user.id));
-          await comTetoRc(Purchases.restorePurchases(), 30000);
-        } catch (rcErr) {
-          console.warn('[RevenueCat] logIn/restore failed after signup:', rcErr);
-        }
+        // RevenueCat removido (legado): a compra anônima vai à conta pela prova da Apple no
+        // `finishOnboarding` (`confirmPremium` com `transferir` → `conferirPortao`).
         identify(session.user.id);
         track('signup_completed', { method: 'google' });
         atualizarNomePerfil(useAppStore.getState().pendingName);

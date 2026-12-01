@@ -1,6 +1,6 @@
 import * as StoreReview from 'expo-store-review';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Purchases from 'react-native-purchases';
+import { paisDaLojaApple } from './comprovanteApple';
 import { getLocales } from 'expo-localization';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
@@ -16,7 +16,7 @@ import { trackFora } from './mixpanel/MixpanelProvider';
 //   · iOS;
 //   · chave `avaliacao_config.avaliacao_onboarding` = 'brasil' (lida pela `grupos`, ação
 //     `convidada_status`; sem resposta em 3 s = não pede — o 'desligado' tem de valer sempre);
-//   · conta da App Store do Brasil (storefront 'BRA', pelo RevenueCat) — a região do iPhone
+//   · conta da App Store do Brasil (storefront 'BRA', pelo expo-iap) — a região do iPhone
 //     só vai para o Mixpanel, não decide;
 //   · nunca pedido neste aparelho (marca em AsyncStorage, gravada antes do pedido).
 // A cota da Apple (3×/365 dias) é a MESMA dos 3 momentos de dentro do app; a Apple pode não
@@ -51,11 +51,11 @@ export async function decidirAvaliacaoOnboarding(): Promise<Avaliacao> {
   const [ja, status, loja, disponivel] = await Promise.all([
     AsyncStorage.getItem(MARCA).catch(() => null),
     statusApp(),
-    comTeto(Purchases.getStorefront(), TETO_MS),
+    comTeto(paisDaLojaApple(), TETO_MS), // expo-iap (o RevenueCat saiu)
     StoreReview.isAvailableAsync().catch(() => false),
   ]);
   const chave = status?.avaliacao_onboarding ?? null;
-  const storefront = loja?.countryCode ?? null;
+  const storefront = loja ?? null;
   const base = { storefront, regiao, chave };
   const fim = (decisao: DecisaoAvaliacao, motivo: string): Avaliacao => {
     console.log(`[REVIEW] decisão=${decisao} — ${motivo}`, JSON.stringify({ ja, chave, storefront, regiao, disponivel }));

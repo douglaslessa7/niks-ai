@@ -10,14 +10,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PaywalloProvider } from '@virex-tech/paywallo-sdk';
 import * as Application from 'expo-application';
 import * as TrackingTransparency from 'expo-tracking-transparency';
-import { initRevenueCat, loginRevenueCat, matchesProduct, ENTITLEMENT_ID } from '../lib/revenuecat';
 import { supabase } from '../lib/supabase';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Linking from 'expo-linking';
-import { SuperwallProvider, CustomPurchaseControllerProvider } from 'expo-superwall';
-import type { PurchaseResult, RestoreResult } from 'expo-superwall';
+import { SuperwallProvider } from 'expo-superwall';
 import Superwall from 'expo-superwall/compat';
-import Purchases from 'react-native-purchases';
 import { MixpanelProvider, trackFora, useMixpanel } from '../lib/mixpanel/MixpanelProvider';
 import { erroTelaUmaVez, registrarErroApp } from '../lib/erroApp';
 import { useScreenTracking } from '../lib/mixpanel/useScreenTracking';
@@ -146,80 +143,8 @@ const SUPERWALL_API_KEYS = {
   android: superwallKey(process.env.EXPO_PUBLIC_SUPERWALL_ANDROID_KEY),
 };
 
-// Delega compras e restaurações do Superwall para o RevenueCat.
-// Sem este controller, o Superwall processa via StoreKit direto e o RevenueCat
-// não sabe da compra — getCustomerInfo() retorna "não assinante" e o paywall volta.
-const superwallPurchaseController = {
-  onPurchase: async ({ productId }: { productId: string }): Promise<PurchaseResult> => {
-    try {
-      // Procura o produto em TODAS as offerings do projeto, não só na atual.
-      // Produtos de cupom (ex.: o anual com desconto da offering `promo10`) vivem
-      // numa offering que NÃO é a default. Limitar a busca a `offerings.current`
-      // faria a compra desses produtos falhar em silêncio: o Superwall entenderia
-      // que falhou, o RevenueCat nunca seria notificado, e a usuária cairia em loop
-      // de paywall depois de já ter pago.
-      const offerings = await Purchases.getOfferings();
-      const allPackages = Object.values(offerings.all).flatMap((o) => o.availablePackages);
-      const pkg = allPackages.find((p) => matchesProduct(p.product.identifier, productId));
-      if (!pkg) {
-        // Só chega aqui se o produto não existe em NENHUMA offering — falha real de
-        // configuração no RevenueCat. Loga o cenário completo para não falhar às cegas.
-        console.error(
-          `[purchase] Produto "${productId}" não encontrado em nenhuma offering do RevenueCat. ` +
-          `Offerings existentes: ${Object.keys(offerings.all).join(', ') || '(nenhuma)'}. ` +
-          `Produtos por offering: ${
-            Object.values(offerings.all)
-              .map((o) => `${o.identifier}[${o.availablePackages.map((p) => p.product.identifier).join(', ')}]`)
-              .join(' · ') || '(nenhum)'
-          }`
-        );
-        return { type: 'failed', error: `Produto ${productId} não encontrado em nenhuma offering` };
-      }
-      const { customerInfo } = await Purchases.purchasePackage(pkg);
-      const active = typeof customerInfo.entitlements.active[ENTITLEMENT_ID] !== 'undefined';
-      return active ? { type: 'purchased' } : { type: 'failed', error: 'Entitlement não ativo' };
-    } catch (error: any) {
-      if (error?.userCancelled) {
-        // ⚠️ HOJE ESTE BLOCO NÃO RODA — o controller inteiro está INATIVO. O
-        // SuperwallProvider do expo-superwall só liga `manualPurchaseManagement`
-        // se o CustomPurchaseControllerProvider estiver ACIMA dele na árvore; aqui
-        // ele está abaixo, então o SDK sobrescreve o `true` das options com `false`
-        // e o Superwall compra direto pela StoreKit, sem chamar este onPurchase.
-        // O downsell no cancelamento vem do evento `transactionAbandon`, em
-        // `(onboarding)/paywall-soft.tsx`. Mantido para quando os providers forem
-        // invertidos (pendência no README, seção 15) — o flag de canShowDownsell
-        // impede disparo duplo entre os dois caminhos.
-        //
-        // Cancelou a folha de pagamento da Apple. É o mesmo momento de desistência
-        // que o placement `transaction_abandon` do Superwall cobriria — só que ele
-        // é pago, então detectamos aqui. Mesmo molde do botão de cupom: arma a
-        // supressão (senão o onDismiss reapresentaria o paywall normal por cima),
-        // fecha o paywall e pede o downsell — que a paywall-soft registra com os
-        // callbacks de fail closed.
-        //
-        // Se o downsell JÁ apareceu nesta sessão (inclusive se o cancelamento foi
-        // DENTRO dele), nada disso roda: ela segue no paywall, como antes.
-        if (canShowDownsell()) {
-          markDownsellShown();
-          armSuppressReapresentar();
-          try { await Superwall.shared.dismiss(); } catch {}
-          requestDownsell();
-        }
-        return { type: 'cancelled' };
-      }
-      return { type: 'failed', error: error?.message ?? 'Erro na compra' };
-    }
-  },
-  onPurchaseRestore: async (): Promise<RestoreResult> => {
-    try {
-      const customerInfo = await Purchases.restorePurchases();
-      const active = typeof customerInfo.entitlements.active[ENTITLEMENT_ID] !== 'undefined';
-      return active ? { type: 'restored' } : { type: 'failed', error: 'Nenhuma compra para restaurar' };
-    } catch (error: any) {
-      return { type: 'failed', error: error?.message ?? 'Erro ao restaurar' };
-    }
-  },
-};
+// RevenueCat removido (legado, 01/dez/2026): quem compra e restaura é o Superwall, sozinho
+// (o antigo `superwallPurchaseController` via RevenueCat nunca esteve ativo — README, seção 15).
 
 function AppShell({ children }: { children: React.ReactNode }) {
   const { track } = useMixpanel();
@@ -307,20 +232,16 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    initRevenueCat();
     // Mixpanel: plano (free/trial/pago/convidada/expirado) pelo status de assinatura do Superwall.
     ligarPlanoMixpanel();
 
-    // Associa o usuário Supabase ao RevenueCat para rastrear compras por conta.
     // Mixpanel: identify com o id da conta sempre que houver sessão — abertura com sessão,
     // login, cadastro (inclusive da convidada) e onboarding concluído já logada.
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user) loginRevenueCat(session.user.id).catch(() => {});
       identificarSessao(session?.user);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_, session) => {
-      if (session?.user) loginRevenueCat(session.user.id).catch(() => {});
       identificarSessao(session?.user);
     });
 
@@ -419,9 +340,8 @@ export default function RootLayout() {
           // para o celular em espanhol/francês também cair no "en" do Localization do Superwall.
           // passIdentifiersToPlayStore: no Android, o appUserId do Superwall vai para a Play Store na
           // compra (no iOS o SDK já manda o appUserId-UUID como appAccountToken sozinho).
-          options={{ manualPurchaseManagement: true, passIdentifiersToPlayStore: true, ...(emIngles ? { localeIdentifier: 'en_US' } : {}) }}
+          options={{ passIdentifiersToPlayStore: true, ...(emIngles ? { localeIdentifier: 'en_US' } : {}) }}
         >
-          <CustomPurchaseControllerProvider controller={superwallPurchaseController}>
             <GestureHandlerRootView style={{ flex: 1 }}>
               <SafeAreaProvider>
                 <AppShell>
@@ -453,7 +373,6 @@ export default function RootLayout() {
                 {(__DEV__ || process.env.EXPO_PUBLIC_MEDIR_FPS === '1') && <MedidorFps />}{/* TEMP-FPS */}
               </SafeAreaProvider>
             </GestureHandlerRootView>
-          </CustomPurchaseControllerProvider>
         </SuperwallProvider>
       </MixpanelProvider>
     </PaywalloProvider>

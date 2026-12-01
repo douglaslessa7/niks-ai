@@ -20,7 +20,7 @@ import {
   requestDownsell,
   subscribeDownsellRequest,
 } from '../../lib/paywallFlow';
-import { avisarTransferenciaFalhou, confirmarPremiumDetalhado, ensureAnonymousRevenueCat, type ResultadoPortao } from '../../lib/subscriptionGate';
+import { avisarTransferenciaFalhou, confirmarPremiumDetalhado, type ResultadoPortao } from '../../lib/subscriptionGate';
 import { pwDecisao } from '../../lib/paywallDebug';
 import { forcarPaywallDev } from '../../lib/devReset';
 import { PULAR_PAYWALL } from '../../lib/devPaywall';
@@ -71,9 +71,6 @@ function propsDoPortao(r: ResultadoPortao) {
     ms_por_tentativa: r.tentativas.map((x) => x.ms),
     superwall_status: r.tentativas.map((x) => x.superwall ?? 'sem_resposta'),
     servidor: ult?.servidor ?? null,
-    rc_assinante: ult?.rc_assinante ?? null,
-    rc_ambiente: ult?.rc_ambiente ?? null,
-    rc_produto: ult?.rc_produto ?? null,
     outra_conta: r.tentativas.some((x) => x.outra_conta),
     transferencia_falhou: r.tentativas.some((x) => x.transferencia_falhou),
   };
@@ -126,7 +123,7 @@ export default function PaywallSoft() {
   };
 
   // Fail closed para "o paywall não apareceu": pede de novo; depois de
-  // MAX_FALHAS_SEGUIDAS para e mostra "Tentar de novo". NUNCA consulta o RevenueCat
+  // MAX_FALHAS_SEGUIDAS para e mostra "Tentar de novo". NUNCA consulta o portão
   // para liberar — o cadastro só abre por compra/restauração confirmada.
   const paywallNaoApareceu = async (placement: string, motivo: string) => {
     if (await convidadaSemDownsell(motivo)) return;
@@ -167,7 +164,7 @@ export default function PaywallSoft() {
     router.replace('/(onboarding)/signup');
   };
 
-  // Compra ou restauração dentro do paywall: SÓ aqui o RevenueCat é consultado
+  // Compra ou restauração dentro do paywall: SÓ aqui o portão (Superwall → servidor) é consultado
   // para liberar. Confirmou o `premium` → cadastro (nova usuária) ou home (já tem
   // conta). Não confirmou → paywall de novo (ela pode tocar em "Restaurar compra").
   const confirmarESeguir = async (tipo: 'purchased' | 'restored', compra: DadosDaCompra = { paywall: null, produto: null }) => {
@@ -179,7 +176,7 @@ export default function PaywallSoft() {
     };
     const dadosEvento = { tipo, paywall: compra.paywall, placement: ultimoPlacement.current, produto: compra.produto };
     let r = await confirmarPremiumDetalhado({ source: 'sync', attempts: 3, label: `paywall:${tipo}`, ...transferencia });
-    // "Restaurar compra" que o sync não resolveu: aí sim o restore do RevenueCat
+    // "Restaurar compra" que a conferência não resolveu: aí sim o restore do Superwall
     // (foi ela quem pediu para restaurar).
     if (!r.ok && tipo === 'restored' && !transferenciaFalhou) {
       r = await confirmarPremiumDetalhado({ source: 'restore', label: 'paywall:restored', ...transferencia });
@@ -205,7 +202,7 @@ export default function PaywallSoft() {
     if (ok) track('compra_confirmada', { ...dadosEvento, fonte, tentativas: r.tentativas.length, ms_total: r.ms_total });
     if (!ok) {
       await pwDecisao(`onDismiss(${tipo})`, 'PAYWALL de novo (paywall_onboarding)', 'paywall',
-        'O Superwall disse que houve compra/restauração, mas o RevenueCat não confirmou o premium.');
+        'O Superwall disse que houve compra/restauração, mas o portão (Superwall → servidor) não confirmou.');
       if (transferenciaFalhou) await avisarTransferenciaFalhou();
       void present(placementBase(), `${tipo}_sem_premium`);
       return;
@@ -219,12 +216,11 @@ export default function PaywallSoft() {
     const { data: { session } } = await supabase.auth.getSession();
     await pwDecisao(`onDismiss(${tipo})`, session?.user ? 'HOME (já tinha conta)' : 'CADASTRO', session?.user ? 'home' : 'cadastro',
       tipo === 'restored'
-        ? 'Ela tocou em "Restaurar compra" e o RevenueCat confirmou o premium.'
-        : 'O Superwall devolveu "comprou" e o RevenueCat confirmou o premium.');
+        ? 'Ela tocou em "Restaurar compra" e o portão (Superwall → servidor) confirmou.'
+        : 'O Superwall devolveu "comprou" e o portão (Superwall → servidor) confirmou.');
     if (session?.user) {
-      // Já tem conta (reengajamento): o RevenueCat já está logado nesta conta (o
-      // guard do (app)/_layout fez o loginRevenueCat antes de mandar para cá), então
-      // a confirmação vale para ela. Não passa pelo signup → atribui o cupom aqui.
+      // Já tem conta (reengajamento): o portão conferiu com a sessão dela (servidor + prova
+      // da Apple), então a confirmação vale para ela. Não passa pelo signup → atribui o cupom aqui.
       setSubscriptionVerified(true);
       attributeCouponIfAny(session.user.id);
       if (comOnboarding) {
@@ -290,7 +286,7 @@ export default function PaywallSoft() {
       //    jeito → cadastro de convidada (o cadastro só abre com o downsell já fechado);
       // 4. usuária normal: na 1ª saída da sessão o downsell, depois o `paywall_onboarding`.
       //    Qual downsell sai do paywall visto: "Paywall OG 149" → paywall_downsell_149;
-      //    senão, paywall_downsell. Nada de RevenueCat nem restore automático.
+      //    senão, paywall_downsell. Nada de restore automático.
       const convidada = ehConvidada();
       const acao = decidirAoFechar({
         resultado: result?.type ?? null,
@@ -324,8 +320,8 @@ export default function PaywallSoft() {
     },
     onSkip: (reason) => {
       // Superwall não apresentou (holdout, sem público — ex.: o downsell para quem o
-      // Superwall vê com assinatura no Apple ID). Antes liberava se o RevenueCat
-      // dissesse premium; agora é sempre paywall (restaurar é pelo botão). Convidada que
+      // Superwall vê com assinatura no Apple ID). Antes liberava se o RevenueCat (legado,
+      // removido) dissesse premium; agora é sempre paywall (restaurar é pelo botão). Convidada que
       // pediu o downsell: cadastro de convidada (`convidadaSemDownsell`).
       // 1.67 (3): "não apareceu" NUNCA vira downsell, também para a usuária comum: pede de novo o
       // paywall de referência. Antes era `nextPaywallPlacement()` sem o identifier, que gastava o
@@ -433,10 +429,6 @@ export default function PaywallSoft() {
 
     let cancelled = false;
     const task = InteractionManager.runAfterInteractions(async () => {
-      // Sem sessão, o RevenueCat precisa estar anônimo antes de qualquer compra ou
-      // confirmação — senão valeria o premium de uma conta anterior do aparelho.
-      await ensureAnonymousRevenueCat('paywall');
-      if (cancelled) return;
       const { data: { session } } = await supabase.auth.getSession();
       const convite = session ? null : await lerCodigoGrupo();
       if (cancelled) return;

@@ -45,7 +45,7 @@ function Linha({ rotulo, valor, forte }: { rotulo: string; valor?: string; forte
 function RetratoView({ r }: { r: Retrato }) {
   return (
     <View>
-      <Linha rotulo="Premium (RevenueCat)" valor={r.premium} forte />
+      <Linha rotulo="Assinante (servidor)" valor={r.premium} forte />
       <Linha rotulo="Produto" valor={r.produto} />
       <Linha rotulo="Vale até" valor={r.valeAte} />
       <Linha rotulo="Renova sozinha" valor={r.renova} />
@@ -58,7 +58,7 @@ function RetratoView({ r }: { r: Retrato }) {
       <Linha rotulo="Assinaturas ativas" valor={r.assinaturasAtivas} />
       <Linha rotulo="Superwall vê" valor={r.superwall} forte />
       <Linha rotulo="Sessão (conta)" valor={r.sessao} />
-      <Linha rotulo="ID RevenueCat" valor={`${r.rcId} (${r.rcAnonimo})`} />
+      <Linha rotulo="Alias do Superwall" valor={r.aliasSuperwall} />
       <Linha rotulo="Lido às" valor={r.em} />
     </View>
   );
@@ -142,7 +142,7 @@ export default function PaywallDiagnostico() {
       haptics.warning();
       Alert.alert(
         'Zerar como usuária nova?',
-        'Sai da conta, troca a identidade do RevenueCat, zera o Superwall e apaga os dados do app neste aparelho. O app reabre no começo do onboarding. A assinatura de teste do Apple ID NÃO é apagada.',
+        'Sai da conta, zera o Superwall e apaga os dados do app neste aparelho. O app reabre no começo do onboarding. A assinatura de teste do Apple ID NÃO é apagada.',
         [
           { text: 'Cancelar', style: 'cancel' },
           {

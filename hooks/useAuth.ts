@@ -9,7 +9,6 @@ import { definirAcesso } from '../lib/acesso'
 import { clearAllCache } from '../lib/cache'
 import { resetUserId } from '../lib/currentUser'
 import { cancelRoutineReminders } from '../lib/routineReminders'
-import { resetRevenueCatIdentity } from '../lib/subscriptionGate'
 import { useAppStore } from '../store/onboarding'
 import { limparCompraNestaSessao } from '../lib/sinalCompra'
 import { t } from '../lib/i18n'
@@ -168,7 +167,6 @@ export function useAuth() {
     // guard do (app)/_layout; (2) o RevenueCat guarda o último usuário logado — sem
     // o logOut, o `premium` desta conta liberaria o cadastro de outra.
     useAppStore.getState().setSubscriptionVerified(false)
-    await resetRevenueCatIdentity()
     await limparIdentidadeSuperwall()
     // O reset do Superwall pode limpar os atributos de integração: devolve o distinct_id do
     // Mixpanel (o novo anônimo, quando o reset do Mixpanel já tiver terminado).

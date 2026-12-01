@@ -4,8 +4,7 @@ import { useRouter } from 'expo-router';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { startOnboardingAttempt } from '../lib/onboardingAttempt';
-import { comTetoRc, confirmPremium, ensureAnonymousRevenueCat } from '../lib/subscriptionGate';
-import { loginRevenueCat } from '../lib/revenuecat';
+import { confirmPremium } from '../lib/subscriptionGate';
 import { PULAR_PAYWALL } from '../lib/devPaywall';
 import {
   apagarCompraPendente, apagarFotosDeCompra, compraPendenteVencida, lerCompraPendente,
@@ -79,7 +78,6 @@ export default function Index() {
             if (destino === 'espera') {
               // Antes de gerar a rotina. Sem assinatura, a home manda ao paywall; restaurar
               // ali volta para esta tela, porque o registro da compra continua no aparelho.
-              await comTetoRc(loginRevenueCat(session.user.id));
               const pago = await compraConfirmadaNaRetomada('retomada:com_sessao', true);
               router.replace(pago ? '/(onboarding)/loading-rotina' as any : '/(app)/home');
               return;
@@ -93,7 +91,7 @@ export default function Index() {
           await apagarCompraPendente(); // de outra conta
         }
         // Usuária logada — delega a verificação de assinatura para (app)/_layout.tsx
-        // (evita race condition: loginRevenueCat pode não ter completado ainda).
+        // (o portão é Superwall → servidor; o RevenueCat saiu).
         router.replace('/(app)/home');
         return;
       }
@@ -102,7 +100,6 @@ export default function Index() {
         // Já é de uma conta: espera ela entrar nessa conta. O cadastro criaria outra.
         if (compraPendenteVencida(reg)) await apagarCompraPendente();
       } else if (reg) {
-        await ensureAnonymousRevenueCat('retomada');
         const pago = await compraConfirmadaNaRetomada('retomada:compra_pendente', false);
         if (pago) {
           await retomarCompraPendente(reg);

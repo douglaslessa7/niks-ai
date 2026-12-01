@@ -56,3 +56,53 @@ export function dataDaCompraMaisRecente(jws: string[]): number | null {
   }
   return maisRecente;
 }
+
+/**
+ * País da conta da App Store deste aparelho (StoreKit `Storefront.current`), pelo `expo-iap`.
+ * Substitui o `Purchases.getStorefront()` do RevenueCat (legado, removido). Devolve o código
+ * de 3 letras (ex.: "BRA") como o RevenueCat devolvia; sem resposta → null. Nunca lança.
+ */
+export async function paisDaLojaApple(): Promise<string | null> {
+  if (Platform.OS !== 'ios') return null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let iap: any;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    iap = require('expo-iap');
+  } catch {
+    return null;
+  }
+  try {
+    if (!(await comTeto(iap.initConnection()))) return null;
+    const bruto = await comTeto<unknown>(Promise.resolve(iap.getStorefront()));
+    const codigo = typeof bruto === 'string' ? bruto.trim().toUpperCase() : null;
+    if (!codigo) return null;
+    // Alguns caminhos devolvem 2 letras: o portão de avaliação compara com "BRA".
+    return codigo === 'BR' ? 'BRA' : codigo;
+  } catch {
+    return null;
+  }
+}
+
+/** Produto da assinatura ativa mais recente deste Apple ID (para o nome do plano). Nunca lança. */
+export async function produtoAtivoApple(): Promise<string | null> {
+  if (Platform.OS !== 'ios') return null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let iap: any;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    iap = require('expo-iap');
+  } catch {
+    return null;
+  }
+  try {
+    if (!(await comTeto(iap.initConnection()))) return null;
+    const compras = await comTeto<{ productId?: string | null; transactionDate?: number | null }[]>(
+      iap.getAvailablePurchases({ onlyIncludeActiveItemsIOS: true }),
+    );
+    const maisRecente = [...(compras ?? [])].sort((a, b) => (b.transactionDate ?? 0) - (a.transactionDate ?? 0))[0];
+    return maisRecente?.productId ?? null;
+  } catch {
+    return null;
+  }
+}

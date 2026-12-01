@@ -13,7 +13,6 @@
 import { SuperwallExpoModule, useSuperwallStore } from 'expo-superwall';
 import { comprovantesApple } from './comprovanteApple';
 import { supabase } from './supabase';
-import { getCustomerInfo, isPremium } from './revenuecat';
 
 const FN_URL = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/assinatura`;
 const FN_COMPROVANTE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/comprovar-assinatura`;
@@ -64,7 +63,7 @@ export async function vincularAssinatura(uid: string): Promise<void> {
   emAndamento = true;
   try {
     const superwallId = await identidadeSuperwall(uid);
-    const info = await getCustomerInfo().catch(() => null);
+    const statusSw = await statusSuperwall();
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.access_token) return;
     const headers = { Authorization: `Bearer ${session.access_token}`, apikey: ANON_KEY, 'Content-Type': 'application/json' };
@@ -76,9 +75,9 @@ export async function vincularAssinatura(uid: string): Promise<void> {
       headers,
       body: JSON.stringify({
         acao: 'conferir',
-        rc_id: info?.originalAppUserId ?? null,
+        // RevenueCat removido: só o id do Superwall; `premium` = o que o Superwall vê no aparelho.
         superwall_id: superwallId,
-        premium: info ? isPremium(info) : null,
+        premium: statusSw === null ? null : statusSw === 'ACTIVE',
       }),
     });
   } catch {
@@ -221,17 +220,21 @@ export async function conferirPortao(transferir?: OrigemTransferencia): Promise<
   }
 }
 
-/** Registra que o RevenueCat discordou da decisão. Só com sessão. Nunca lança. */
-export async function registrarDiscordanciaRc(c: ConferenciaPortao, rc: boolean | null): Promise<void> {
-  if (!c.token) return;
+/**
+ * "Restaurar compra" fora do paywall: o Superwall pede à Apple as compras deste Apple ID
+ * (`Superwall.shared.restorePurchases()`, exposto pelo patch do expo-superwall). Sem o
+ * módulo nativo (build antiga), não faz nada — a prova da Apple no `conferirPortao` segue.
+ * Nunca lança. `true` = restaurou.
+ */
+export async function restaurarPeloSuperwall(): Promise<boolean> {
   try {
-    await comTeto(fetch(FN_URL, {
-      method: 'POST',
-      headers: cabecalhos(c.token),
-      body: JSON.stringify({ acao: 'discordancia_rc', rc, superwall: c.superwall }),
-    }));
+    if (!(await superwallPronto())) return false;
+    const fn = (SuperwallExpoModule as unknown as { restorePurchases?: () => Promise<{ result?: string }> }).restorePurchases;
+    if (typeof fn !== 'function') return false;
+    const r = await comTeto(fn(), 30000);
+    return r?.result === 'restored';
   } catch {
-    // é só medição
+    return false;
   }
 }
 

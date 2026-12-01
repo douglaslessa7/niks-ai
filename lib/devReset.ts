@@ -21,7 +21,6 @@ import { Alert, DevSettings } from 'react-native';
 import { router } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Purchases from 'react-native-purchases';
 import { useSuperwallStore } from 'expo-superwall';
 import { supabase } from './supabase';
 import { resetMixpanelFora } from './mixpanel/MixpanelProvider';
@@ -37,12 +36,6 @@ export async function zerarAparelhoDev(): Promise<string> {
   if (!__DEV__) return 'só em desenvolvimento';
   const passos: string[] = [];
   try { await supabase.auth.signOut({ scope: 'local' }); passos.push('supabase'); } catch {}
-  // RevenueCat: `logOut` só funciona identificado — anônimo passa antes por um id descartável.
-  try {
-    if (await comTeto(Purchases.isAnonymous())) await comTeto(Purchases.logIn(`devreset-${Date.now()}`));
-    await comTeto(Purchases.logOut());
-    passos.push('revenuecat');
-  } catch {}
   try {
     esquecerIdentidadeSuperwall();
     await comTeto(useSuperwallStore.getState().reset());
