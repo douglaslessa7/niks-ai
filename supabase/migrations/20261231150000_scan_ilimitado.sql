@@ -1,3 +1,7 @@
+-- RENUMERADA em 01/dez/2026: era 20261231120000, o mesmo número da `produtos_casa`. No banco ela já
+-- está aplicada (aplicada à parte em 29/nov; o histórico registra 20261231120000 = produtos_casa).
+-- É idempotente (if not exists / on conflict do nothing / create or replace com o mesmo corpo do ar);
+-- para o `db push` não tentá-la de novo: supabase migration repair --status applied 20261231150000
 -- ─────────────────────────────────────────────────────────────────────────────
 -- SCAN DE PELE ILIMITADO (20261231, sem build nova): contas da lista `contas_scan_ilimitado`
 -- fazem scan de rosto quantas vezes quiserem, sem a espera de 7 dias. PERMANENTE.
