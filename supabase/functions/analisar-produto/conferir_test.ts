@@ -72,3 +72,54 @@ Deno.test('rotina usa nome curto fixo', () => {
   const c = conferirResultado(base({ produto: { nome: 'Mask', ativos_detectados: ['BHA 2%'] } }), ctx({}, [], rotinaDono))
   assertEquals(c.result.decisao_rotina.justificativa.startsWith('Sua rotina já tem ácido salicílico no passo "Sérum de Ácido Salicílico"'), true)
 })
+
+// Segurança sem base no motor (08/dez/2026).
+const nc10 = (over: any = {}) => base({
+  produto: { nome: 'Sérum NC-10 Principia', ativos_detectados: ['Niacinamida 10%', 'Zinco PCA'] },
+  veredito: 'evitaria', compatibilidade: 35, resultado_esperado_para_voce: null,
+  resumo: 'Por causa da tentativa de engravidar, eu evitaria este sérum.', explicacao: 'Na gravidez é melhor evitar ativos em alta concentração.',
+  avisos: ['Com tentativa de engravidar, confirme com seu obstetra antes de usar.', 'Use protetor solar durante o dia.'],
+  decisao_rotina: { tipo: 'manter_rotina', passo: null, periodo: null, dias: null, justificativa: null }, ...over })
+Deno.test('tentante + niacinamida 10% "evitaria" por gravidez → pode_usar 80 (caso de 06/12)', () => {
+  const c = conferirResultado(nc10(), ctx({ pregnancy_status: 'trying' }))
+  assertEquals([c.result.veredito, c.result.compatibilidade, c.result.explicacao, c.result.avisos, c.result.decisao_rotina.tipo],
+    ['pode_usar', 80, null, ['Use protetor solar durante o dia.'], 'manter_rotina'])
+  assertEquals(c.result.resumo, 'Pela composição, niacinamida 10% não está entre os ativos que eu evitaria na gestação, na amamentação ou para quem está tentando engravidar. Na dúvida, confirme com seu obstetra.')
+  assertEquals(c.mudancas.includes('seguranca_sem_base:gravidez:evitaria->pode_usar'), true)
+})
+Deno.test('tentante + niacinamida com_ressalva 65 por gravidez → texto trocado, sem ressalva', () => {
+  const c = conferirResultado(nc10({ veredito: 'com_ressalva', compatibilidade: 65, ressalvas: [{ codigo: 'sensibilidade', texto: 'Na gravidez, eu evitaria por cautela.' }] }), ctx({ pregnancy_status: 'trying' }))
+  assertEquals([c.result.veredito, c.result.resumo.startsWith('Pela composição, niacinamida 10%'), c.result.avisos.length], ['pode_usar', true, 1])
+})
+Deno.test('en: tentante + niacinamida → texto em inglês', () => {
+  const r = conferirResultado(nc10({ resumo: "I'd skip it because you're trying to conceive.", avisos: [] }), ctx({ pregnancy_status: 'trying' }), 'en').result
+  assertEquals(r.resumo, "Based on its ingredients, niacinamida 10% isn't one of the actives I'd avoid during pregnancy, breastfeeding or while trying to conceive. If in doubt, check with your OB-GYN.")
+})
+Deno.test('"evitaria" por tipo de pele não muda', () => {
+  const r = conferirResultado(nc10({ resumo: 'Eu evitaria: é oleoso demais para sua pele.', explicacao: 'Textura pesada.', avisos: [] }), ctx({ pregnancy_status: 'trying' })).result
+  assertEquals([r.veredito, r.compatibilidade], ['evitaria', 35])
+})
+Deno.test('tentante + retinol continua evitaria', () => {
+  const r = conferirResultado(nc10({ produto: { nome: 'Retinol 0.3%', ativos_detectados: ['Retinol 0,3%'] } }), ctx({ pregnancy_status: 'trying' })).result
+  assertEquals(r.veredito, 'evitaria')
+})
+Deno.test('niacinamida com fragrância ou óleo essencial: não desfaz', () => {
+  for (const ing of ['Parfum', 'Óleo essencial de lavanda']) {
+    const r = conferirResultado(nc10({ produto: { nome: 'Sérum', ativos_detectados: ['Niacinamida 10%'], ingredientes: ['Aqua', ing] } }), ctx({ pregnancy_status: 'trying' })).result
+    assertEquals(r.veredito, 'evitaria')
+  }
+})
+Deno.test('barreira comprometida + niacinamida 10%: mantém o corte por concentração', () => {
+  const k = ctx({}); k.lastScan.full_result.barrier_status = 'comprometida'
+  const r = conferirResultado(nc10({ resumo: 'Sua barreira está comprometida, eu evitaria agora.', explicacao: 'x', avisos: [] }), k).result
+  assertEquals(r.veredito, 'evitaria')
+})
+Deno.test('barreira comprometida + niacinamida 4%: desfaz', () => {
+  const k = ctx({}); k.lastScan.full_result.barrier_status = 'comprometida'
+  const r = conferirResultado(nc10({ produto: { nome: 'Sérum', ativos_detectados: ['Niacinamida 4%'] }, resumo: 'Sua barreira está comprometida, eu evitaria agora.', explicacao: 'x', avisos: [] }), k).result
+  assertEquals([r.veredito, r.resumo], ['pode_usar', 'Pela composição, niacinamida 4% não é um ativo que agrida a barreira da pele.'])
+})
+Deno.test('aviso positivo de gravidez fica', () => {
+  const r = conferirResultado(base({ produto: { nome: 'Sérum', ativos_detectados: ['Niacinamida 5%'] }, avisos: ['Niacinamida é segura na gravidez, mas confirme com seu obstetra.'] }), ctx({ pregnancy_status: 'pregnant' })).result
+  assertEquals([r.veredito, r.avisos.length], ['pode_usar', 1])
+})
