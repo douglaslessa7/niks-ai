@@ -113,6 +113,7 @@ Migration `20261231170000_rotina_gravador_unico`, aplicada em 09/dez/2026 às 16
 - **Chave** `rotina_config.gravador`:
   - `desligado`, `contas` (a lista `rotina_config.contas`) ou `todas`;
   - a migration entra com `contas` e a lista vazia, então ninguém muda de comportamento até alguém virar a chave;
+  - desde 09/dez/2026 17:50 UTC, a lista tem 701 contas (10% sorteadas por hash fixo do id, sem `contas_teste` nem contas internas);
   - quem está fora segue pelas funções de antes, guardadas como `criar_minha_rotina_antiga`, `montar_minha_rotina_v2_antiga`, `aplicar_lote_rotina_antiga` e `aplicar_lote_rotina_v2_antiga` (o corpo do banco em 09/dez);
   - as Edge Functions consultam `usa_gravador_unico(uid)`, e um erro conta como fora.
 - **O que vale para todas, mesmo fora da chave:** a v0, `rotina_estado` e o gatilho `minha_rotina_edicao`. O gatilho marca `edicao` (app) ou `sistema` (gravação fora da `aplicar_rotina`).

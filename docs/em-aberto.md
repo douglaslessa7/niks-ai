@@ -11,7 +11,8 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
 - Alarme volta em breve.
 - Chat de suporte no app ([servidor](servidor-e-funcoes.md#suporte-planejado)).
-- Rotina a partir da estante: [plano](plano-rotina-estante.md), aprovado em 09/dez/2026. Etapa 0 (`fix/consolidar-ar`) no `newdesign3`. Etapa 1 (`feat/rotina-gravador-unico`): migration e as três funções no ar em 09/dez, chave só com a conta interna em teste; build e `todas` depois.
+- Rotina a partir da estante: [plano](plano-rotina-estante.md), aprovado em 09/dez/2026. Etapa 0 (`fix/consolidar-ar`) no `newdesign3`. Etapa 1 (`feat/rotina-gravador-unico`): migration e as três funções no ar em 09/dez, chave em 10% das contas desde 09/dez/2026 17:50 UTC (701 sorteadas, sem contas internas; monitor diário em `scripts/monitor/gravador-unico.sql`); build e `todas` depois.
+- **Passo em dobro já existe, sem o gravador (entra no plano da etapa 4).** Em 09/dez/2026, 24% das contas com lote pronto nas 24 h tinham dois passos da mesma categoria no mesmo período (limpeza, tônico, hidratante, protetor ou olhos; séruns fora da conta). É a rotina que o lote e o motor gravam hoje. A etapa 4 (esqueleto por categoria) tem de impedir isso. A medida é aproximada (categoria pelo nome do passo).
 - **Obrigatório antes da etapa 4 do plano da estante: o produto dela tem prioridade no lote** (aprovado em 09/dez/2026). Hoje a `rotina_com_preservados` descarta o passo dela (`usuaria` ou `chat`) quando a rotina nova tem um passo de mesmo nome, sem olhar o produto; se o motor não usou o produto dela (não marcado, ou fora da decisão), ele some e pode entrar um do catálogo.
   1. Mesmo nome: se o passo dela tem produto da estante com status `tenho` e o passo do motor não tem produto de casa, o passo novo fica com o produto dela.
   2. Produto que ela pôs num passo dela conta como marcado (`marcado_em`) para o lote.
@@ -67,7 +68,6 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 ## Técnico
 
 - `montar-rotina-com-produtos`, `approve-coach-protocol-change` e `niks-chat` foram publicadas em 09/dez/2026 como a versão que estava no ar mais o diff do PR #11 (gravador único), não a partir do `newdesign3`. O repo continua à frente do ar nessas três ([servidor-e-funcoes.md](servidor-e-funcoes.md#repo--ar)). O próximo deploy delas a partir do `newdesign3` leva junto o que ainda não foi publicado: tradução para inglês (etapa 3), estante separada em tenho, acabou e quero no chat, `rotina: 'ideal'` no contexto do lote e o `assinatura.ts` novo. Testar isso antes de publicar.
-- 15 arquivos de teste da conta interna (09/dez/2026: 7 em `product-scans`, 8 em `rotina-lotes`, dos dois lotes do teste do gravador) ficaram no storage. Nenhum registro aponta para eles. `supabase storage rm` (CLI 2.115, `--experimental`) respondeu sem apagar nada. Apagar pelo painel ou pela API de storage, com OK.
 - Apagar `motor-teste` (era temporária).
 - Cupom aposentado: desligar a campanha no Superwall, as funções e a tela.
 - Refeição aposentada: remover `analyze-food`, `food-camera` e `food-report` quando nenhuma versão em uso chamar.
