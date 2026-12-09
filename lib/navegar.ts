@@ -37,8 +37,38 @@ import { StackActions } from '@react-navigation/native';
 // seguem normais (ex.: a trilha de `abrirComTrilha`).
 // ─────────────────────────────────────────────────────────────────────────────
 const ultimaOrdem = { chave: '', em: 0 };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TOQUE POR BAIXO DA CARTA (09/dez/2026). A "folha" que o vigia ainda consertava na 1.65–1.67
+// vinha sempre do mesmo jeito (`nav_folha_reparada` com `telas: skincare`): a home abre a
+// carta sozinha (a de volta) e, no mesmo segundo, ela toca em "Iniciar skincare" — o toque
+// chega com a carta já no topo da pilha raiz e o push empilha uma 2ª cópia do app. Com a carta
+// no topo, abrir uma tela do app por `push`/`navigate` é ignorado (como o toque duplo): a carta
+// fica, e depois de fechá-la o botão funciona. A carta não passa por aqui: ela sai antes de
+// navegar (`irPara`, `sairPorCimaDoApp`, `irParaFim`), e `replace` não é vigiado.
+// ─────────────────────────────────────────────────────────────────────────────
+const FORA_DO_APP = /^\/(\((scan|onboarding|carta|share|foto)\)|atualize)(\/|\?|$)|^\/(\?|$)/;
+
+/** O destino é uma tela do app (`(app)`)? Caminho absoluto sem grupo, ou dentro de `(app)`. */
+export function ehTelaDoApp(href: unknown): boolean {
+  const c = typeof href === 'string' ? href : (href as { pathname?: unknown } | null)?.pathname;
+  return typeof c === 'string' && c.startsWith('/') && !FORA_DO_APP.test(c);
+}
+
+/** A carta (modal da raiz) está no topo? */
+function cartaNoTopo(): boolean {
+  const rotas: any[] = pilhaRaiz()?.routes ?? [];
+  return rotas[rotas.length - 1]?.name === '(carta)';
+}
+
+let aoEvitarFolha: ((destino: string) => void) | undefined;
+
 function semRepetir<F extends (href: any, ...resto: any[]) => any>(original: F): F {
   return ((href: any, ...resto: any[]) => {
+    if (ehTelaDoApp(href) && cartaNoTopo()) {
+      aoEvitarFolha?.(ler(href).caminho);
+      return undefined;
+    }
     const chave = typeof href === 'string' ? href : JSON.stringify(href);
     const agora = Date.now();
     if (chave === ultimaOrdem.chave && agora - ultimaOrdem.em < 800) return undefined;
@@ -227,7 +257,8 @@ export function voltar(planoB: Href) {
  * caso; telas do app abertas de dentro de um scan (pilha normal, sem folha) ficam como estão.
  * `aoReparar` recebe as telas movidas (para medir no Mixpanel). Devolve o "parar de vigiar".
  */
-export function vigiarPilha(aoReparar?: (telas: string[]) => void): () => void {
+export function vigiarPilha(aoReparar?: (telas: string[]) => void, aoEvitar?: (destino: string) => void): () => void {
+  aoEvitarFolha = aoEvitar;
   const ref: any = store.navigationRef.current;
   if (!ref?.addListener) return () => {};
   let consertando = false;

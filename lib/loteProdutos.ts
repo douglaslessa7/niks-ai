@@ -21,6 +21,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { File, Paths } from 'expo-file-system';
 import { Skia, ImageFormat, type SkImage } from '@shopify/react-native-skia';
 import { supabase } from './supabase';
+import { enviarComReenvio } from './reenvioRede';
 
 export const MAX_PRODUTOS_LOTE = 7;
 const LARGURA = 1024;
@@ -110,7 +111,8 @@ export async function montarProduto(frenteUri: string, rotuloUri: string | null,
 /**
  * "Pronto, montar minha rotina": envia as imagens combinadas para o bucket privado.
  * Devolve o código do lote e os caminhos, na ordem dos produtos (Produto 1, 2, …).
- * Falhou um envio → apaga o que já subiu deste lote e lança o erro.
+ * Cada foto tenta até 3 vezes se a rede cair. Falhou mesmo assim → apaga o que já
+ * subiu deste lote e lança o erro.
  */
 export async function enviarLote(userId: string, produtos: ProdutoLote[]): Promise<{ loteId: string; caminhos: string[] }> {
   const loteId = novoId();
@@ -118,10 +120,13 @@ export async function enviarLote(userId: string, produtos: ProdutoLote[]): Promi
   const enviadas: string[] = [];
   const subir = async (path: string, uri: string) => {
     const bytes = await new File(uri).bytes();
-    const { error } = await supabase.storage.from(BUCKET_LOTES).upload(path, bytes.buffer as ArrayBuffer, {
-      contentType: 'image/jpeg', upsert: false,
+    // Rede caiu? Tenta de novo (até 3 vezes) antes de dar erro — lib/reenvioRede.ts.
+    await enviarComReenvio(async () => {
+      const { error } = await supabase.storage.from(BUCKET_LOTES).upload(path, bytes.buffer as ArrayBuffer, {
+        contentType: 'image/jpeg', upsert: false,
+      });
+      if (error) throw error;
     });
-    if (error) throw error;
     enviadas.push(path);
   };
   try {

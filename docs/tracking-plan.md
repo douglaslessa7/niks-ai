@@ -77,6 +77,7 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 | `Screen Viewed` (aba) | Cada foco de aba (home, protocolo, produtos, chat, grupos, perfil) | `screen_name`, `pathname`, `aba: true` | `useAbaVista` nas 6 abas |
 | `erro_tela` | ErrorBoundary da raiz ou de uma aba — **1 vez por sessão** por tela + erro (desde 01/dez/2026; antes o boundary da aba disparava em loop) | `tela`, `nome`, `mensagem`, `stack_topo` (4 primeiras linhas do stack, só funções/arquivo do bundle) | `app/_layout.tsx`, `components/ErroAba.tsx`, `lib/erroApp.ts` (`erroTelaUmaVez`) |
 | `nav_folha_reparada` | O vigia da pilha consertou uma 2ª cópia do app | `telas` | `app/_layout.tsx` |
+| `nav_folha_evitada` | 1.68+: navegação para tela do app ignorada porque a carta estava no topo (o toque que criava a "folha") | `destino` (caminho, ex.: `/skincare`) | `lib/navegar.ts`, `app/_layout.tsx` |
 | `push_aberto` | Toque numa notificação | `tipo`, `kind`, `dia` | `lib/pushToque.ts` |
 | `atualizacao_aviso_visto` / `_atualizar` / `_agora_nao` | Aviso de versão nova | `instalada`, `loja` | `components/AvisoAtualizacao.tsx` |
 
@@ -211,7 +212,7 @@ Depois do "comprou" do Superwall, o portão (`lib/subscriptionGate.ts`) e o serv
 | `skincare_concluido` | Sessão concluída | `periodo`, `duracao_s`, `passos` | `app/(app)/skincare-sessao.tsx` |
 | `carta_recebida` | Carta aparece para raspar (1× por carta) | `origem`, `tipo`, `motivo` | `lib/cartasServidor.ts` |
 | `carta_raspada` | Carta raspada | `pontos`, `rara`, `origem`, `tipo` | `lib/cartasServidor.ts` |
-| `nivel_subiu` | Subiu de nível ao raspar | `nivel`, `origem` | `lib/cartasServidor.ts` |
+| `nivel_subiu` | Subiu de nível. Até a 1.67 só ao raspar carta; 1.68+ também ao concluir skincare (modo pontos e 2º skincare do dia) | `nivel`, `origem`: `carta` \| `skincare` | `lib/cartasServidor.ts` |
 | `semana1_recompensa` | Recompensa da 1ª semana | `dia`, `tipo`, `fallback` | `lib/cartasServidor.ts` |
 | `cortesia_aviso_visto` | Aviso "Seus 100 NIKS Points chegaram" apareceu (cortesia de 26/nov). 1.68+: 1× por conta por sessão do app; até a 1.67 repetia a cada remontagem do aviso, até 68× | `pontos` | `components/AvisoCortesia.tsx` |
 | `cortesia_aberta` | Tocou em "Ver" no aviso ou no push da cortesia → Caminhada | `origem`: `aviso` \| `push` | `components/AvisoCortesia.tsx` |

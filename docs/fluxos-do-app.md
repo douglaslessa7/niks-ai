@@ -51,13 +51,13 @@ Ligado no servidor (`grupos_config.convidada_ligada`). A convidada entra com o c
 
 ## Dentro do app
 
-**Navegação.** Seis abas (`home`, `protocolo`, `recomendacao-produtos`, `grupos`, `niks-chat`, `perfil`). A barra mostra Casa, Rotina, Produtos e Grupos. Chat abre pela Home e pela espinha; Perfil, pela foto da Home e pela engrenagem de Grupos. Telas secundárias são pilha nativa. Liquid Glass no iOS 26.
+**Navegação.** Seis abas (`home`, `protocolo`, `recomendacao-produtos`, `grupos`, `niks-chat`, `perfil`). A barra mostra Casa, Rotina, Produtos e Grupos. Chat abre pela Home e pela espinha; Perfil, pela foto da Home e pela engrenagem de Grupos. Telas secundárias são pilha nativa. Liquid Glass no iOS 26. Com a carta aberta por cima do app, `router.push`/`navigate` para tela do app é ignorado (toque por baixo da carta enquanto ela abre: empilhava a "folha"); a carta sai antes de navegar.
 
 **Home.** Herói do skincare, missões, pontos do dia, "Pra você" (espinha, scan, chat, progresso, produto, conquistas), grupo e produtos. O botão de skincare só acende na janela do horário dela.
 
 **Rotina.** A ideal (`protocolos`) é só leitura e nasce na compra, é refeita uma vez no primeiro scan dentro do app e quando a aba abre sem rotina. A Minha rotina (`minha_rotina_passos`) é a que ela edita. A sessão vai de `/skincare` a `/skincare-sessao`, check-in e carta ou pontos. Horários só se editam no Perfil. A leitura da rotina tem tempo-limite (20 s; Minha rotina 30 s; geração 90 s): estourou, a tela de erro de sempre, com "Tentar novamente". Sem usuária com a aba na tela: sem sessão vai ao login, senão à mesma tela de erro. Na lista, só o passo que vale hoje leva número (1…n, o mesmo n do contador "k/n"); o de outro dia, apagado, fica com o círculo vazio e não vira check na rotina concluída. O banco tira contraindicações antes de gravar (ver [servidor](servidor-e-funcoes.md#trava-de-contraindicação)).
 
-**Lote.** Monta a rotina com até 7 produtos de casa, um lote por dia. Entradas: primeira opção do chat, tutorial da Rotina e atalho do guia. Só a frente do produto.
+**Lote.** Monta a rotina com até 7 produtos de casa, um lote por dia. Entradas: primeira opção do chat, tutorial da Rotina e atalho do guia. Só a frente do produto. Cada foto tenta subir até 3 vezes quando a rede cai ou o servidor responde 5xx/408/429 (espera de 0,8 s e 2 s, `lib/reenvioRede.ts`); só então aparece o erro. Vale para a aba Rotina e para a fila do pós-compra.
 
 Com o gravador único ([servidor](servidor-e-funcoes.md#gravador-único-da-minha-rotina); no branch `feat/rotina-gravador-unico`, ainda não publicado):
 

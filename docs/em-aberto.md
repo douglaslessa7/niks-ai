@@ -181,7 +181,7 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 - "Próximas conquistas" mostra progresso zero para todas em produção.
 - Horário noturno entre 00:00 e 03:59 quebra o herói da Home (a roda do Perfil deixa escolher).
 - Perfil sem Termos e sem "Restaurar compra", que uma mensagem de erro manda usar.
-- "Agora não" na pergunta da assinatura só vibra.
+- "Agora não" na pergunta da assinatura só vibra (4 a 7 pessoas por dia, até 12 toques; pesquisa de 09/dez). Falta decidir o destino. CONFIRMAR COM FELIPE.
 - Em `loading-rotina`, os botões "Tentar de novo" e "Entrar no app" são código morto.
 - `grupo.tsx` usa `ActionSheetIOS` sem alternativa no Android.
 - A trava de 7 dias do scan não existe no servidor.

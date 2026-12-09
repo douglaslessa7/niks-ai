@@ -323,6 +323,10 @@ export async function concluirRotina(periodo: RoutinePeriod): Promise<{ sequenci
   try {
     const r = await chamar<{ sequencia: Record<string, any>; carta: CartaGanha | null; pontos: PontosGanhos | null }>({ acao: 'concluir_rotina', periodo });
     await aplicarSequencia(r.sequencia); // o estado é relido sozinho a cada foco (staleMs 0)
+    // Modo pontos (e 2º skincare do dia): os pontos entram aqui, sem carta — a subida de
+    // nível também precisa ser medida aqui (antes só a carta raspada disparava, 09/dez/2026).
+    const p = r.pontos;
+    if (p && p.nivel > p.nivel_antes) trackFora('nivel_subiu', { nivel: p.nivel, origem: 'skincare' });
     return r;
   } catch {
     const fila = await lerFila();

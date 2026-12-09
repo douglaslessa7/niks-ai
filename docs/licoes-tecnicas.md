@@ -46,6 +46,7 @@ Armadilhas já pagas. Cada uma custou um bug.
 ## Navegação
 
 - `irPara`, `abrirComTrilha` e `voltar` de `lib/navegar.ts`. De modal da raiz nunca `router.push`. Toque duplo é barrado por 800 ms.
+- A tela de baixo ainda recebe toque enquanto a carta (`transparentModal`) abre. O push que sai daí empilha uma 2ª cópia do app como folha: o wrapper do `router` ignora push/navigate para tela do app com a carta no topo.
 - Foto e resultado vão pelo store, nunca por parâmetro de rota.
 - O share só é consumido no `(app)/_layout`, depois do guard. Link nunca pula o paywall.
 - Aba nova exporta `ErrorBoundary = erroDaAba('<nome>')`.

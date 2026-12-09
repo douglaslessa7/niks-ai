@@ -264,7 +264,10 @@ function AppShell({ children }: { children: React.ReactNode }) {
         if (tentativas++ < 40) t = setTimeout(ligar, 250);   // a navegação ainda não montou
         return;
       }
-      parar = vigiarPilha((telas) => trackFora('nav_folha_reparada', { telas: telas.join(',') }));
+      parar = vigiarPilha(
+        (telas) => trackFora('nav_folha_reparada', { telas: telas.join(',') }),
+        (destino) => trackFora('nav_folha_evitada', { destino }),   // toque por baixo da carta (09/dez)
+      );
     };
     ligar();
     return () => { if (t) clearTimeout(t); parar(); };
