@@ -1940,5 +1940,21 @@
   "Toque para ver os detalhes de cada período.": "Tap to see the details of each routine.",
   "Hoje não": "Not today",
   "Sem passos": "No steps",
-  "{{feitos}}/{{total}} hoje": "{{feitos}}/{{total}} today"
+  "{{feitos}}/{{total}} hoje": "{{feitos}}/{{total}} today",
+  "Montamos isso para você porque…": "We built this for you because…",
+  "Sua pele é oleosa: a limpeza e o hidratante foram pensados para ela.": "Your skin is oily: the cleanser and moisturizer were chosen for it.",
+  "Sua pele é seca: a limpeza e o hidratante foram pensados para ela.": "Your skin is dry: the cleanser and moisturizer were chosen for it.",
+  "Sua pele é mista: a limpeza e o hidratante foram pensados para ela.": "Your skin is combination: the cleanser and moisturizer were chosen for it.",
+  "Sua pele é normal: a limpeza e o hidratante foram pensados para ela.": "Your skin is normal: the cleanser and moisturizer were chosen for it.",
+  "Você está grávida: deixamos de fora os ativos não indicados na gravidez.": "You're pregnant: we left out actives that aren't recommended during pregnancy.",
+  "Você está tentando engravidar: deixamos de fora os ativos não indicados na gravidez.": "You're trying to get pregnant: we left out actives that aren't recommended during pregnancy.",
+  "Você está amamentando: deixamos de fora os ativos não indicados nessa fase.": "You're breastfeeding: we left out actives that aren't recommended at this stage.",
+  "Seu perfil não diz se você está grávida. Por segurança, deixamos de fora os ativos não indicados na gravidez.": "Your profile doesn't say whether you're pregnant. To be safe, we left out actives that aren't recommended during pregnancy.",
+  "Você toma isotretinoína: escolhemos uma rotina mais suave.": "You take isotretinoin: we chose a gentler routine.",
+  "Levamos em conta a reação que você contou no seu perfil.": "We took into account the reaction you mentioned in your profile.",
+  "Sua pele é sensível: escolhemos produtos mais suaves.": "Your skin is sensitive: we chose gentler products.",
+  "Sua análise mostrou a barreira da pele fragilizada: a rotina ajuda a fortalecê-la.": "Your analysis showed a weakened skin barrier: the routine helps strengthen it.",
+  "Os ativos mais fortes ficam em dias alternados, para a pele se acostumar.": "The stronger actives go on alternate days, so your skin can adjust.",
+  "Mudou algo? Ajuste no seu perfil.": "Something changed? Update your profile.",
+  "Por que essa rotina?": "Why this routine?"
 }

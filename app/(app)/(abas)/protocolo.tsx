@@ -59,7 +59,8 @@ import RotinaIdealSheet from '../../../components/rotina/RotinaIdealSheet';
 import RotinaTutorial, { type EscolhaIntro } from '../../../components/rotina/RotinaTutorial';
 import MontandoComProdutos from '../../../components/rotina/MontandoComProdutos';
 import { tentarEnviarFila, useFilaCasa } from '../../../lib/filaProdutosCasa';
-import { TagStatusProduto } from '../../../components/rotina/TagStatusProduto';
+import { TagStatusProduto, TagDaEstante } from '../../../components/rotina/TagStatusProduto';
+import PorqueRotina from '../../../components/rotina/PorqueRotina';
 import { tipoDoPasso, focoDoPeriodo, ROTULO_TIPO } from '../../../lib/tipoPasso';
 import { emIngles, horaEn, t } from '../../../lib/i18n';
 import { diasDoPasso, seloFrequencia, fraseFrequencia, diaCurto } from '../../../lib/frequencia';
@@ -1307,6 +1308,9 @@ export default function Protocolo() {
               </View>
             )}
 
+            {/* ── "Montamos isso para você porque…" (item 10 da 1.68) ───────── */}
+            {!editando && usandoMinha && <PorqueRotina temAlternado={linhasSemana.length > 0} />}
+
             {/* ── Seus passos (linha do tempo) ─────────────────────────────── */}
             <View style={styles.listHead} onLayout={(e) => { yLista.current = e.nativeEvent.layout.y; }}>
               <Text style={styles.sectionTitle}>{am ? t('Seus passos · Manhã') : t('Seus passos · Noite')}</Text>
@@ -1444,6 +1448,8 @@ export default function Protocolo() {
                           )}
                           {/* Status do produto ("Quero comprar"): tag, como na estante. */}
                           {s.hasProd && <TagStatusProduto status={s.chosen?.status} style={{ marginTop: 6 }} />}
+                          {/* Produto que ela já tem em casa (item 10 da 1.68). */}
+                          {s.hasProd && <TagDaEstante origem={s.chosen?.origem} status={s.chosen?.status} style={{ marginTop: 6 }} />}
                           {/* Frequência do passo não diário: selo rosa com calendário. */}
                           {!!s.dias && (
                             <View style={styles.seloDias}>

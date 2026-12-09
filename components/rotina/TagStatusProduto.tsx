@@ -25,3 +25,16 @@ const s = StyleSheet.create({
   ponto: { width: 6, height: 6, borderRadius: 3 },
   txt: { fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: -0.1 },
 });
+
+// "Da sua estante" (item 10 da 1.68): o produto do passo é um que ela já tem em casa
+// (veio da estante com status "tenho"). Escaneado fora da estante e recomendado do
+// catálogo ("Quero comprar") não mostram. PROPOSTO (09/dez/2026), aguarda OK do Felipe.
+export function TagDaEstante({ origem, status, style }: { origem?: string | null; status?: ColecaoStatus | null; style?: StyleProp<ViewStyle> }) {
+  if (origem !== 'estante' || status !== 'tenho') return null;
+  return (
+    <View style={[s.tag, { backgroundColor: '#EEF3EC' }, style]} accessibilityLabel={t('Da sua estante')}>
+      <View style={[s.ponto, { backgroundColor: '#3F7A4A' }]} />
+      <Text style={[s.txt, { color: '#3F7A4A' }]}>{t('Da sua estante')}</Text>
+    </View>
+  );
+}
