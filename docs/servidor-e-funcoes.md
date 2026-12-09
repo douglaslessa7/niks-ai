@@ -31,7 +31,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `generate-skin-preview` | 31 | sim | igual | Preview de pele; o app atual não chama (builds antigas) |
 | `grupos` | 26 | não | igual | Tudo dos grupos, moderação e `convidada_status` |
 | `identificar-produto-casa` | 4 | sim | igual | Identifica produto de casa no pós-compra |
-| `montar-rotina-com-produtos` | 41 | não | difere | Monta a rotina com os produtos dela |
+| `montar-rotina-com-produtos` | 44 | não | difere | Monta a rotina com os produtos dela |
 | `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
 | `niks-chat` | 80 | não | difere | Chat |
 | `recomendar-produtos` | 50 | não | difere | Produtos por passo da rotina |
