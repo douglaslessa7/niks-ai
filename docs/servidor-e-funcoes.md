@@ -10,7 +10,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 | Função | Versão | JWT | Repo × ar | O que faz |
 |---|---|---|---|---|
-| `analisar-produto` | 61 | não | difere | Analisa um produto escaneado |
+| `analisar-produto` | 62 | não | difere | Analisa um produto escaneado |
 | `analise-rapida` | 16 | sim | igual | Análise leve antes da compra |
 | `analyze-food` | 44 | não | difere | Refeição (aposentada) |
 | `analyze-skin` | 64 | não | difere | Análise completa do onboarding, depois da compra |
@@ -31,12 +31,12 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `generate-skin-preview` | 31 | sim | igual | Preview de pele; o app atual não chama (builds antigas) |
 | `grupos` | 26 | não | igual | Tudo dos grupos, moderação e `convidada_status` |
 | `identificar-produto-casa` | 4 | sim | igual | Identifica produto de casa no pós-compra |
-| `montar-rotina-com-produtos` | 44 | não | difere | Monta a rotina com os produtos dela |
+| `montar-rotina-com-produtos` | 45 | não | difere | Monta a rotina com os produtos dela |
 | `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
 | `niks-chat` | 80 | não | difere | Chat |
 | `recomendar-produtos` | 50 | não | difere | Produtos por passo da rotina |
 | `recortar-catalogo` | 21 | não | igual | Recorta fotos do catálogo |
-| `recortar-produto` | 30 | não | difere | Recorta foto de produto sob demanda |
+| `recortar-produto` | 31 | não | difere | Recorta foto de produto sob demanda |
 | `revenuecat-webhook` | 30 | não | igual | Webhook do RevenueCat (reserva legada) |
 | `send-notifications` | 34 | não | igual | Envia pushes |
 | `sos-espinha` | 13 | não | difere | SOS espinha e a conversa dela |
@@ -65,6 +65,7 @@ São 16 com diferença, contando a `motor-teste`. Conferido arquivo por arquivo 
 - `approve-coach-protocol-change`: texto antigo da ferramenta de proposta e remoção sem ingrediente.
 - `montar-rotina-com-produtos` v41 (09/dez/2026, 20:30 UTC) = v40 + o diff do produto dela com prioridade (`fichasDaEstante` conta o produto dos passos dela; o lote grava `resultado.fora_colecao`). Junto, a migration `20261231250000_rotina_produto_dela` (20:27 UTC): `categoria_passo`, `passos_equivalentes`, `rotina_com_preservados` com contexto e `aplicar_lote_rotina_v2` passando o que ficou de fora. Só para as contas da chave do gravador. Volta em `supabase/rollback/20261231250000_rotina_produto_dela_volta.sql`.
 - Etapa 4, rotina a partir da estante (09/dez/2026): migration `20261231260000_rotina_regenerar_estante` (`regenerar_minha_rotina`), `montar-rotina-com-produtos` v42 (21:26 UTC, v41 + só o diff da etapa 4) e `recomendar-produtos` v48 (21:30 UTC, v47 + o diff da etapa 4 e os arquivos `casa.ts`, `lote.ts`, `estante.ts` e `_shared/ingredientes.ts`). Checagem de login desligada nas duas, como antes. Volta em `supabase/rollback/20261231260000_rotina_regenerar_estante_volta.sql` e republicando o backup da v41 e da v47.
+- Recorte sem corrida (09/dez/2026, ~23:38 UTC): `recortar-produto` v31, `analisar-produto` v62 e `montar-rotina-com-produtos` v45, cada uma = a versão do ar (v30, v61, v44) + só o diff do `_shared/scanCutout.ts`: arquivo temporário com nome único por execução e "falhou" que não rebaixa um recorte já `ok`. Checagem de login desligada nas três, como antes. Conferido depois: OPTIONS 200, sem login 401, pacote no ar igual ao publicado; nos primeiros minutos, 7 recortes, todos `ok`. Backup: `~/Developer/niks-ai-backups/2026-12-10_recorte_corrida/`.
 - Estante, os que ficavam sem passo (09/dez/2026): `montar-rotina-com-produtos` v43 (21:46 UTC) e `recomendar-produtos` v49 (21:47 UTC), cada uma = a anterior + só esse diff (pré-limpeza, esfoliante e máscara 1x por semana, segundo do mesmo tipo com "Você já usa…"; o `montar` também leva o `estante.ts` sem o `scanCutout.ts`). Checagem de login desligada nas duas. Volta: republicar o backup da v42 e da v48.
 - Reação no lote com a regra da régua (09/dez/2026): `montar-rotina-com-produtos` v44 (v43 + só esse diff em `casa.ts` e `lote.ts`; checagem de login desligada). Sem "forte" escrito no texto da reação, ela vale como leve: o produto com o ingrediente sai; o da mesma família entra e aparece no lote como "com ressalva", com o aviso leve (`reacoesDoLote`, `ressalvaDeReacao`). "Forte" escrito tira a família inteira. O `recomendar-produtos` (v50, sessão [NOTA]) ainda tem o `casa.ts` sem isso; entra na próxima publicação dele. Volta: republicar o backup da v43 (`~/Developer/niks-ai-backups/2026-12-09_lote_reacao`).
 - `montar-rotina-com-produtos` (v37), `approve-coach-protocol-change` (v38) e `niks-chat` (v79), publicadas em 09/dez/2026: a versão anterior do ar mais só o diff do gravador único (PR #11). O resto da diferença acima continua de fora ([em-aberto.md](em-aberto.md#técnico)).
