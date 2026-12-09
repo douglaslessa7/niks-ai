@@ -142,6 +142,52 @@ Deno.test('marcado (foto) e scan sem marcação no mesmo papel: o scan não tira
   assertEquals(onde(r, scan), [])
 })
 
+Deno.test('estabilidade: o hidratante dela que já está no passo fica, mesmo com outro de prioridade maior', () => {
+  const atual = dela('Hidratante Facial', PRIORIDADE.scan_dela, { categoria: 'hidratante' })
+  atual.emUso = ['hidratante']
+  const foto = dela('Hidratante Gel Novo', PRIORIDADE.marcado, { categoria: 'hidratante' })
+  const r = rodar([foto, atual])
+  assertEquals(onde(r, atual), ['am:Hidratante', 'pm:Hidratante'])
+  assertEquals(motivo(r, foto)?.texto, 'Você já usa o Marca Hidratante Facial para isso.')
+})
+
+Deno.test('estabilidade: o atual só perde para outro dela que trate a preocupação principal (e ele não)', () => {
+  const atual = dela('Sérum Hidratante Ácido Hialurônico', PRIORIDADE.marcado, { categoria: 'serum' })
+  atual.emUso = ['tratamento']
+  const novo = dela('Sérum Ácido Azelaico 10%', PRIORIDADE.scan_dela, {
+    categoria: 'serum', inci: ['Aqua', 'Azelaic Acid', 'Glycerin', 'Propanediol', 'Xanthan Gum', 'Phenoxyethanol'],
+  })
+  const c = ctx(['azelaico', 'hialuronico' as AtivoId])
+  const rot = rotina([{ nome: 'Sérum de Ácido Azelaico', ativo: 'azelaico' }])
+  const r = rodar([atual, novo], c, rot)
+  assertEquals(onde(r, novo), ['pm:Sérum de Ácido Azelaico'])
+})
+
+const INCI_AZ = ['Aqua', 'Azelaic Acid', 'Glycerin', 'Propanediol', 'Xanthan Gum', 'Phenoxyethanol']
+Deno.test('sérum dela sem passo, mesmo ativo do tratamento com dias: entra nos outros dias (alternados)', () => {
+  const a = dela('Sérum Ácido Azelaico 10%', PRIORIDADE.marcado, { categoria: 'serum', inci: INCI_AZ })
+  const b = dela('Azelaic Acid Booster 5%', PRIORIDADE.marcado, { categoria: 'serum', inci: INCI_AZ })
+  const r = rodar([a, b], ctx(), rotina([{ nome: 'Sérum de Ácido Azelaico', ativo: 'azelaico', dias: ['Seg', 'Qua', 'Sex'] }]))
+  const ondeB = r.passos.filter((d) => d.casa?.indice === b.indice)
+  assertEquals(ondeB.map((d) => [d.periodo, d.passo.dias]), [['pm', ['Ter', 'Qui', 'Sáb', 'Dom']]])
+  assertEquals(onde(r, a), ['pm:Sérum de Ácido Azelaico'])
+})
+
+Deno.test('sérum dela sem passo, mesmo ativo de um tratamento de todo dia: não tira dias do plano', () => {
+  const a = dela('Sérum Ácido Azelaico 10%', PRIORIDADE.marcado, { categoria: 'serum', inci: INCI_AZ })
+  const b = dela('Azelaic Acid Booster 5%', PRIORIDADE.marcado, { categoria: 'serum', inci: INCI_AZ })
+  const r = rodar([a, b])
+  assertEquals(onde(r, b), [])
+  assertEquals(r.passos.find((d) => d.ativo === 'azelaico')!.passo.dias, null)
+})
+
+Deno.test('esfoliante e máscara dela continuam sem passo (decisão do Felipe pendente)', () => {
+  const masc = dela('Water Sleeping Mask', PRIORIDADE.marcado, { categoria: 'mascara' })
+  const r = rodar([masc])
+  assertEquals(onde(r, masc), [])
+  assertEquals(motivo(r, masc)?.tipo, 'sem_passo')
+})
+
 Deno.test('gestante: retinol da estante (com lista) sai por segurança, com o motivo', () => {
   const retinol = dela('Sérum Retinol 0,3%', PRIORIDADE.passo_dela, {
     categoria: 'serum', inci: ['Aqua', 'Squalane', 'Retinol', 'Glycerin', 'Tocopherol', 'Phenoxyethanol'],

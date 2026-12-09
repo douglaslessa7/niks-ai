@@ -26,7 +26,7 @@ import { ATIVOS } from './ativos.ts'
 import type { Passo } from './conferencia.ts'
 import { decidirCasa, montarFicha, type ContextoCasa, type FichaCasa, type PassoLote, type ResultadoCasa } from './casa.ts'
 import type { FiltrosPele, ProdutoCatalogo } from './produtos.ts'
-import { tipoDoPasso } from './produtos.ts'
+import { tipoDoPasso, type TipoPasso } from './produtos.ts'
 import { chaveProduto, escolherLinha, type LinhaTabela } from '../ingredientes.ts'
 import { norm, sameBrand, sameName } from '../scanCutout.ts'
 
@@ -117,15 +117,22 @@ export async function carregarEstante(
   produtoDe: Map<string, string | null> = new Map(),
 ): Promise<FichaCasa[]> {
   const [{ data: dela, error: eDela }, { data: itens, error }] = await Promise.all([
-    supabase.from('minha_rotina_passos').select('colecao_item_id')
-      .eq('user_id', userId).in('origem', ORIGENS_DELA).not('colecao_item_id', 'is', null),
+    supabase.from('minha_rotina_passos').select('colecao_item_id, origem, nome, ingrediente')
+      .eq('user_id', userId).not('colecao_item_id', 'is', null),
     supabase.from('colecao_produtos').select('id, nome, marca, categoria, origem, marcado_em, product_scan_id, produto_id')
       .eq('user_id', userId).eq('status', 'tenho').order('created_at', { ascending: false }),
   ])
   if (eDela) log('ESTANTE_PASSOS_DELA_ERRO', { erro: eDela.message })
   if (error) { log('ESTANTE_ERRO', { erro: error.message }); return [] }
   const lista = (itens ?? []) as ItemEstante[]
-  const nosPassosDela = new Set(((dela ?? []) as { colecao_item_id: string }[]).map((x) => x.colecao_item_id))
+  const passosHoje = (dela ?? []) as { colecao_item_id: string; origem: string | null; nome: string | null; ingrediente: string | null }[]
+  const nosPassosDela = new Set(passosHoje.filter((x) => ORIGENS_DELA.includes(x.origem ?? '')).map((x) => x.colecao_item_id))
+  // Estabilidade: em que tipo de passo cada produto já está na Minha rotina de hoje.
+  const emUso = new Map<string, TipoPasso[]>()
+  for (const x of passosHoje) {
+    const tipo = tipoDoPasso({ name: x.nome ?? '', ingredient: x.ingrediente ?? '' })
+    emUso.set(x.colecao_item_id, [...new Set([...(emUso.get(x.colecao_item_id) ?? []), tipo])])
+  }
   const scanIds = [...new Set(lista.filter((c) => c.origem === 'scan' && c.product_scan_id && !c.marcado_em && !nosPassosDela.has(c.id)).map((c) => c.product_scan_id!))]
   const scansDela = new Set<string>()
   for (let i = 0; i < scanIds.length; i += 100) {
@@ -134,14 +141,20 @@ export async function carregarEstante(
     if (eSc) { log('ESTANTE_SCANS_ERRO', { erro: eSc.message }); break }
     for (const s of (sc ?? []) as { id: string; status: string | null }[]) if (!s.status || s.status === 'ok') scansDela.add(s.id)
   }
+  const mesmo = (c: ItemEstante, f: FichaCasa) => sameBrand(norm(c.marca), norm(f.marca)) && sameName(norm(c.nome), norm(f.nome))
+  // A foto do lote de um produto que já está na rotina herda o "em uso".
+  for (const f of doLote) {
+    const c = lista.find((c) => mesmo(c, f))
+    if (c && emUso.has(c.id)) f.emUso = emUso.get(c.id)
+  }
   const dela2 = classificarEstante(lista, nosPassosDela, scansDela, lista.length)
-    .filter(({ item: c }) => !doLote.some((f) => sameBrand(norm(c.marca), norm(f.marca)) && sameName(norm(c.nome), norm(f.nome))))
+    .filter(({ item: c }) => !doLote.some((f) => mesmo(c, f)))
   let semForte = 0
   const fichas = await Promise.all(dela2.map(async ({ item: c, prioridade }, k) => {
     produtoDe.set(c.id, c.produto_id ?? null)
     const l = await listaDaTabela(supabase, c.marca, c.nome).catch(() => null)
     const f = fichaDaEstante(c, prioridade, INDICE_ESTANTE + k + 1, l)
-    if (!f) { semForte++; forteSemLista.push(c.id) }
+    if (!f) { semForte++; forteSemLista.push(c.id) } else if (emUso.has(c.id)) f.emUso = emUso.get(c.id)
     return f
   }))
   const ok = fichas.filter((f): f is FichaCasa => !!f)

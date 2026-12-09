@@ -21,7 +21,7 @@ function falso(dados: Record<string, unknown[]>) {
 
 Deno.test('passo dela, marcado e scan dela entram (nessa ordem); catálogo sem marca e forte sem lista ficam de fora', async () => {
   const { cliente, chamadas } = falso({
-    minha_rotina_passos: [{ colecao_item_id: PRODUTO_DELA }],
+    minha_rotina_passos: [{ colecao_item_id: PRODUTO_DELA, origem: 'usuaria', nome: 'Hidratante', ingrediente: 'Hidratante' }, { colecao_item_id: 'scan', origem: 'ideal', nome: 'Gel de Limpeza', ingrediente: 'Gel de limpeza' }],
     colecao_produtos: [
       { id: 'scan', nome: 'Gel de Limpeza Facial', marca: 'Marca', categoria: 'limpeza', origem: 'scan', marcado_em: null, product_scan_id: 's1' },
       { id: 'catalogo', nome: 'Hidratante Recomendado', marca: 'Marca', categoria: 'hidratante', origem: 'catalogo', marcado_em: null, product_scan_id: null },
@@ -33,12 +33,13 @@ Deno.test('passo dela, marcado e scan dela entram (nessa ordem); catálogo sem m
   })
   const forte: string[] = []
   const fichas = await carregarEstante(cliente, 'conta', [], () => {}, forte)
-  assert(chamadas.some((c) => c.tabela === 'minha_rotina_passos' && c.metodo === 'in' &&
-    JSON.stringify(c.args) === JSON.stringify(['origem', ['usuaria', 'chat', 'scan_avulso']])))
+  assert(chamadas.some((c) => c.tabela === 'minha_rotina_passos' && c.metodo === 'not' && c.args[0] === 'colecao_item_id'))
   assert(chamadas.some((c) => c.tabela === 'colecao_produtos' && c.metodo === 'eq' && c.args[0] === 'status' && c.args[1] === 'tenho'))
   assert(chamadas.some((c) => c.tabela === 'product_scans' && c.metodo === 'eq' && c.args[0] === 'user_id' && c.args[1] === 'conta'))
   assertEquals(fichas.map((f) => [f.colecaoId, f.prioridade, !!f.soBasico]), [[PRODUTO_DELA, 0, false], ['scan', 2, true]])
   assertEquals(forte, ['forte'])
+  // Estabilidade: em que tipo de passo cada um já está hoje.
+  assertEquals(fichas.map((f) => f.emUso), [['hidratante'], ['limpeza']])
 })
 
 Deno.test('o produto que já está nas fotos do lote não se repete', async () => {

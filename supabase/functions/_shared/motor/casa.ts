@@ -16,7 +16,7 @@
 //
 // ⚠️ Pisos de concentração e FPS: PROPOSTOS, valem até a validação com dermatologista.
 
-import { ATIVOS, INCOMPATIVEIS, fortesDosCodigos, ativosDosCodigos, type AtivoId, type Dia } from './ativos.ts'
+import { ATIVOS, DIAS, INCOMPATIVEIS, fortesDosCodigos, ativosDosCodigos, type AtivoId, type Dia } from './ativos.ts'
 import { detectarAtivos, semSalicilatoDeFiltro } from './detectar.ts'
 import { DOR_ATIVOS, DOR_NOME, type Dor } from './dores.ts'
 import type { PerfilMotor, Plano } from './plano.ts'
@@ -82,6 +82,8 @@ export interface FichaCasa {
   prioridade?: number
   /** Estante: "tenho" sem marcação e sem lista de ingredientes → só passos básicos, nunca tratamento. */
   soBasico?: boolean
+  /** Estante: tipos de passo em que o produto já está na Minha rotina de hoje (estabilidade). */
+  emUso?: TipoPasso[]
 }
 
 // Ingredientes que costumam estar no máximo em 1% (o que vem DEPOIS deles está abaixo disso).
@@ -524,12 +526,28 @@ function pontos(f: FichaCasa, plano: Plano, d?: { passo: Passo; periodo: 'am' | 
 }
 /**
  * PONTO DE ESCOLHA entre dois produtos DELA que servem no mesmo passo (negativo = `a` vem antes).
- * Primeiro a certeza de que ela tem o produto (`prioridade`: passo dela > foto/marcado > scan
- * sem marcação), depois o critério de sempre (`pontos`). A régua de nota de compatibilidade
- * (outra sessão, em andamento) vai substituir o critério de `pontos` AQUI, sem mexer no resto.
+ * A régua de nota de compatibilidade (outra sessão, em andamento) vai substituir ESTA função.
+ *   1. Estabilidade (09/dez/2026): o produto dela que já está num passo desse tipo na Minha rotina
+ *      FICA; só perde para outro dela que trate a preocupação principal quando o atual não trata.
+ *   2. A certeza de que ela tem o produto (`prioridade`: passo dela > foto/marcado > scan sem marcação).
+ *   3. Já usado em outro passo desta montagem (`usado`: dois hidratantes → um de manhã, outro à noite).
+ *   4. O critério de sempre (`pontos`).
  */
-export function escolherEntreDela(a: FichaCasa, b: FichaCasa, plano: Plano, d?: { passo: Passo; periodo: 'am' | 'pm' }): number {
-  return ((a.prioridade ?? 1) - (b.prioridade ?? 1)) || melhor(a, b, plano, d)
+export function escolherEntreDela(
+  a: FichaCasa, b: FichaCasa, plano: Plano, d?: { passo: Passo; periodo: 'am' | 'pm' }, usado?: (x: FichaCasa) => boolean,
+): number {
+  const tipo = d ? tipoDoPasso(d.passo) : null
+  const fica = (x: FichaCasa) => !!tipo && !!x.emUso?.includes(tipo)
+  if (fica(a) !== fica(b)) {
+    const principal = plano.marcadas[0]
+    const trata = (x: FichaCasa) => !!principal && (DOR_ATIVOS[principal] ?? []).some((at) => x.papel.includes(at))
+    const [atual, novo] = fica(a) ? [a, b] : [b, a]
+    const troca = trata(novo) && !trata(atual)
+    return (fica(a) ? -1 : 1) * (troca ? -1 : 1)
+  }
+  return ((a.prioridade ?? 1) - (b.prioridade ?? 1)) ||
+    (usado ? Number(usado(a)) - Number(usado(b)) : 0) ||
+    melhor(a, b, plano, d)
 }
 function melhor(a: FichaCasa, b: FichaCasa, plano: Plano, d?: { passo: Passo; periodo: 'am' | 'pm' }): number {
   const pa = pontos(a, plano, d)
@@ -665,14 +683,12 @@ export function decidirCasa(
     const cands = aptas.filter((x) => !finais.has(x.indice) && !soBasicoNao(x) && !opcionalNao(x) && livre(x, d, ignorar) && fazOPapel(x, d.passo, ativoExigido(d), ctx))
     const piores = new Map<number, Motivo>()
     for (const x of cands) { const m = claramentePior(x, d.passo, d.ativo, ctx); if (m) piores.set(x.indice, m) }
-    let boas = cands.filter((x) => !piores.has(x.indice)).sort((a, b) => escolherEntreDela(a, b, ctx.plano, d))
-    // Dois hidratantes em casa: usa os dois (um de manhã, outro à noite) antes de repetir o mesmo.
-    // Estante: só dentro da mesma prioridade (o "tenho" sem marcação não tira o lugar de outro dela).
-    if (tipoDoPasso(d.passo) === 'hidratante') {
-      const usado = (x: FichaCasa) => decisoes.some((y) => y !== ignorar && y.casa?.indice === x.indice)
-      const nivel = (x: FichaCasa) => x.prioridade ?? 1
-      boas = [...boas].sort((a, b) => (nivel(a) - nivel(b)) || (Number(usado(a)) - Number(usado(b))))
-    }
+    // Dois hidratantes em casa: usa os dois (um de manhã, outro à noite) antes de repetir o mesmo
+    // (depois da estabilidade e da prioridade: `escolherEntreDela`).
+    const usado = tipoDoPasso(d.passo) === 'hidratante'
+      ? (x: FichaCasa) => decisoes.some((y) => y !== ignorar && y.casa?.indice === x.indice)
+      : undefined
+    const boas = cands.filter((x) => !piores.has(x.indice)).sort((a, b) => escolherEntreDela(a, b, ctx.plano, d, usado))
     return { boas, cands, piores }
   }
 
@@ -727,23 +743,62 @@ export function decidirCasa(
   //     do que ela já tem). Antes dos olhos/hidratante/protetor do turno.
   const suave = (x: FichaCasa) => x.categoria === 'serum' && !x.soBasico && !fortesDe(x).length &&
     !x.papel.some((a) => ctx.ativosDoPlano.includes(a)) && !decisoes.some((d) => d.casa?.indice === x.indice)
-  for (const per of ['am', 'pm'] as const) {
-    const pode = (x: FichaCasa) => suave(x) && x.papel.every((a) => ATIVOS[a].periodos.includes(per))
-    const x = aptas.filter(pode).sort((a, b) => escolherEntreDela(a, b, ctx.plano))[0]
-    if (!x) continue
+  const passoDoSerum = (x: FichaCasa, dias: Dia[] | null): Passo => {
     const a = x.papel[0]
     const modelo = a ? ATIVOS[a].passoModelo : null
-    const passo: Passo = {
+    return {
       name: modelo?.nome ?? 'Sérum',
       ingredient: modelo?.ingrediente ?? 'Sérum',
       instruction: 'Aplique algumas gotas no rosto todo, depois da limpeza e antes do hidratante.',
       steps: ['Aplique algumas gotas na pele limpa.', 'Espalhe pelo rosto todo.', 'Espere absorver antes do próximo passo.'],
-      color: modelo?.cor ?? '#EDE8FD', waitTime: null, ativo: null, dias: null,
+      color: modelo?.cor ?? '#EDE8FD', waitTime: null, ativo: null, dias,
     }
+  }
+  const inserirSerum = (x: FichaCasa, per: 'am' | 'pm', dias: Dia[] | null) => {
     const fim = decisoes.findIndex((d) => d.periodo === per && ['olhos', 'hidratante', 'protetor'].includes(tipoDoPasso(d.passo)))
     const ultimoDoTurno = decisoes.map((d) => d.periodo).lastIndexOf(per)
     const i = fim >= 0 ? fim : ultimoDoTurno + 1
-    decisoes.splice(i, 0, { passo, periodo: per, ativo: null, casa: x, principal: null, alternativas: [], extra: true })
+    decisoes.splice(i, 0, { passo: passoDoSerum(x, dias), periodo: per, ativo: null, casa: x, principal: null, alternativas: [], extra: true })
+  }
+  for (const per of ['am', 'pm'] as const) {
+    const pode = (x: FichaCasa) => suave(x) && x.papel.every((a) => ATIVOS[a].periodos.includes(per))
+    const x = aptas.filter(pode).sort((a, b) => escolherEntreDela(a, b, ctx.plano))[0]
+    if (x) inserirSerum(x, per, null)
+  }
+
+  // 2c. Estante (09/dez/2026): sérum ou tratamento DELA que ficou sem passo e é compatível com o
+  //     plano entra como mais um sérum do turno (no máximo 2 extras por turno; noite primeiro).
+  //     Se o turno já tem um passo com o mesmo ativo ou um ativo incompatível, entra só nos dias
+  //     em que esse passo não é usado (dias alternados); passo do plano todo dia → não entra no
+  //     turno (o tratamento do plano nunca perde dias). Sem ativo forte; sem lista, não entra.
+  if (ctx.estante) {
+    const ativosDoPassoAqui = (d: DecisaoPasso): AtivoId[] =>
+      d.casa ? [...new Set([...d.casa.papel, ...fortesDe(d.casa)])] : ativosDosCodigos(d.principal?.ativos_principais)
+    const choca = (xs: AtivoId[], b: AtivoId) =>
+      xs.includes(b) || INCOMPATIVEIS.some(([p, q]) => (xs.includes(p) && b === q) || (xs.includes(q) && b === p))
+    const sobra = (x: FichaCasa) => (x.categoria === 'serum' || (x.categoria === 'tratamento' && x.papel.length > 0)) &&
+      !x.soBasico && !fortesDe(x).length && !decisoes.some((d) => d.casa?.indice === x.indice)
+    for (const x of aptas.filter(sobra).sort((a, b) => escolherEntreDela(a, b, ctx.plano))) {
+      // Ativo que a rotina já trata: só no turno desse tratamento, em dias alternados (dois iguais
+      // no mesmo dia não somam resultado).
+      const turnosDoAtivo = new Set(decisoes.filter((d) => (d.casa || d.principal) && ativosDoPassoAqui(d).some((b) => x.papel.includes(b))).map((d) => d.periodo))
+      for (const per of ['pm', 'am'] as const) {
+        if (!x.papel.every((a) => ATIVOS[a].periodos.includes(per))) continue
+        if (turnosDoAtivo.size && !turnosDoAtivo.has(per)) continue
+        const doTurno = decisoes.filter((d) => d.periodo === per)
+        if (doTurno.filter((d) => d.extra && tipoDoPasso(d.passo) === 'tratamento').length >= 2) continue
+        const conflitos = doTurno.filter((d) => (d.casa || d.principal) && ativosDoPassoAqui(d).some((b) => choca(x.papel, b)))
+        let dias: Dia[] | null = null
+        if (conflitos.length) {
+          const ocupados = new Set(conflitos.flatMap((d) => diasDoPasso(d.passo) ?? [...DIAS]))
+          dias = DIAS.filter((d) => !ocupados.has(d))
+          if (!dias.length) continue
+        }
+        inserirSerum(x, per, dias)
+        conferencia.push(`sérum dela sem passo: ${nomeDoProduto(x)} (${per}${dias ? ', ' + dias.join('/') : ''})`)
+        break
+      }
+    }
   }
 
   // 3. Conferência final (regra 7). Tirar um produto de casa de um passo: outro produto de
