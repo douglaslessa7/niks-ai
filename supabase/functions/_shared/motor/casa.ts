@@ -300,7 +300,8 @@ export type TipoMotivo =
   | 'medicamento' | 'reacao' | 'memoria' | 'gravidez' | 'isotretinoina' | 'barreira' | 'rosacea'
   | 'sensivel' | 'forte' | 'pior' | 'repetido' | 'conflito' | 'sem_passo' | 'duplicado'
 
-export interface Motivo { tipo: TipoMotivo; texto: string }
+/** `forte`: aviso forte no lote mesmo sendo um tipo de aviso leve (isotretinoína + retinoide ou peróxido). */
+export interface Motivo { tipo: TipoMotivo; texto: string; forte?: boolean }
 
 /** Cortes de segurança: ela não pode usar → nunca entra. */
 const SEGURANCA: TipoMotivo[] = ['reacao', 'memoria', 'gravidez', 'isotretinoina', 'barreira', 'rosacea', 'sensivel']
@@ -403,12 +404,14 @@ export function corteDeSeguranca(f: FichaCasa, ctx: ContextoCasa): Motivo | null
     if (r) return { tipo: 'gravidez', texto: `Tem ${r}, que a gente evita na gravidez e na amamentação.` }
   }
 
-  // Isotretinoína: nenhum ativo forte (nem remédio com retinoide ou peróxido).
+  // Isotretinoína: nenhum ativo forte (nem remédio com retinoide ou peróxido). Retinoide e
+  // peróxido junto com a isotretinoína levam o aviso FORTE, como na gravidez (09/dez/2026).
   if (ctx.perfil.isotretinoina) {
-    const a = fortesDe(f)[0]
-    if (a) return { tipo: 'isotretinoina', texto: `Tem ${nomeAtivo(a, f)}. Enquanto você toma isotretinoína, só cuidados suaves entram.` }
+    const fortes = fortesDe(f)
+    const a = fortes.find((x) => x === 'retinoide' || x === 'peroxido') ?? fortes[0]
+    if (a) return { tipo: 'isotretinoina', texto: `Tem ${nomeAtivo(a, f)}. Enquanto você toma isotretinoína, só cuidados suaves entram.`, forte: a === 'retinoide' || a === 'peroxido' }
     const r = remedioForte(f)
-    if (r) return { tipo: 'isotretinoina', texto: `Tem ${r}. Enquanto você toma isotretinoína, só cuidados suaves entram.` }
+    if (r) return { tipo: 'isotretinoina', texto: `Tem ${r}. Enquanto você toma isotretinoína, só cuidados suaves entram.`, forte: true }
   }
 
   // Remédio de receita sem contraindicação no perfil: fica a orientação do dermatologista

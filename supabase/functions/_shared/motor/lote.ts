@@ -56,7 +56,7 @@ export function resultadoDoLote(r: ResultadoCasa, fichas: FichaCasa[], total: nu
       // do dermatologista. Se o perfil contraindica, o corte de segurança vem antes (evitaria).
       veredito: seg ? 'evitaria' : remedio ? 'com_ressalva' : 'pode_usar',
       compatibilidade: remedio ? null : seg ? 25 : 80,
-      nivel_aviso: seg ? (FORTE_AVISO.includes(m!.tipo) ? 'forte' : 'leve') : remedio ? 'leve' : 'nenhum',
+      nivel_aviso: seg ? (FORTE_AVISO.includes(m!.tipo) || m!.forte ? 'forte' : 'leve') : remedio ? 'leve' : 'nenhum',
       motivo: m?.texto ?? null,
       motivo_tipo: m?.tipo ?? null,
       avisos: [],

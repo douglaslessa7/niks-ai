@@ -285,7 +285,7 @@ Deno.test('creme reparador que veio como "tratamento" (sem ativo) faz o papel de
 const loteDe = (f: ReturnType<typeof casa>, c: ContextoCasa) => resultadoDoLote(rodar([f], c), [f], f.indice).produtos.find((x) => x.indice === f.indice)!
 const perfilDe = (status: string | null, iso = false) => perfilMotor(null, { pregnancy_status: status, concerns: ['acne'], isotretinoina: iso })
 for (const [rotulo, status, iso] of [['gestante', 'pregnant', false], ['tentante', 'trying', false], ['amamentando', 'breastfeeding', false], ['isotretinoína', null, true]] as const) {
-  Deno.test(`tretinoína no lote de ${rotulo}: evitaria, aviso forte/leve, nunca pode usar`, () => {
+  Deno.test(`tretinoína no lote de ${rotulo}: evitaria, aviso forte, nunca pode usar`, () => {
     const pm = perfilDe(status, iso)
     const c = ctx({ perfil: { ...perfil(), gravida: pm.gravida, isotretinoina: pm.isotretinoina } })
     for (const f of [
@@ -298,7 +298,7 @@ for (const [rotulo, status, iso] of [['gestante', 'pregnant', false], ['tentante
       assertEquals(m?.tipo, iso ? 'isotretinoina' : 'gravidez', `${f.nome}`)
       const l = loteDe(f, c)
       assertEquals(l.veredito, 'evitaria')
-      assertEquals(l.nivel_aviso, iso ? 'leve' : 'forte')
+      assertEquals(l.nivel_aviso, 'forte')
     }
   })
 }
@@ -354,4 +354,20 @@ Deno.test('ácido salicílico de verdade (nome, INCI, BHA) continua barrado na g
     casa('Tônico BHA 2%', { categoria: 'tonico' }),
     casa('Protetor com Salicylic Acid', { categoria: 'serum', inci: ['Aqua', 'Ethylhexyl Salicylate', 'Salicylic Acid'] }),
   ]) assertEquals(motivo(rodar([f], c), f.indice)?.tipo, 'gravidez', f.nome)
+})
+
+Deno.test('isotretinoína: retinoide e peróxido (cosmético ou remédio) com aviso forte; AHA e salicílico com aviso leve', () => {
+  const c = ctx({ perfil: perfil({ isotretinoina: true }) })
+  for (const [nome, extra, nivel] of [
+    ['Sérum Retinol 0,3%', { categoria: 'serum' }, 'forte'],
+    ['Gel Peróxido de Benzoíla 5%', { categoria: 'tratamento' }, 'forte'],
+    ['Differin Gel', { marca: 'Galderma' }, 'forte'],
+    ['Sérum Retinol + Ácido Glicólico', { categoria: 'serum' }, 'forte'],
+    ['Tônico Ácido Glicólico 7%', { categoria: 'tonico' }, 'leve'],
+    ['Sérum Ácido Salicílico 2%', { categoria: 'serum' }, 'leve'],
+  ] as const) {
+    const f = casa(nome, extra)
+    const l = loteDe(f, c)
+    assertEquals([l.veredito, l.nivel_aviso], ['evitaria', nivel], nome)
+  }
 })
