@@ -77,7 +77,7 @@ Com o gravador único ([servidor](servidor-e-funcoes.md#gravador-único-da-minha
 
 **Scan de produto.** Câmera, Share Extension e Action Extension (só iOS). A nota considera só a pele dela; a rotina entra num segundo bloco. Nota estável (no branch `feat/scan-nota-estavel`, ainda não no ar): o mesmo produto com o mesmo perfil volta com a análise guardada por 90 dias. O app ainda não tem como pedir uma análise nova.
 
-**Scan de pele.** Três fotos com giro, uma vez a cada 7 dias. A trava é só no app. Exceções decididas no servidor: poder de scan antecipado, contas de teste e `contas_scan_ilimitado`.
+**Scan de pele.** Três fotos com giro, uma vez a cada 7 dias. A trava é só no app. O preparo (`scan-prep-app`) aparece uma vez na vida; nas análises seguintes, um lembrete antes da câmera ("Antes da sua nova análise": sem maquiagem, luz natural, sem óculos, cabelo preso; PROPOSTO). No Progresso, o cartão "Próximo scan" vira o botão "Nova análise do rosto" quando liberado (branch `feat/nova-analise-rosto`). Todas as telas e funções leem a análise mais recente (`skin_scans` por `created_at` desc; conferido em 09/dez/2026); a rotina ideal só é refeita no primeiro scan dentro do app. Exceções decididas no servidor: poder de scan antecipado, contas de teste e `contas_scan_ilimitado`.
 
 **SOS espinha.** Foto, orientação com os produtos dela, conversa de acompanhamento. 5 por dia. Aviso de dermatologista desligado.
 
