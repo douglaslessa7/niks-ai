@@ -9,6 +9,12 @@
 import { listarMinhaRotina, avisoDoProduto, peleParaAviso, type RefProduto } from './minhaRotina';
 import { temRetinoide } from './avisoProduto';
 
+const AVISO_FASE: Record<string, string> = {
+  pregnant: 'Não é indicado na gestação. Confirme com seu obstetra antes de usar.',
+  trying: 'Não é indicado para quem está tentando engravidar. Confirme com seu médico antes de usar.',
+  breastfeeding: 'Não é indicado na amamentação. Confirme com seu médico antes de usar.',
+};
+
 export type PassoComCuidado = { nome: string; texto: string };
 
 export async function conferirRotinaComPerfil(userId: string): Promise<PassoComCuidado[]> {
@@ -26,7 +32,8 @@ export async function conferirRotinaComPerfil(userId: string): Promise<PassoComC
       if (aviso?.nivel === 'forte') texto = aviso.texto;
     } else if (pele.pregnancyStatus && ['pregnant', 'trying', 'breastfeeding'].includes(pele.pregnancyStatus)
       && temRetinoide([p.nome, p.ingrediente].filter(Boolean).join(' '))) {
-      texto = 'Não é indicado na gestação. Confirme com seu obstetra antes de usar.';
+      // Texto conforme o status dela (PROPOSTO, 09/dez/2026).
+      texto = AVISO_FASE[pele.pregnancyStatus];
     }
     if (texto) { vistos.add(nome); fora.push({ nome, texto }); }
   }

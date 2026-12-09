@@ -1968,5 +1968,7 @@
   "Sua rotina já está em dia": "Your routine is already up to date",
   "Com o que você tem hoje, a melhor rotina é a que você já usa.": "With what you have today, the best routine is the one you already use.",
   "Usamos {{usados}} dos seus {{total}} produtos.": "We used {{usados}} of your {{total}} products.",
-  "Não achamos na sua estante produtos que sirvam para uma rotina. Sua rotina atual não foi alterada.": "We didn't find products on your shelf that work for a routine. Your current routine hasn't changed."
+  "Não achamos na sua estante produtos que sirvam para uma rotina. Sua rotina atual não foi alterada.": "We didn't find products on your shelf that work for a routine. Your current routine hasn't changed.",
+  "Não é indicado para quem está tentando engravidar. Confirme com seu médico antes de usar.": "Not recommended if you're trying to get pregnant. Check with your doctor before using it.",
+  "Não é indicado na amamentação. Confirme com seu médico antes de usar.": "Not recommended while breastfeeding. Check with your doctor before using it."
 }
