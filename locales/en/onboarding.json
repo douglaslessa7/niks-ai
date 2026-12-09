@@ -1968,5 +1968,10 @@
   "Sua rotina já está em dia": "Your routine is already up to date",
   "Com o que você tem hoje, a melhor rotina é a que você já usa.": "With what you have today, the best routine is the one you already use.",
   "Usamos {{usados}} dos seus {{total}} produtos.": "We used {{usados}} of your {{total}} products.",
-  "Não achamos na sua estante produtos que sirvam para uma rotina. Sua rotina atual não foi alterada.": "We didn't find products on your shelf that work for a routine. Your current routine hasn't changed."
+  "Não achamos na sua estante produtos que sirvam para uma rotina. Sua rotina atual não foi alterada.": "We didn't find products on your shelf that work for a routine. Your current routine hasn't changed.",
+  "Refazer minha rotina": "Redo my routine",
+  "Montar minha rotina com o que eu tenho": "Build my routine with what I have",
+  "Como você quer montar?": "How do you want to build it?",
+  "Usar o que já está na estante": "Use what's already on my shelf",
+  "Fotografar mais produtos": "Photograph more products"
 }

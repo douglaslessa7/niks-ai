@@ -56,7 +56,7 @@ Ligado no servidor (`grupos_config.convidada_ligada`). A convidada entra com o c
 
 **Rotina.** A ideal (`protocolos`) é só leitura e nasce na compra, é refeita uma vez no primeiro scan dentro do app e quando a aba abre sem rotina. A Minha rotina (`minha_rotina_passos`) é a que ela edita. A sessão vai de `/skincare` a `/skincare-sessao`, check-in e carta ou pontos. Horários só se editam no Perfil. O banco tira contraindicações antes de gravar (ver [servidor](servidor-e-funcoes.md#trava-de-contraindicação)).
 
-**Lote.** Monta a rotina com até 7 produtos de casa, um lote por dia. Entradas: primeira opção do chat, tutorial da Rotina e atalho do guia. Só a frente do produto.
+**Lote.** Monta a rotina com até 7 produtos de casa, um lote por dia. Entradas: primeira opção do chat, tutorial da Rotina, atalho do guia e os botões "Refazer minha rotina" (Rotina) e "Montar minha rotina com o que eu tenho" (Estante) (`MontarComOQueTenho`, branch `feat/botao-montar-rotina`). Com o S2 no ar e conta do gravador, o botão oferece antes "Usar o que já está na estante", que volta como proposta (`rotina-proposta`). Só a frente do produto.
 
 Com o gravador único ([servidor](servidor-e-funcoes.md#gravador-único-da-minha-rotina); no branch `feat/rotina-gravador-unico`, ainda não publicado):
 

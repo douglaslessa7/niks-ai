@@ -26,6 +26,7 @@ import Shelf, { type ShelfHandle } from '../../../components/product/Shelf';
 import { seMudou } from '../../../lib/seMudou';
 import DetalheProduto from '../../../components/product/DetalheProduto';
 import ProdutoEstanteOverlay, { type RetanguloOrigem } from '../../../components/product/ProdutoEstanteOverlay';
+import MontarComOQueTenho from '../../../components/rotina/MontarComOQueTenho';
 import { ShelfAddButton, ShelfRemoveLink, confirmShelfRemove } from '../../../components/product/ShelfStatus';
 import { getUserId, peekUserId } from '../../../lib/currentUser';
 import { dadoPronto, fonteImagem, revalidar, sincronizar } from '../../../lib/produtosTela';
@@ -1008,6 +1009,9 @@ export default function RecomendacaoProdutos() {
 
               {/* Os produtos mudaram: o que e por quê (01/dez/2026). */}
               <AvisoTrocaProdutos />
+
+              {/* "Montar minha rotina com o que eu tenho" (item 2 da build 1.68). */}
+              {!editing && colState === 'ready' && <View style={{ paddingHorizontal: 18 }}><MontarComOQueTenho onde="estante" /></View>}
 
               {/* Recomendados pra você */}
               {state === 'generating' && (
