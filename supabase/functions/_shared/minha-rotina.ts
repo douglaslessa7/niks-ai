@@ -89,6 +89,13 @@ function equivalente(novo: any, velho: PassoMinha, en = false): boolean {
   return true // limpeza/hidratante/protetor sem ativo: mesma categoria basta
 }
 
+/** Esta conta grava pela `aplicar_rotina`? (chave `rotina_config.gravador`; erro = não). */
+export async function usaGravadorUnico(supabase: any, userId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('usa_gravador_unico', { p_uid: userId })
+  if (error) { console.warn('usa_gravador_unico', error.message); return false }
+  return data === true
+}
+
 /** Revisão atual da Minha rotina (`rotina_estado`): leia ANTES de `lerMinhaRotina` e passe para `gravarMudanca`. */
 export async function lerRevisao(supabase: any, userId: string): Promise<number | null> {
   const { data } = await supabase.from('rotina_estado').select('revisao').eq('user_id', userId).maybeSingle()
@@ -170,5 +177,57 @@ export async function gravarMudanca(
     gravados: pedidos.filter((p) => !fora.has(p.nome)),
     barrados,
     semProduto: (r.sem_produto ?? []).map((b) => ({ nome: String(b.nome ?? '') })),
+  }
+}
+
+/**
+ * CAMINHO DE ANTES (conta fora da chave `rotina_config.gravador`): grava direto, sem transação.
+ * Grava na Minha rotina o resultado de `applyProposal` sobre `lerMinhaRotina`, só no
+ * período da mudança: apaga o que saiu, cria o que entrou (origem 'chat') e renumera.
+ * Passo criado vem sem produto — exceto na troca do período inteiro, em que herda o
+ * produto (e o aviso) de um passo antigo equivalente.
+ */
+export async function gravarMudancaDireta(
+  supabase: any, userId: string,
+  antes: { rotina_am: PassoMinha[]; rotina_pm: PassoMinha[] },
+  depois: { rotina_am: any[]; rotina_pm: any[] },
+  changes: { period: 'am' | 'pm'; action?: string; ingredient: string; schedule_days?: string[] | null },
+  en = false,
+): Promise<void> {
+  const per = changes.period
+  const velhos = per === 'am' ? antes.rotina_am : antes.rotina_pm
+  const novos = per === 'am' ? depois.rotina_am : depois.rotina_pm
+  const ficam = new Set(novos.map((s) => s._rowId).filter(Boolean))
+
+  const sair = velhos.filter((s) => s._rowId && !ficam.has(s._rowId)).map((s) => s._rowId!)
+  if (sair.length) {
+    const { error } = await supabase.from('minha_rotina_passos').delete().in('id', sair).eq('user_id', userId)
+    if (error) throw error
+  }
+
+  const agora = new Date().toISOString()
+  const herdaveis = changes.action === 'replace_period' ? [...velhos] : []
+  for (let i = 0; i < novos.length; i++) {
+    const s = novos[i]
+    if (s._rowId) {
+      const { error } = await supabase.from('minha_rotina_passos').update({ ordem: i + 1, updated_at: agora }).eq('id', s._rowId).eq('user_id', userId)
+      if (error) throw error
+    } else {
+      const k = herdaveis.findIndex((v) => v._colecao && equivalente(s, v, en))
+      const herda = k >= 0 ? herdaveis.splice(k, 1)[0] : null
+      const aviso = herda?._aviso as { nivel: string; texto: string | null } | undefined
+      const { error } = await supabase.from('minha_rotina_passos').insert({
+        user_id: userId, periodo: per, ordem: i + 1,
+        nome: s.name ?? null,
+        ingrediente: (s._raw?.ingredient ?? changes.ingredient) || null,
+        instrucao: s.instruction ?? null,
+        dias: diasApp(s._raw ? s._raw.schedule_days : changes.schedule_days),
+        origem: 'chat',
+        colecao_item_id: herda?._colecao ?? null,
+        aviso_nivel: herda && aviso ? aviso.nivel : 'nenhum',
+        aviso_texto: herda && aviso ? aviso.texto : null,
+      })
+      if (error) throw error
+    }
   }
 }

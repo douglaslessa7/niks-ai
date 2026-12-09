@@ -67,11 +67,14 @@ chat e edição manual ──► aplicar_rotina, como mudança sobre a versão a
   - O que é provisório é só a leitura da estante para a ficha, que a etapa 2 troca pela ficha em cache.
   - Sem o INCI, o item da estante entra pelos ativos do nome e da categoria, e nunca como tratamento forte.
 - Como ficou no código:
-  - `fichasDaEstante` em `montar-rotina-com-produtos/v2.ts` lê até 60 itens "Tenho", com a lista da tabela de ingredientes e sem busca na web;
+  - `fichasDaEstante` em `montar-rotina-com-produtos/v2.ts` lê até 60 itens "Tenho" **marcados por ela** (`marcado_em`: toque em "Tenho em casa" ou "Já comprei", ou foto de lote ou do pós-compra), com a lista da tabela de ingredientes e sem busca na web;
+  - o "tenho" automático (produto posto num passo, scan pedido por um passo, migration de out/2026) não entra. Hoje são 15.836 de 20.905 itens;
   - a preservação dos passos `usuaria` e `chat` e a proposta ficam no banco (`rotina_com_preservados` e `aplicar_rotina`), e valem também para o lote antigo;
   - a adoção de ativo forte (`planoComCasa`) continua olhando só as fotos do lote.
 - Geração sob demanda e primeiro scan passam pela `aplicar_rotina` através de `criar_minha_rotina` e `montar_minha_rotina_v2`, com origem `criar` ou `geracao`. As duas não se distinguem na origem.
 - Edição manual pelo app continua direta (sobe a revisão) até a etapa 5.
+- Chave `rotina_config.gravador` (entra com `contas`, lista vazia). Teste em produção com uma conta interna antes de `todas`.
+- Build antiga: o lote aplica direto. A proposta só vale na build que a mostra (`aceita_proposta`).
 
 ### Etapa 2: ficha única (estimativa: 4 a 6 dias, mais o tempo da busca)
 

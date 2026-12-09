@@ -25,15 +25,387 @@
 --      fila da compra em `rotina_lotes.base_em`). Sem rotina ainda: aplica direto.
 --   7. `aplicar_proposta`: ela aplica uma proposta pelo app.
 --   8. v0: retrato de todas as Minhas rotinas que existem hoje.
+--   9. Chave `rotina_config.gravador` ('desligado' | 'contas' | 'todas'): a migration entra com
+--      'contas' e a lista VAZIA — ninguém muda de comportamento até a chave ser virada. Quem não
+--      está liberada segue pelas funções de antes, guardadas aqui como `*_antiga` (corpo idêntico
+--      ao do banco em 09/12/2026). O retrato (v0), o estado e a revisão valem para todas.
+--  10. Build antiga não sabe mostrar proposta: o lote só vira proposta quando o app avisa que
+--      sabe (`rotina_lotes.aceita_proposta`, mandado pela build nova). Sem isso, aplica direto.
+--  11. `recusar_proposta`: "Manter a atual" na tela do lote (registra a recusa).
+--  12. `colecao_produtos.marcado_em`: quando ELA disse que tem (toque em "Tenho em casa"/"Já
+--      comprei" na build nova, ou foto do lote/pós-compra). O paliativo do lote só usa esses.
+--      As fotos de lote de hoje ganham a data de criação; o resto fica sem marca.
 --
 -- Edição manual pelo app (PassoSheet, adicionar do scan, adicionar da ideal, reordenar) continua
 -- gravando direto, como na build no ar; o gatilho `minha_rotina_edicao` sobe a revisão, e é isso
 -- que faz o lote e o chat perceberem que ela mexeu.
 --
--- Volta (manual, se precisar): reaplicar as definições anteriores das quatro funções
--- (20261009150000 / 20261212120000 / 20261215120000 / 20261231160000) e
--- `drop trigger minha_rotina_edicao on public.minha_rotina_passos`. As tabelas novas podem ficar.
+-- Volta: (1) instantânea — `update rotina_config set gravador = 'desligado' where id = 1`;
+-- (2) completa — supabase/rollback/20261231170000_rotina_gravador_unico_volta.sql (as quatro
+-- funções de antes, sem o gatilho de edição; tabelas e linhas novas ficam, sem uso).
 -- ─────────────────────────────────────────────────────────────────────────────
+
+-- ── 0. Chave do gravador único ────────────────────────────────────────────────
+create table if not exists public.rotina_config (
+  id        int primary key check (id = 1),
+  gravador  text not null default 'contas' check (gravador in ('desligado', 'contas', 'todas')),
+  contas    uuid[] not null default '{}'
+);
+insert into public.rotina_config (id) values (1) on conflict (id) do nothing;
+alter table public.rotina_config enable row level security;
+revoke all on public.rotina_config from anon, authenticated;
+
+create or replace function public.usa_gravador_unico(p_uid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce((select case c.gravador when 'todas' then true
+                                          when 'contas' then p_uid = any(c.contas)
+                                          else false end
+                     from public.rotina_config c where c.id = 1), false)
+     and p_uid is not null;
+$$;
+
+-- As funções de antes, intactas, para quem não está liberada.
+CREATE OR REPLACE FUNCTION public.criar_minha_rotina_antiga()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  uid uuid := auth.uid();
+  am jsonb;
+  pm jsonb;
+  sem_retinoide boolean;
+  n integer := 0;
+begin
+  if uid is null then
+    raise exception 'sem sessão';
+  end if;
+
+  perform 1 from public.users where id = uid for update;
+  if exists (select 1 from public.users where id = uid and minha_rotina_criada_em is not null) then
+    return 0;
+  end if;
+
+  select coalesce(u.pregnancy_status, '') in ('pregnant', 'breastfeeding', 'trying')
+    into sem_retinoide
+    from public.users u where u.id = uid;
+
+  select coalesce(p.rotina_am, '[]'::jsonb), coalesce(p.rotina_pm, '[]'::jsonb)
+    into am, pm
+    from public.protocolos p
+   where p.user_id = uid
+   order by p.updated_at desc
+   limit 1;
+
+  if not found or (jsonb_array_length(am) = 0 and jsonb_array_length(pm) = 0) then
+    return -1;
+  end if;
+
+  insert into public.minha_rotina_passos
+    (user_id, periodo, ordem, nome, ingrediente, instrucao, como_usar, tempo_espera, cor, dias, origem, passo_ideal)
+  select uid, f.per,
+         row_number() over (partition by f.per order by f.o)::int,
+         coalesce(nullif(trim(f.e->>'name'), ''), 'Passo'),
+         f.e->>'ingredient',
+         f.e->>'instruction',
+         case when jsonb_typeof(f.e->'steps') = 'array' then f.e->'steps' else null end,
+         f.e->>'waitTime',
+         f.e->>'color',
+         public.dias_do_ingrediente(f.e->>'ingredient'),
+         'ideal',
+         jsonb_build_object('periodo', f.per, 'indice', f.o - 1, 'id', f.e->'id', 'nome', f.e->>'name')
+    from (
+      select s.*
+        from (
+          select 'am'::text as per, t.e, t.o from jsonb_array_elements(am) with ordinality as t(e, o)
+          union all
+          select 'pm'::text as per, t.e, t.o from jsonb_array_elements(pm) with ordinality as t(e, o)
+        ) s
+       where jsonb_typeof(s.e) = 'object'
+         and not (coalesce(sem_retinoide, false)
+                  and public.passo_tem_retinoide(s.e->>'name', s.e->>'ingredient'))
+    ) f;
+  get diagnostics n = row_count;
+
+  update public.users set minha_rotina_criada_em = now() where id = uid;
+  return n;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.montar_minha_rotina_v2_antiga(p_uid uuid, p_passos jsonb, p_substituir boolean DEFAULT false)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  ja boolean;
+  n integer := 0;
+  e jsonb;
+  col uuid;
+  alvo uuid;
+  ids uuid[];
+  ordem_am integer := 0;
+  ordem_pm integer := 0;
+  ord integer;
+  dias text[];
+begin
+  if p_uid is null or p_passos is null or jsonb_typeof(p_passos) <> 'array' then
+    raise exception 'entrada inválida';
+  end if;
+
+  perform 1 from public.users where id = p_uid for update;
+  if not found then return -1; end if;
+  select minha_rotina_criada_em is not null into ja from public.users where id = p_uid;
+
+  if ja and p_substituir then
+    if not exists (select 1 from public.motor_config c where c.id = 1 and p_uid = any(c.contas)) then
+      raise exception 'substituir só vale para contas de motor_config.contas';
+    end if;
+    if not exists (select 1 from public.minha_rotina_backup b
+                    where b.user_id = p_uid and b.criado_em > now() - interval '24 hours') then
+      raise exception 'sem backup recente da Minha rotina';
+    end if;
+    select array_agg(m.id) into ids from public.minha_rotina_passos m where m.user_id = p_uid;
+    if ids is not null then
+      delete from public.minha_rotina_passos where id = any(ids);
+    end if;
+    ja := false;
+  end if;
+
+  for e in select x from jsonb_array_elements(p_passos) as t(x) loop
+    if jsonb_typeof(e) <> 'object' or (e->>'periodo') not in ('am', 'pm') then continue; end if;
+    dias := case when jsonb_typeof(e->'dias') = 'array' and jsonb_array_length(e->'dias') between 1 and 6
+                 then array(select jsonb_array_elements_text(e->'dias')) else null end;
+
+    if not ja then
+      if e->>'periodo' = 'am' then ordem_am := ordem_am + 1; ord := ordem_am;
+      else ordem_pm := ordem_pm + 1; ord := ordem_pm; end if;
+      col := public.motor_item_estante(p_uid, e->'produto');
+      insert into public.minha_rotina_passos
+        (user_id, periodo, ordem, nome, ingrediente, instrucao, como_usar, tempo_espera, cor, dias,
+         origem, passo_ideal, colecao_item_id)
+      values
+        (p_uid, e->>'periodo', ord, coalesce(nullif(trim(e->>'nome'), ''), 'Passo'),
+         e->>'ingrediente', e->>'instrucao',
+         case when jsonb_typeof(e->'como_usar') = 'array' then e->'como_usar' else null end,
+         e->>'tempo_espera', e->>'cor', dias, 'ideal',
+         case when jsonb_typeof(e->'passo_ideal') = 'object' then e->'passo_ideal' else null end,
+         col);
+      n := n + 1;
+    else
+      alvo := null;
+      select m.id into alvo
+        from public.minha_rotina_passos m
+       where m.user_id = p_uid
+         and m.periodo = e->>'periodo'
+         and m.colecao_item_id is null and m.product_scan_id is null and m.produto_catalogo_id is null
+         and ((m.passo_ideal->>'indice') = (e->'passo_ideal'->>'indice')
+              or lower(trim(coalesce(m.nome, ''))) = lower(trim(coalesce(e->>'nome', ''))))
+       order by ((m.passo_ideal->>'indice') = (e->'passo_ideal'->>'indice')) desc nulls last, m.ordem
+       limit 1;
+      if alvo is not null then
+        col := public.motor_item_estante(p_uid, e->'produto');
+        if col is not null then
+          update public.minha_rotina_passos set colecao_item_id = col, updated_at = now() where id = alvo;
+          n := n + 1;
+        end if;
+      end if;
+    end if;
+  end loop;
+
+  if not ja then
+    update public.users set minha_rotina_criada_em = now() where id = p_uid;
+  end if;
+  return n;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.aplicar_lote_rotina_v2_antiga(p_lote uuid, p_passos jsonb)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  dona uuid;
+  ids uuid[];
+  b_passos jsonb;
+  b_proto jsonb;
+  b_rec jsonb;
+  b_criada timestamptz;
+  n integer;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'só o service role';
+  end if;
+  if p_passos is null or jsonb_typeof(p_passos) <> 'array' then
+    raise exception 'entrada inválida';
+  end if;
+
+  select l.user_id into dona
+    from public.rotina_lotes l
+   where l.id = p_lote and l.status = 'processando'
+   for update;
+  if dona is null then
+    raise exception 'lote não encontrado ou não está processando';
+  end if;
+
+  -- Rotina montada vazia: não apaga a rotina atual.
+  if jsonb_array_length(p_passos) = 0 then
+    return 0;
+  end if;
+
+  perform 1 from public.users where id = dona for update;
+
+  -- Cópia da rotina atual (passos inteiros, rotina ideal, recomendação) antes de apagar.
+  select coalesce(jsonb_agg(to_jsonb(m) order by m.periodo, m.ordem), '[]'::jsonb), array_agg(m.id)
+    into b_passos, ids
+    from public.minha_rotina_passos m
+   where m.user_id = dona;
+  select to_jsonb(p) into b_proto from public.protocolos p where p.user_id = dona order by p.updated_at desc limit 1;
+  select to_jsonb(r) into b_rec from public.recomendacoes_produtos r where r.user_id = dona;
+  select u.minha_rotina_criada_em into b_criada from public.users u where u.id = dona;
+  insert into public.minha_rotina_backup (user_id, motivo, passos, protocolo, recomendacao, minha_rotina_criada_em)
+  values (dona, 'lote:' || p_lote::text, b_passos, b_proto, b_rec, b_criada);
+
+  if ids is not null then
+    delete from public.minha_rotina_passos where id = any(ids);
+  end if;
+
+  -- Sem Minha rotina → montar_minha_rotina_v2 cria a rotina inteira, já com produto,
+  -- e marca minha_rotina_criada_em = now().
+  update public.users set minha_rotina_criada_em = null where id = dona;
+  n := public.montar_minha_rotina_v2(dona, p_passos, false);
+  if n is null or n < 0 then
+    raise exception 'montar_minha_rotina_v2 falhou (%)', n;
+  end if;
+
+  -- Os passos vieram do lote (mesma origem do lote antigo).
+  update public.minha_rotina_passos set origem = 'ia_produtos' where user_id = dona;
+  update public.rotina_lotes set aplicado_em = now() where id = p_lote;
+  return n;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.aplicar_lote_rotina_antiga(p_lote uuid)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  uid uuid := auth.uid();
+  dona uuid;
+  r jsonb;
+  n integer := 0;
+  extra integer := 0;
+  sem_retinoide boolean;
+  ideal_am jsonb;
+  ideal_pm jsonb;
+begin
+  select l.user_id, l.resultado into dona, r
+    from public.rotina_lotes l
+   where l.id = p_lote and l.status in ('processando', 'pronto')
+   for update;
+  if dona is null or r is null then
+    raise exception 'lote não encontrado ou sem resultado';
+  end if;
+  if uid is null then
+    if coalesce(auth.role(), '') <> 'service_role' then
+      raise exception 'sem sessão';
+    end if;
+    uid := dona;
+  elsif uid <> dona then
+    raise exception 'lote de outra usuária';
+  end if;
+
+  -- Rotina montada vazia (nenhum produto serviu): não apaga a rotina atual.
+  if coalesce(jsonb_array_length(r->'rotina'->'am'), 0) + coalesce(jsonb_array_length(r->'rotina'->'pm'), 0) = 0 then
+    return 0;
+  end if;
+
+  delete from public.minha_rotina_passos where user_id = uid;
+
+  insert into public.minha_rotina_passos
+    (user_id, periodo, ordem, nome, instrucao, dias, origem, colecao_item_id, aviso_nivel, aviso_texto)
+  select uid, s.per, s.o::int,
+         nullif(trim(s.e->>'passo'), ''),
+         s.e->>'instrucao',
+         case when jsonb_typeof(s.e->'dias') = 'array' and jsonb_array_length(s.e->'dias') > 0
+              then array(select jsonb_array_elements_text(s.e->'dias')) else null end,
+         'ia_produtos',
+         (prod->>'colecao_item_id')::uuid,
+         case when prod->>'nivel_aviso' in ('leve', 'forte') then prod->>'nivel_aviso' else 'nenhum' end,
+         case when prod->>'nivel_aviso' in ('leve', 'forte') then prod->>'motivo' else null end
+    from (
+      select 'am'::text as per, t.e, t.o from jsonb_array_elements(coalesce(r->'rotina'->'am', '[]'::jsonb)) with ordinality as t(e, o)
+      union all
+      select 'pm'::text as per, t.e, t.o from jsonb_array_elements(coalesce(r->'rotina'->'pm', '[]'::jsonb)) with ordinality as t(e, o)
+    ) s
+    left join lateral (
+      select p from jsonb_array_elements(coalesce(r->'produtos', '[]'::jsonb)) p
+       where (p->>'indice')::int = (s.e->>'produto_indice')::int
+       limit 1
+    ) pp(prod) on true;
+  get diagnostics n = row_count;
+
+  -- Período que o lote deixou vazio: completa com a rotina ideal mais recente
+  -- (mesma regra do criar_minha_rotina, inclusive sem retinoide para gestante/tentante/amamentando).
+  select coalesce(u.pregnancy_status, '') in ('pregnant', 'breastfeeding', 'trying')
+    into sem_retinoide
+    from public.users u where u.id = uid;
+
+  select coalesce(p.rotina_am, '[]'::jsonb), coalesce(p.rotina_pm, '[]'::jsonb)
+    into ideal_am, ideal_pm
+    from public.protocolos p
+   where p.user_id = uid
+   order by p.updated_at desc
+   limit 1;
+
+  if found then
+    insert into public.minha_rotina_passos
+      (user_id, periodo, ordem, nome, ingrediente, instrucao, como_usar, tempo_espera, cor, dias, origem, passo_ideal)
+    select uid, f.per,
+           row_number() over (partition by f.per order by f.o)::int,
+           coalesce(nullif(trim(f.e->>'name'), ''), 'Passo'),
+           f.e->>'ingredient',
+           f.e->>'instruction',
+           case when jsonb_typeof(f.e->'steps') = 'array' then f.e->'steps' else null end,
+           f.e->>'waitTime',
+           f.e->>'color',
+           public.dias_do_ingrediente(f.e->>'ingredient'),
+           'ideal',
+           jsonb_build_object('periodo', f.per, 'indice', f.o - 1, 'id', f.e->'id', 'nome', f.e->>'name')
+      from (
+        select s.*
+          from (
+            select 'am'::text as per, t.e, t.o from jsonb_array_elements(ideal_am) with ordinality as t(e, o)
+             where not exists (select 1 from public.minha_rotina_passos m where m.user_id = uid and m.periodo = 'am')
+            union all
+            select 'pm'::text as per, t.e, t.o from jsonb_array_elements(ideal_pm) with ordinality as t(e, o)
+             where not exists (select 1 from public.minha_rotina_passos m where m.user_id = uid and m.periodo = 'pm')
+          ) s
+         where jsonb_typeof(s.e) = 'object'
+           and not (coalesce(sem_retinoide, false)
+                    and public.passo_tem_retinoide(s.e->>'name', s.e->>'ingredient'))
+      ) f;
+    get diagnostics extra = row_count;
+    n := n + extra;
+  end if;
+
+  -- A cópia da ideal (criar_minha_rotina) não pode recriar por cima depois.
+  update public.users set minha_rotina_criada_em = coalesce(minha_rotina_criada_em, now()) where id = uid;
+  update public.rotina_lotes set aplicado_em = now() where id = p_lote;
+  return n;
+end;
+$function$;
 
 -- ── 1. Estado e versões ───────────────────────────────────────────────────────
 create table if not exists public.rotina_estado (
@@ -72,8 +444,15 @@ revoke insert, update, delete on public.rotina_versoes from anon, authenticated;
 
 -- Lote: base para "a rotina mudou depois?" e o que aconteceu com a rotina.
 alter table public.rotina_lotes add column if not exists base_em timestamptz;      -- fila da compra: quando ela fotografou
-alter table public.rotina_lotes add column if not exists rotina_status text;       -- aplicada | proposta | igual | vazia
+alter table public.rotina_lotes add column if not exists rotina_status text;       -- aplicada | proposta | recusada | igual | vazia
 alter table public.rotina_lotes add column if not exists versao_id uuid;
+alter table public.rotina_lotes add column if not exists aceita_proposta boolean not null default false; -- build nova
+
+-- Estante: quando ELA disse que tem. Fotos de lote e do pós-compra contam desde a criação.
+alter table public.colecao_produtos add column if not exists marcado_em timestamptz;
+update public.colecao_produtos c set marcado_em = c.created_at
+  from public.product_scans ps
+ where ps.id = c.product_scan_id and ps.client_scan_id like 'lote:%' and c.marcado_em is null;
 
 -- ── 2. Retrato da rotina ──────────────────────────────────────────────────────
 create or replace function public.rotina_retrato(p_uid uuid)
@@ -103,16 +482,22 @@ set search_path = public
 as $$
 declare
   uid uuid := coalesce(new.user_id, old.user_id);
+  quem text;
 begin
   if coalesce(current_setting('niks.gravador', true), '') = 'on' then
     return null;
   end if;
-  -- Conta sendo apagada (cascata): não recria o estado.
+  -- Pelo app ('edicao') ou por uma gravação do sistema fora da aplicar_rotina ('sistema':
+  -- funções de antes, para quem ainda não está liberada). Conta sendo apagada (cascata): não
+  -- recria o estado.
+  quem := case when coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'role', '') = 'authenticated'
+               then 'edicao' else 'sistema' end;
   insert into public.rotina_estado as e (user_id, revisao, alterada_em, alterada_por, mudanca_em, editada_em)
-  select uid, 1, now(), 'edicao', now(), now()
+  select uid, 1, now(), quem, now(), case when quem = 'edicao' then now() end
    where exists (select 1 from public.users u where u.id = uid)
   on conflict (user_id) do update
-     set revisao = e.revisao + 1, alterada_em = now(), alterada_por = 'edicao', mudanca_em = now(), editada_em = now();
+     set revisao = e.revisao + 1, alterada_em = now(), alterada_por = quem, mudanca_em = now(),
+         editada_em = case when quem = 'edicao' then now() else e.editada_em end;
   return null;
 end;
 $$;
@@ -486,6 +871,9 @@ begin
   if uid is null then
     raise exception 'sem sessão';
   end if;
+  if not public.usa_gravador_unico(uid) then
+    return public.criar_minha_rotina_antiga();
+  end if;
 
   perform 1 from public.users where id = uid for update;
   if exists (select 1 from public.users where id = uid and minha_rotina_criada_em is not null) then
@@ -530,6 +918,9 @@ declare
 begin
   if p_uid is null or p_passos is null or jsonb_typeof(p_passos) <> 'array' then
     raise exception 'entrada inválida';
+  end if;
+  if not public.usa_gravador_unico(p_uid) then
+    return public.montar_minha_rotina_v2_antiga(p_uid, p_passos, p_substituir);
   end if;
 
   perform 1 from public.users where id = p_uid for update;
@@ -603,12 +994,16 @@ declare
   r jsonb;
   l_criado timestamptz;
   l_base timestamptz;
+  l_aceita boolean;
   lista jsonb;
   faltam text[] := '{}';
   ideal jsonb;
   res jsonb;
 begin
-  select l.user_id, l.resultado, l.criado_em, l.base_em into dona, r, l_criado, l_base
+  if not public.usa_gravador_unico((select l.user_id from public.rotina_lotes l where l.id = p_lote)) then
+    return public.aplicar_lote_rotina_antiga(p_lote);
+  end if;
+  select l.user_id, l.resultado, l.criado_em, l.base_em, l.aceita_proposta into dona, r, l_criado, l_base, l_aceita
     from public.rotina_lotes l
    where l.id = p_lote and l.status in ('processando', 'pronto')
    for update;
@@ -661,8 +1056,10 @@ begin
   end if;
 
   lista := public.rotina_com_preservados(uid, lista);
+  -- Build antiga não mostra proposta: aplica direto, como antes (com os passos dela preservados).
   res := public.aplicar_rotina(uid, lista, case when l_base is not null then 'compra' else 'lote_antigo' end,
-                               null, coalesce(l_base, l_criado), 'propor', jsonb_build_object('lote', p_lote));
+                               null, coalesce(l_base, l_criado), case when l_aceita then 'propor' else 'aplicar' end,
+                               jsonb_build_object('lote', p_lote));
 
   update public.rotina_lotes
      set rotina_status = res->>'status',
@@ -687,6 +1084,7 @@ declare
   dona uuid;
   l_criado timestamptz;
   l_base timestamptz;
+  l_aceita boolean;
   b_passos jsonb;
   b_proto jsonb;
   b_rec jsonb;
@@ -700,8 +1098,11 @@ begin
   if p_passos is null or jsonb_typeof(p_passos) <> 'array' then
     raise exception 'entrada inválida';
   end if;
+  if not public.usa_gravador_unico((select l.user_id from public.rotina_lotes l where l.id = p_lote)) then
+    return public.aplicar_lote_rotina_v2_antiga(p_lote, p_passos);
+  end if;
 
-  select l.user_id, l.criado_em, l.base_em into dona, l_criado, l_base
+  select l.user_id, l.criado_em, l.base_em, l.aceita_proposta into dona, l_criado, l_base, l_aceita
     from public.rotina_lotes l
    where l.id = p_lote and l.status = 'processando'
    for update;
@@ -727,8 +1128,10 @@ begin
   values (dona, 'lote:' || p_lote::text, b_passos, b_proto, b_rec, b_criada);
 
   lista := public.rotina_com_preservados(dona, public.passos_do_motor(dona, p_passos, 'ia_produtos'));
+  -- Build antiga não mostra proposta: aplica direto, como antes (com os passos dela preservados).
   res := public.aplicar_rotina(dona, lista, case when l_base is not null then 'compra' else 'lote' end,
-                               null, coalesce(l_base, l_criado), 'propor', jsonb_build_object('lote', p_lote));
+                               null, coalesce(l_base, l_criado), case when l_aceita then 'propor' else 'aplicar' end,
+                               jsonb_build_object('lote', p_lote));
 
   update public.rotina_lotes
      set rotina_status = res->>'status',
@@ -772,6 +1175,31 @@ begin
 end;
 $$;
 
+-- "Manter a atual": ela recusa a proposta (a rotina não muda; a recusa fica registrada).
+create or replace function public.recusar_proposta(p_versao uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  v public.rotina_versoes;
+begin
+  if uid is null then raise exception 'sem sessão'; end if;
+  select * into v from public.rotina_versoes where id = p_versao and user_id = uid for update;
+  if v.id is null then raise exception 'proposta não encontrada'; end if;
+  if v.status <> 'proposta' then return; end if;  -- já decidida: nada a fazer
+  update public.rotina_versoes
+     set status = 'descartada', decidida_em = now(), resumo = resumo || jsonb_build_object('recusada', true)
+   where id = v.id;
+  update public.rotina_lotes set rotina_status = 'recusada' where versao_id = v.id and user_id = uid;
+  perform public.registrar_evento_rotina(uid, 'rotina_proposta_recusada', jsonb_build_object(
+    'origem', v.origem, 'versao_id', v.id,
+    'minutos_desde_proposta', round(extract(epoch from now() - v.criada_em)::numeric / 60, 1)));
+end;
+$$;
+
 -- ── 11. Permissões ────────────────────────────────────────────────────────────
 revoke all on function public.rotina_retrato(uuid) from public, anon, authenticated;
 revoke all on function public.minha_rotina_edicao() from public, anon, authenticated;
@@ -790,6 +1218,14 @@ revoke all on function public.aplicar_lote_rotina_v2(uuid, jsonb) from public, a
 grant execute on function public.aplicar_lote_rotina_v2(uuid, jsonb) to service_role;
 revoke all on function public.aplicar_proposta(uuid) from public, anon;
 grant execute on function public.aplicar_proposta(uuid) to authenticated;
+revoke all on function public.recusar_proposta(uuid) from public, anon;
+grant execute on function public.recusar_proposta(uuid) to authenticated;
+revoke all on function public.usa_gravador_unico(uuid) from public, anon, authenticated;
+grant execute on function public.usa_gravador_unico(uuid) to service_role;
+revoke all on function public.criar_minha_rotina_antiga() from public, anon, authenticated;
+revoke all on function public.montar_minha_rotina_v2_antiga(uuid, jsonb, boolean) from public, anon, authenticated;
+revoke all on function public.aplicar_lote_rotina_antiga(uuid) from public, anon, authenticated;
+revoke all on function public.aplicar_lote_rotina_v2_antiga(uuid, jsonb) from public, anon, authenticated;
 
 -- ── 12. v0: retrato de todas as Minhas rotinas de hoje (nada é apagado) ─────────
 insert into public.rotina_versoes (user_id, status, origem, revisao, passos, resumo, criada_em, decidida_em)

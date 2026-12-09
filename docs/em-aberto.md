@@ -22,10 +22,8 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 - **Textos propostos**: aviso de troca de produtos (há registro de aprovação em 01/dez; o comentário no código não mudou e o texto não tem inglês), perguntas e demo do onboarding, que usa uma marca real.
 - **SOS espinha** sem revisão médica dos prazos. Números ("200 mil", "237.887"), depoimentos e fotos: confirmar fonte e autorização.
 - **Funções do repo não publicadas**: publicar ou manter a diferença documentada.
-- **Textos do lote que vira proposta** (`app/(scan)/lote-resultado.tsx`, etapa 1), aguardando OK:
-  - "Montei com {{usados}} dos seus {{total}} produtos. Como sua rotina mudou enquanto eu montava, guardei esta sem trocar a sua. Você escolhe.";
-  - "Usar esta rotina";
-  - "Não deu certo. Tentar de novo".
+- **Lote que vira proposta:** o título da tela continua "Sua rotina está pronta". Trocar? CONFIRMAR COM FELIPE.
+- **Estante sem a marca dela:** hoje, 15.836 dos 20.905 itens "tenho" (1.963 de 2.284 contas) não têm a marca e ficam fora do paliativo do lote. 1.242 contas ficam só com as fotos do próximo lote. A marca vai se acumulando com a build nova; a confirmação da estante entra na etapa 5.
 - **Versão mínima 1.67** (`grupos_config.versao_minima`, linha 1; hoje `'1.66'`): subir quando a 1.67 estiver na loja. As builds antigas já gravam pela `aplicar_rotina` desde a etapa 1. Só as edições manuais diretas continuam.
 
 ## Técnico

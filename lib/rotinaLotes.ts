@@ -10,7 +10,8 @@
 // (`marcarVisto`). A Minha rotina é trocada AUTOMATICAMENTE no servidor quando o lote
 // termina (função do banco `aplicar_lote_rotina`, que grava pela `aplicar_rotina`; rotina vazia
 // não apaga a atual). Se ela mudou a rotina depois da base do lote, a montada vira PROPOSTA
-// (`rotina_status = 'proposta'`) e a tela do resultado oferece "Usar esta rotina" (`usarProposta`).
+// (`rotina_status = 'proposta'`) e a tela do resultado oferece "Usar a nova rotina" (`usarProposta`)
+// e "Manter a atual" (`recusarProposta`).
 // Teto: 1 lote por dia (fuso de Brasília); lote com erro não conta.
 // ─────────────────────────────────────────────────────────────────────────────
 import { supabase } from './supabase';
@@ -93,7 +94,7 @@ export type Lote = {
   aplicado_em: string | null;
   /** O que aconteceu com a Minha rotina (gravador único, 09/dez/2026): 'proposta' = ela mudou a
    *  rotina depois da base do lote, e a montada ficou guardada (`versao_id`) para ela decidir. */
-  rotina_status: 'aplicada' | 'proposta' | 'igual' | 'vazia' | null;
+  rotina_status: 'aplicada' | 'proposta' | 'recusada' | 'igual' | 'vazia' | null;
   versao_id: string | null;
 };
 
@@ -139,7 +140,8 @@ export class TetoDoDiaError extends Error {}
  *  quando ela fotografou — se a Minha rotina mudou depois disso, o lote vira proposta. */
 export async function iniciarLote(caminhos: string[], temRotulo: boolean[], baseEm?: string | null): Promise<string> {
   const { data, error } = await supabase.functions.invoke('montar-rotina-com-produtos', {
-    body: { caminhos, tem_rotulo: temRotulo, idioma, ...(baseEm ? { base_em: baseEm } : {}) },
+    // `aceita_proposta`: esta build sabe mostrar a proposta (build antiga não manda; lá o lote aplica direto).
+    body: { caminhos, tem_rotulo: temRotulo, idioma, aceita_proposta: true, ...(baseEm ? { base_em: baseEm } : {}) },
   });
   if (error) {
     const status = (error as any)?.context?.status;
@@ -191,8 +193,14 @@ export async function fotosDoLote(lote: Lote): Promise<Record<number, string>> {
   return out;
 }
 
-/** "Usar esta rotina": aplica a rotina montada pelo lote que ficou como proposta. */
+/** "Usar a nova rotina": aplica a rotina montada pelo lote que ficou como proposta. */
 export async function usarProposta(versaoId: string): Promise<void> {
   const { error } = await supabase.rpc('aplicar_proposta', { p_versao: versaoId });
+  if (error) throw error;
+}
+
+/** "Manter a atual": a proposta é descartada e a recusa fica registrada (a rotina não muda). */
+export async function recusarProposta(versaoId: string): Promise<void> {
+  const { error } = await supabase.rpc('recusar_proposta', { p_versao: versaoId });
   if (error) throw error;
 }

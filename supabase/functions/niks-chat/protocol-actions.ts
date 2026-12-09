@@ -1,4 +1,4 @@
-import { temMinhaRotina, lerMinhaRotina, lerRevisao, gravarMudanca, type ResultadoGravacao } from '../_shared/minha-rotina.ts'
+import { temMinhaRotina, lerMinhaRotina, lerRevisao, gravarMudanca, gravarMudancaDireta, usaGravadorUnico, type ResultadoGravacao } from '../_shared/minha-rotina.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { validateProposal, applyProposal, logRefusal, semCamposInternos } from '../_shared/protocol-write.ts'
 import { registrarChatOpenAI } from '../_shared/ia-custos.ts'
@@ -220,16 +220,23 @@ Mensagem da usuária: ${userMessage}`
     // Gravação pela `aplicar_rotina` (09/dez/2026), com a revisão lida antes como base; se a
     // rotina mudou no meio, relê e aplica de novo, uma vez.
     if (await temMinhaRotina(supabase, userId)) {
+      // Conta fora da chave do gravador único: grava direto, como antes.
+      const unico = await usaGravadorUnico(supabase, userId)
       let gravacao: ResultadoGravacao | null = null
       try {
         for (let tentativa = 0; tentativa < 2; tentativa++) {
-          const revisao = await lerRevisao(supabase, userId)
+          const revisao = unico ? await lerRevisao(supabase, userId) : null
           const antes = await lerMinhaRotina(supabase, userId)
           const res = applyProposal(antes as any, validation.value)
           if (!res.ok) {
             logRefusal('apply-coach', res.reason, { userId, suggestionId: pendingSuggestion.id, payload: validation.value })
             await supabase.from('coach_protocol_suggestions').update({ status: 'approved' }).eq('id', pendingSuggestion.id)
             return
+          }
+          if (!unico) {
+            await gravarMudancaDireta(supabase, userId, antes, res.next as any, validation.value)
+            gravacao = { status: 'aplicada', pedidos: [], gravados: [], barrados: [], semProduto: [] }
+            break
           }
           gravacao = await gravarMudanca(supabase, userId, antes, res.next as any, validation.value, false, revisao)
           if (gravacao.status !== 'conflito') break

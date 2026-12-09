@@ -60,9 +60,14 @@ Ligado no servidor (`grupos_config.convidada_ligada`). A convidada entra com o c
 
 Com o gravador único ([servidor](servidor-e-funcoes.md#gravador-único-da-minha-rotina); no branch `feat/rotina-gravador-unico`, ainda não publicado):
 
-- O motor decide com a estante inteira ("Tenho"), não só com as fotos do lote.
+- Só para contas liberadas na chave `rotina_config.gravador`.
+- O motor decide também com o que ela marcou "Tenho" na estante (toque dela ou foto de lote), não só com as fotos do lote.
 - O que ela criou ou pediu no chat fica na rotina.
-- Se ela mudou a rotina enquanto o lote montava, a montada vira proposta. A tela do resultado diz isso e troca "Ir para minha rotina" por "Usar esta rotina". Os textos novos esperam o OK do Felipe.
+- Se ela mudou a rotina enquanto o lote montava, a montada vira proposta (só na build nova; a antiga aplica direto).
+  - A tela do resultado diz "Montamos uma rotina com {{usados}} dos seus {{total}} produtos. Sua rotina atual não foi alterada.".
+  - Botões: "Usar a nova rotina" e "Manter a atual". "Manter a atual" registra a recusa e fecha; o X fecha sem decidir.
+  - Erro ao aplicar: "Não deu certo. Tentar de novo". Textos do Felipe (09/dez).
+- "Tenho em casa", "Já comprei" e "Comprei de novo" gravam a marca dela (`marcado_em`). Produto que entra na estante sozinho, ao ser posto num passo, não grava.
 - A fila do pós-compra manda a data das fotos. Se a rotina dela mudou depois disso, também vira proposta.
 - Sem rotina ainda, aplica direto.
 - A tela do lote lista só os produtos fotografados. Os da estante entram na Minha rotina sem aparecer ali.

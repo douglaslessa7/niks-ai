@@ -10,7 +10,7 @@
 //
 // DOIS modos (JWT da usuária; o user_id vem do token, nunca do corpo):
 //
-// • LOTE (Fase 6 — o que o app usa): { caminhos: string[], tem_rotulo: boolean[], base_em?: string }
+// • LOTE (Fase 6 — o que o app usa): { caminhos: string[], tem_rotulo: boolean[], base_em?: string, aceita_proposta?: true }
 //   Os caminhos são as imagens combinadas no bucket `rotina-lotes`
 //   ({user_id}/{lote_id}/{n}.jpg; ao lado, {n}-frente.jpg = só a frente). Confere o
 //   teto (1 lote por dia, fuso de Brasília; lote com erro não conta → 429), cria a
@@ -285,7 +285,7 @@ async function paraEstante(supabase: any, userId: string, loteId: string, caminh
     if (e1 || !scan) { console.warn('montar-rotina: product_scans falhou', i, e1?.message); continue }
 
     const { data: item, error: e2 } = await supabase.from('colecao_produtos').insert({
-      user_id: userId, origem: 'scan', product_scan_id: scan.id, imagem_url: imagePath,
+      user_id: userId, origem: 'scan', product_scan_id: scan.id, imagem_url: imagePath, marcado_em: new Date().toISOString(),
       nome: p.nome ?? null, marca: p.marca ?? null, categoria: p.categoria ?? null,
       compatibilidade: typeof p.compatibilidade === 'number' ? Math.round(p.compatibilidade) : null,
     }).select('id').single()
@@ -418,7 +418,11 @@ Deno.serve(async (req) => {
       const baseEm = Number.isFinite(baseMs) && baseMs <= Date.now() && Date.now() - baseMs < 30 * 86400_000
         ? new Date(baseMs).toISOString() : null
       const { data: lote, error } = await supabase.from('rotina_lotes')
-        .insert({ user_id: userId, caminhos, tem_rotulo: temRotulo, ...(baseEm ? { base_em: baseEm } : {}) }).select('id').single()
+        .insert({
+          user_id: userId, caminhos, tem_rotulo: temRotulo, ...(baseEm ? { base_em: baseEm } : {}),
+          // Build nova sabe mostrar a proposta; build antiga não manda isto e o lote aplica direto.
+          ...(body?.aceita_proposta === true ? { aceita_proposta: true } : {}),
+        }).select('id').single()
       if (error || !lote) {
         console.error('montar-rotina-com-produtos: criar lote falhou', error)
         return json({ error: 'Erro ao montar a rotina' }, 500)

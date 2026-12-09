@@ -180,7 +180,10 @@ type NewItem = {
 };
 
 // "Tenho em casa": adiciona (ou devolve o que já estava) e já pede o recorte.
-export async function addToColecao(userId: string, it: NewItem): Promise<string | null> {
+// `marcado`: foi ELA quem disse que tem (toque em "Tenho em casa"). Produto que entra na estante
+// sozinho (posto num passo da rotina, scan pedido por um passo) vai sem a marca: o lote só monta
+// a rotina com o que ela marcou ou fotografou (`colecao_produtos.marcado_em`, 09/dez/2026).
+export async function addToColecao(userId: string, it: NewItem, opts: { marcado?: boolean } = {}): Promise<string | null> {
   const key = it.productScanId ? 'product_scan_id' : 'produto_id';
   const val = it.productScanId ?? it.produtoId;
   if (val) {
@@ -205,6 +208,7 @@ export async function addToColecao(userId: string, it: NewItem): Promise<string 
       categoria: it.categoria ?? null,
       compatibilidade: typeof it.compat === 'number' ? Math.round(it.compat) : null,
       imagem_url: imagemUrl,
+      ...(opts.marcado ? { marcado_em: new Date().toISOString() } : {}),
     })
     .select('id')
     .single();
@@ -242,9 +246,11 @@ export async function findInColecao(userId: string, by: {
   return hit?.id ?? null;
 }
 
-// Grava o status do produto. Lança o erro: quem chama desfaz a troca e avisa.
+// Grava o status do produto. Lança o erro: quem chama desfaz a troca e avisa. Voltar para
+// "tenho" ("Já comprei", "Comprei de novo") é ela dizendo que tem: grava a marca.
 export async function setColecaoStatus(id: string, status: ColecaoStatus): Promise<void> {
-  const { error } = await supabase.from('colecao_produtos').update({ status }).eq('id', id);
+  const { error } = await supabase.from('colecao_produtos')
+    .update(status === 'tenho' ? { status, marcado_em: new Date().toISOString() } : { status }).eq('id', id);
   if (error) throw error;
 }
 

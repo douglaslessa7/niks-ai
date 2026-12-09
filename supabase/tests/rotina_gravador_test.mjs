@@ -8,7 +8,8 @@
 // Casos: v0 de quem já tem rotina; geração dupla em menos de 1 minuto; lote depois de edição
 // manual (vira proposta; aplicar a proposta); lote sem edição (aplica e preserva os passos dela);
 // compra atrasada com scan antigo (proposta) e sem rotina (aplica direto); chat com passo barrado
-// e com base velha; lote antigo pela build antiga; conta apagada.
+// e com base velha; lote antigo pela build antiga; build antiga não recebe proposta; "Manter a
+// atual"; marca da estante; chave desligada (funções de antes); conta apagada; volta completa.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -19,6 +20,7 @@ const ler = (f) => readFileSync(join(raiz, f), 'utf8')
 const fn = (arquivo, nome) => ler(arquivo).match(new RegExp(`create or replace function public\\.${nome}[\\s\\S]*?\\$\\$;`, 'i'))[0]
 const TRAVA = ler('20261231140000_rotina_trava_e_versao.sql')
 const MIGRATION = ler('20261231170000_rotina_gravador_unico.sql')
+const VOLTA = readFileSync(join(raiz, '..', 'rollback', '20261231170000_rotina_gravador_unico_volta.sql'), 'utf8')
 
 let falhas = 0, ok = 0
 const confere = (nome, cond, extra = '') => {
@@ -46,9 +48,10 @@ await db.exec(`
     skin_scan_id uuid, rotina_am jsonb not null default '[]', rotina_pm jsonb not null default '[]', dicas text[], updated_at timestamptz default now());
   create table recomendacoes_produtos (id uuid primary key default gen_random_uuid(), user_id uuid unique references users(id) on delete cascade,
     scan_id uuid, recomendacao jsonb not null default '[]', created_at timestamptz default now());
-  create table product_scans (id uuid primary key default gen_random_uuid(), user_id uuid, produto_marca text, produto_nome text, resultado jsonb);
+  create table product_scans (id uuid primary key default gen_random_uuid(), user_id uuid, produto_marca text, produto_nome text, resultado jsonb, client_scan_id text);
   create table colecao_produtos (id uuid primary key default gen_random_uuid(), user_id uuid references users(id) on delete cascade,
-    produto_id uuid, product_scan_id uuid, marca text, nome text, categoria text, imagem_url text, origem text, status text default 'tenho');
+    produto_id uuid, product_scan_id uuid, marca text, nome text, categoria text, imagem_url text, origem text, status text default 'tenho',
+    created_at timestamptz default now());
   create unique index on colecao_produtos (user_id, produto_id) where produto_id is not null;
   create table minha_rotina_passos (id uuid primary key default gen_random_uuid(),
     user_id uuid not null references users(id) on delete cascade,
@@ -79,9 +82,41 @@ await db.query(`insert into users (id, pregnancy_status, concerns, minha_rotina_
 await db.query(`insert into minha_rotina_passos (user_id, periodo, ordem, nome, origem, updated_at) values
   ($1,'am',1,'Limpeza','ideal', now() - interval '10 days'), ($1,'am',2,'Protetor Solar','ideal', now() - interval '10 days')`, [ANTIGA])
 
+// Estante de antes: uma foto de lote e um scan avulso.
+const FOTO = (await db.query(`insert into product_scans (user_id, client_scan_id) values ($1, 'lote:x:1') returning id`, [ANTIGA])).rows[0].id
+const AVULSO = (await db.query(`insert into product_scans (user_id) values ($1) returning id`, [ANTIGA])).rows[0].id
+await db.query(`insert into colecao_produtos (user_id, product_scan_id, nome, origem) values ($1, $2, 'Da foto', 'scan'), ($1, $3, 'Do scan', 'scan')`, [ANTIGA, FOTO, AVULSO])
+
+let t0 = Date.now()
 await db.exec(MIGRATION)
+const msMigration = Date.now() - t0
 await db.exec(MIGRATION) // idempotente
 confere('migration aplica duas vezes', true)
+confere('entra com a chave em "contas" e sem ninguém', (await db.query(`select gravador, contas from rotina_config`)).rows[0].gravador === 'contas')
+{
+  const m = (await db.query(`select nome, marcado_em from colecao_produtos where user_id = $1 order by nome`, [ANTIGA])).rows
+  confere('foto de lote ganha marcado_em; scan avulso não', m[0].nome === 'Da foto' && !!m[0].marcado_em && !m[1].marcado_em, JSON.stringify(m))
+}
+
+// ── Chave desligada para a conta: tudo como antes ─────────────────────────────
+console.log('chave desligada (funções de antes)')
+{
+  const U = '00000000-0000-0000-0000-0000000000a2'
+  await db.query(`insert into users (id, pregnancy_status, concerns) values ($1, 'not_pregnant', '{acne}')`, [U])
+  await db.query(`select set_config('request.jwt.claims', '{"role":"service_role"}', false)`)
+  await db.query(`select montar_minha_rotina_v2($1, $2::jsonb)`, [U, JSON.stringify([{ periodo: 'am', nome: 'Limpeza' }, { periodo: 'am', nome: 'Protetor' }])])
+  await db.query(`insert into minha_rotina_passos (user_id, periodo, ordem, nome, origem) values ($1, 'pm', 1, 'Meu passo', 'usuaria')`, [U])
+  const lote = (await db.query(`insert into rotina_lotes (user_id, aceita_proposta) values ($1, true) returning id`, [U])).rows[0].id
+  const n = (await db.query(`select aplicar_lote_rotina_v2($1, $2::jsonb) as n`, [lote, JSON.stringify([{ periodo: 'am', nome: 'Sabonete' }])])).rows[0].n
+  await db.query(`select set_config('request.jwt.claims', '', false)`)
+  const p = (await db.query(`select nome from minha_rotina_passos where user_id = $1`, [U])).rows.map((x) => x.nome)
+  confere('lote de antes: troca tudo, inclusive o passo dela', n === 1 && p.join() === 'Sabonete', p.join())
+  confere('sem versão nova (só bookkeeping)', (await db.query(`select count(*)::int as n from rotina_versoes where user_id = $1`, [U])).rows[0].n === 0)
+  const e = (await db.query(`select alterada_por from rotina_estado where user_id = $1`, [U])).rows[0]
+  confere('gravação do sistema fora da aplicar_rotina conta como "sistema"', e?.alterada_por === 'sistema', JSON.stringify(e))
+}
+
+await db.exec(`update rotina_config set gravador = 'todas' where id = 1`)
 
 const um = async (sql, p = []) => (await db.query(sql, p)).rows[0]
 const todos = async (sql, p = []) => (await db.query(sql, p)).rows
@@ -137,7 +172,7 @@ let loteEditado
   await db.query(`select montar_minha_rotina_v2($1, $2::jsonb)`, [DELA, JSON.stringify(MOTOR)])
   await db.query(`update rotina_estado set alterada_em = now() - interval '3 days', mudanca_em = now() - interval '3 days' where user_id = $1`, [DELA])
   // Ela envia o lote…
-  loteEditado = (await um(`insert into rotina_lotes (user_id, criado_em) values ($1, now() - interval '1 minute') returning id`, [DELA])).id
+  loteEditado = (await um(`insert into rotina_lotes (user_id, criado_em, aceita_proposta) values ($1, now() - interval '1 minute', true) returning id`, [DELA])).id
   // …e, enquanto ele processa, cria um passo no app.
   await papel('authenticated', DELA)
   const revAntes = Number((await estado(DELA)).revisao)
@@ -202,7 +237,7 @@ console.log('compra atrasada com scan antigo')
   await db.query(`select montar_minha_rotina_v2($1, $2::jsonb)`, [U, JSON.stringify(MOTOR)])
   // Ela mexeu na rotina ontem; as fotos da fila da compra são de 5 dias atrás.
   await db.query(`update rotina_estado set mudanca_em = now() - interval '1 day', alterada_em = now() - interval '1 day' where user_id = $1`, [U])
-  const lote = (await um(`insert into rotina_lotes (user_id, base_em) values ($1, now() - interval '5 days') returning id`, [U])).id
+  const lote = (await um(`insert into rotina_lotes (user_id, base_em, aceita_proposta) values ($1, now() - interval '5 days', true) returning id`, [U])).id
   const n = (await um(`select aplicar_lote_rotina_v2($1, $2::jsonb) as n`, [lote, JSON.stringify([passoMotor('am', 'Sabonete Facial', 0)])])).n
   const l = await um(`select rotina_status, versao_id from rotina_lotes where id = $1`, [lote])
   const v = await um(`select origem, status from rotina_versoes where id = $1`, [l.versao_id])
@@ -212,7 +247,7 @@ console.log('compra atrasada com scan antigo')
   // Sem rotina ainda: a primeira rotina da compra é aplicada direto, mesmo com base antiga.
   const NOVA = '00000000-0000-0000-0000-0000000000d2'
   await db.query(`insert into users (id, pregnancy_status, concerns) values ($1, 'not_pregnant', '{acne}')`, [NOVA])
-  const l2 = (await um(`insert into rotina_lotes (user_id, base_em) values ($1, now() - interval '5 days') returning id`, [NOVA])).id
+  const l2 = (await um(`insert into rotina_lotes (user_id, base_em, aceita_proposta) values ($1, now() - interval '5 days', true) returning id`, [NOVA])).id
   const n2 = (await um(`select aplicar_lote_rotina_v2($1, $2::jsonb) as n`, [l2, JSON.stringify([passoMotor('am', 'Sabonete Facial', 0)])])).n
   await papel(null)
   confere('sem rotina: aplica direto', n2 === 1 && (await um(`select rotina_status from rotina_lotes where id = $1`, [l2])).rotina_status === 'aplicada')
@@ -285,12 +320,75 @@ console.log('lote antigo')
   confere('lote de outra usuária é recusado', /outra usuária/.test(erro ?? ''), erro)
 }
 
+// ── Build antiga: o lote nunca vira proposta ───────────────────────────────────
+console.log('build antiga')
+{
+  const U = '00000000-0000-0000-0000-0000000000f2'
+  await db.query(`insert into users (id, pregnancy_status, concerns) values ($1, 'not_pregnant', '{acne}')`, [U])
+  await papel('service_role')
+  await db.query(`select montar_minha_rotina_v2($1, $2::jsonb)`, [U, JSON.stringify(MOTOR)])
+  const lote = (await um(`insert into rotina_lotes (user_id, criado_em) values ($1, now() - interval '1 minute') returning id`, [U])).id
+  await papel('authenticated', U)
+  await db.query(`insert into minha_rotina_passos (user_id, periodo, ordem, nome, origem) values ($1, 'pm', 3, 'Meu Tônico', 'usuaria')`, [U])
+  await papel('service_role')
+  const n = (await um(`select aplicar_lote_rotina_v2($1, $2::jsonb) as n`, [lote, JSON.stringify([passoMotor('am', 'Sabonete Facial', 0)])])).n
+  await papel(null)
+  const p = await passos(U)
+  confere('mesmo com edição no meio, aplica direto', n === 2 && (await um(`select rotina_status from rotina_lotes where id = $1`, [lote])).rotina_status === 'aplicada', `n=${n}`)
+  confere('e preserva o passo dela', p.some((x) => x.nome === 'Meu Tônico'))
+}
+
+// ── "Manter a atual" ──────────────────────────────────────────────────────────
+console.log('manter a atual')
+{
+  const U = '00000000-0000-0000-0000-0000000000f3'
+  await db.query(`insert into users (id, pregnancy_status, concerns) values ($1, 'not_pregnant', '{acne}')`, [U])
+  await papel('service_role')
+  await db.query(`select montar_minha_rotina_v2($1, $2::jsonb)`, [U, JSON.stringify(MOTOR)])
+  await db.query(`update rotina_estado set mudanca_em = now() - interval '1 day' where user_id = $1`, [U])
+  const lote = (await um(`insert into rotina_lotes (user_id, base_em, aceita_proposta) values ($1, now() - interval '5 days', true) returning id`, [U])).id
+  await db.query(`select aplicar_lote_rotina_v2($1, $2::jsonb)`, [lote, JSON.stringify([passoMotor('am', 'Sabonete Facial', 0)])])
+  const v = (await um(`select versao_id from rotina_lotes where id = $1`, [lote])).versao_id
+  const antes = await passos(U)
+  await papel('authenticated', U)
+  await db.query(`select recusar_proposta($1)`, [v])
+  await db.query(`select recusar_proposta($1)`, [v]) // segunda vez: nada
+  let erro = null
+  try { await db.query(`select aplicar_proposta($1)`, [v]) } catch (e) { erro = e.message }
+  await papel(null)
+  const st = await um(`select status, resumo from rotina_versoes where id = $1`, [v])
+  confere('proposta recusada fica descartada, com a marca', st.status === 'descartada' && st.resumo.recusada === true)
+  confere('o lote fica "recusada"', (await um(`select rotina_status from rotina_lotes where id = $1`, [lote])).rotina_status === 'recusada')
+  confere('evento rotina_proposta_recusada (uma vez)', (await eventos(U, 'rotina_proposta_recusada')).length === 1)
+  confere('a rotina não muda e não dá para aplicar depois', JSON.stringify(await passos(U)) === JSON.stringify(antes) && /não encontrada/.test(erro ?? ''), erro)
+}
+
 // ── Conta apagada ─────────────────────────────────────────────────────────────
 console.log('conta apagada')
 {
   let erro = null
   try { await db.query(`delete from users where id = $1`, [DELA]) } catch (e) { erro = e.message }
   confere('apagar a conta não esbarra no gatilho de edição', !erro && !(await estado(DELA)), erro)
+}
+
+// ── Volta completa ────────────────────────────────────────────────────────────
+console.log('volta')
+{
+  t0 = Date.now()
+  await db.exec(VOLTA)
+  const msVolta = Date.now() - t0
+  confere('chave desligada', (await um(`select gravador from rotina_config`)).gravador === 'desligado')
+  confere('gatilho de edição removido', !(await um(`select 1 as x from pg_trigger where tgname = 'minha_rotina_edicao'`)))
+  const U = '00000000-0000-0000-0000-0000000000f4'
+  await db.query(`insert into users (id, pregnancy_status, concerns) values ($1, 'not_pregnant', '{acne}')`, [U])
+  await db.query(`insert into protocolos (user_id, rotina_am, rotina_pm) values ($1, '[{"name":"Limpeza"}]', '[]')`, [U])
+  await papel('authenticated', U)
+  const n = (await um(`select criar_minha_rotina() as n`)).n
+  await papel(null)
+  confere('criar_minha_rotina de antes funciona', n === 1 && (await passos(U)).length === 1)
+  confere('nenhuma versão gravada depois da volta', !(await um(`select 1 as x from rotina_versoes where user_id = $1`, [U])))
+  confere('versões de antes continuam lá', (await um(`select count(*)::int as n from rotina_versoes`)).n > 0)
+  console.log(`  (tempo no PGlite: migration ${msMigration} ms, volta ${msVolta} ms)`)
 }
 
 console.log(`\n${ok} ok, ${falhas} falha(s)`)

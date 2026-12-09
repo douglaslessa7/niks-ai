@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { validateProposal, applyProposal, logRefusal, semCamposInternos } from '../_shared/protocol-write.ts'
 import { verifyJWT } from '../_shared/jwt.ts'
-import { temMinhaRotina, lerMinhaRotina, lerRevisao, gravarMudanca, type ResultadoGravacao } from '../_shared/minha-rotina.ts'
+import { temMinhaRotina, lerMinhaRotina, lerRevisao, gravarMudanca, gravarMudancaDireta, usaGravadorUnico, type ResultadoGravacao } from '../_shared/minha-rotina.ts'
 import { motivoSimples } from '../niks-chat/proposta.ts'
 
 const corsHeaders = {
@@ -123,16 +123,23 @@ const tratar = async (req: Request): Promise<Response> => {
     // Gravação pela `aplicar_rotina` (09/dez/2026): com a revisão lida antes como base. Se a
     // rotina mudou no meio (ela editou no app), relê e aplica de novo, uma vez.
     if (await temMinhaRotina(supabase, user_id)) {
+      // Conta fora da chave do gravador único: grava direto, como antes.
+      const unico = await usaGravadorUnico(supabase, user_id)
       let gravacao: ResultadoGravacao | null = null
       try {
         for (let tentativa = 0; tentativa < 2; tentativa++) {
-          const revisao = await lerRevisao(supabase, user_id)
+          const revisao = unico ? await lerRevisao(supabase, user_id) : null
           const antes = await lerMinhaRotina(supabase, user_id)
           const res = applyProposal(antes as any, validation.value, en)
           if (!res.ok) {
             logRefusal('apply-endpoint', res.reason, { user_id, suggestionId: suggestion_id, payload: validation.value })
             await supabase.from('coach_protocol_suggestions').update({ status: 'approved' }).eq('id', suggestion_id)
             return json({ success: true, action: 'not_applied', reason: res.reason }, 200)
+          }
+          if (!unico) {
+            await gravarMudancaDireta(supabase, user_id, antes, res.next as any, validation.value, en)
+            gravacao = { status: 'aplicada', pedidos: [], gravados: [], barrados: [], semProduto: [] }
+            break
           }
           gravacao = await gravarMudanca(supabase, user_id, antes, res.next as any, validation.value, en, revisao)
           if (gravacao.status !== 'conflito') break

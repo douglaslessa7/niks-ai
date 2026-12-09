@@ -17,8 +17,9 @@
 //      ("Quero comprar"); quem fica de fora sai com o motivo;
 //   5. grava: produto escaneado + estante (status 'tenho', motivo), resultado do lote e a
 //      Minha rotina inteira (`aplicar_lote_rotina_v2`, com cópia da rotina anterior).
-//   Paliativo (etapa 1 do plano da estante, 09/dez/2026, até a etapa 4): o passo 4 decide com a
-//   estante INTEIRA ("Tenho"), não só com as fotos do lote (`fichasDaEstante`), e a gravação
+//   Paliativo (etapa 1 do plano da estante, 09/dez/2026, até a etapa 4; só contas liberadas na
+//   chave `rotina_config.gravador`): o passo 4 decide também com o que ela marcou "Tenho" na
+//   estante, não só com as fotos do lote (`fichasDaEstante`), e a gravação
 //   preserva os passos 'usuaria' e 'chat' e vira proposta se a rotina mudou durante o lote (no banco).
 // `decidirLoteV2` faz 1–4 (com `salvar: false` não grava nem a rotina ideal: teste).
 // Erro ANTES de gravar (1–4) → `AntesDeGravar`: o index volta para o lote antigo.
@@ -39,6 +40,7 @@ import {
   type IdentificacaoRotina,
 } from '../analisar-produto/ingredientes.ts'
 import { norm, sameBrand, sameName } from '../_shared/scanCutout.ts'
+import { usaGravadorUnico } from '../_shared/minha-rotina.ts'
 import { motivoEn, resultadoEn, type Idioma } from './en.ts'
 
 export class AntesDeGravar extends Error {}
@@ -55,14 +57,17 @@ export const INDICE_ESTANTE = 1000
 const MAX_ESTANTE = 60
 
 /**
- * Paliativo da etapa 1: os outros produtos "Tenho" da estante viram fichas, com a lista de
+ * Paliativo da etapa 1: os outros produtos "Tenho" que ELA marcou (`marcado_em`: toque em "Tenho
+ * em casa"/"Já comprei" ou foto de lote/pós-compra; o "tenho" automático — produto posto num passo,
+ * scan pedido por um passo — fica de fora) viram fichas, com a lista de
  * ingredientes da tabela quando houver (sem busca na internet aqui). Sem lista, o produto entra
  * pelos ativos do nome e da categoria, e NUNCA como ativo forte: o que traz forte sem lista fica
  * de fora. Os que já estão nas fotos do lote não se repetem.
  */
 export async function fichasDaEstante(supabase: any, userId: string, doLote: FichaCasa[], log: Log): Promise<FichaCasa[]> {
   const { data, error } = await supabase.from('colecao_produtos').select('id, nome, marca, categoria')
-    .eq('user_id', userId).eq('status', 'tenho').order('created_at', { ascending: false }).limit(MAX_ESTANTE)
+    .eq('user_id', userId).eq('status', 'tenho').not('marcado_em', 'is', null)
+    .order('created_at', { ascending: false }).limit(MAX_ESTANTE)
   if (error) { log('ESTANTE_ERRO', { erro: error.message }); return [] }
   const itens = ((data ?? []) as { id: string; nome: string | null; marca: string | null; categoria: string | null }[])
     .filter((c) => c.nome && !doLote.some((f) => sameBrand(norm(c.marca), norm(f.marca)) && sameName(norm(c.nome), norm(f.nome))))
@@ -224,8 +229,9 @@ export async function decidirLoteV2(
     perfil, plano, filtros, alergiaDescricao: onboarding.allergy_description ?? null, memorias,
     fortesPermitidos: filtros.fortesPermitidos, ativosDoPlano: [...efetivo] as AtivoId[],
   }
-  // Paliativo da etapa 1: a estante inteira entra na decisão (no teste, só as fotos).
-  const daEstante = op.teste ? [] : await fichasDaEstante(supabase, userId, fichas, op.log)
+  // Paliativo da etapa 1: a estante marcada por ela entra na decisão — só para contas liberadas
+  // na chave do gravador único (no teste, só as fotos).
+  const daEstante = op.teste || !(await usaGravadorUnico(supabase, userId)) ? [] : await fichasDaEstante(supabase, userId, fichas, op.log)
   const decisao = decidirCasa(passosComAtivo(rotina, efetivo), [...fichas, ...daEstante], catalogo, filtros, ctx)
   op.log('DECISAO', {
     na_rotina: decisao.passos.filter((d) => d.casa).map((d) => `${d.periodo}:${d.passo.name}=${d.casa!.indice}`),
@@ -272,7 +278,7 @@ export async function processarLoteV2(
     const ja = lista.find((c) => sameBrand(norm(c.marca), norm(f.marca)) && sameName(norm(c.nome), norm(f.nome)))
     if (ja) {
       // Já estava na estante (até como "Quero comprar"): agora ela tem.
-      await supabase.from('colecao_produtos').update({ status: 'tenho', motivo_fora_rotina: motivo }).eq('id', ja.id).eq('user_id', userId)
+      await supabase.from('colecao_produtos').update({ status: 'tenho', motivo_fora_rotina: motivo, marcado_em: new Date().toISOString() }).eq('id', ja.id).eq('user_id', userId)
       colecao.set(f.indice, ja.id)
       p.colecao_item_id = ja.id
       continue
@@ -299,7 +305,7 @@ export async function processarLoteV2(
     }).select('id').single()
     if (e1 || !scan) { console.warn('LOTE_V2: product_scans falhou', f.indice, e1?.message); continue }
     const { data: item, error: e2 } = await supabase.from('colecao_produtos').insert({
-      user_id: userId, origem: 'scan', product_scan_id: scan.id, imagem_url: imagePath, status: 'tenho',
+      user_id: userId, origem: 'scan', product_scan_id: scan.id, imagem_url: imagePath, status: 'tenho', marcado_em: new Date().toISOString(),
       nome: f.nome, marca: f.marca, categoria: p.categoria, compatibilidade: p.compatibilidade, motivo_fora_rotina: motivo,
     }).select('id').single()
     if (e2 || !item) { console.warn('LOTE_V2: estante falhou', f.indice, e2?.message); continue }

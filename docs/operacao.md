@@ -146,6 +146,7 @@ supabase migration repair --status applied <timestamp>
 - Cartas: `node scripts/cartas/importar.mjs`. **Reimportar o CSV volta `ativa` ao valor do arquivo (hoje `nao`) e desliga cartas e pontos de todas.** Não desative as colecionáveis: o sistema exige uma ativa. Ativar só por id.
 - Desligar o modo pontos: `update cartas_config set regras_v2 = jsonb_set(regras_v2, '{pontos_diretos,ativa}', 'false') where id = 1;`
 - Desligar o lote v2: `update motor_config set lote_v2 = 'desligado', atualizado_em = now() where id = 1;`
+- Desligar o gravador único da rotina (todo mundo volta às funções de antes): `update rotina_config set gravador = 'desligado' where id = 1;`. Volta completa (funções e gatilho): `supabase/rollback/20261231170000_rotina_gravador_unico_volta.sql`. Scripts de volta ficam em `supabase/rollback/`, fora de `migrations/`, para nunca serem aplicados como migration.
 - Erros do app: `select criado_em, tela, nome, mensagem, versao, build from erros_app order by criado_em desc limit 50;`
 
 ## Publicar Edge Function

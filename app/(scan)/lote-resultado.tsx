@@ -25,7 +25,7 @@ import { invalidateCache } from '../../lib/cache';
 import { getUserId } from '../../lib/currentUser';
 import { diaCurto, diasDoPasso } from '../../lib/frequencia';
 import { ROTULO_TIPO, tipoPorTexto, type TipoPasso } from '../../lib/tipoPasso';
-import { buscarLote, fotosDoLote, marcarVisto, usarProposta, type Lote, type ProdutoResultado } from '../../lib/rotinaLotes';
+import { buscarLote, fotosDoLote, marcarVisto, recusarProposta, usarProposta, type Lote, type ProdutoResultado } from '../../lib/rotinaLotes';
 import VoltarPelaBorda from '../../components/VoltarPelaBorda';
 import { getCutoutsByProductId } from '../../lib/productCutouts';
 import { t } from '../../lib/i18n';
@@ -164,8 +164,14 @@ export default function LoteResultado() {
   const sair = () => router.replace('/(app)/protocolo' as any);
 
   // A rotina mudou enquanto o lote montava (ou depois das fotos da compra): a montada ficou
-  // guardada como proposta. Ela decide: "Usar esta rotina" ou fica com a atual (fechar).
+  // guardada como proposta. Ela decide: "Usar a nova rotina" ou "Manter a atual" (registra a
+  // recusa e fecha). Fechar pelo X não decide nada: a proposta continua guardada.
   const proposta = lote?.rotina_status === 'proposta' && !!lote.versao_id;
+  const naoMudou = proposta || lote?.rotina_status === 'recusada';
+  const manter = () => {
+    if (lote?.versao_id) void recusarProposta(lote.versao_id).catch(() => {});
+    sair();
+  };
   const [aplicando, setAplicando] = useState(false);
   const [erroProposta, setErroProposta] = useState(false);
   const usar = async () => {
@@ -204,13 +210,13 @@ export default function LoteResultado() {
         <LinearGradient colors={BG.pm as any} locations={BG_STOPS as any} style={st.fill} />
       </Animated.View>
 
-      <ScrollView contentContainerStyle={{ paddingTop: 54, paddingBottom: 124 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingTop: 54, paddingBottom: proposta ? 180 : 124 }} showsVerticalScrollIndicator={false}>
         <View style={{ height: 44 }} />
         <View style={{ marginTop: 12, paddingHorizontal: 20, gap: 6 }}>
           <Text style={st.titulo}>{totalNaRotina ? t('Sua rotina está pronta') : t('Não deu para montar uma rotina')}</Text>
           <Text style={st.sub}>
-            {totalNaRotina && proposta
-              ? t('Montei com {{usados}} dos seus {{total}} produtos. Como sua rotina mudou enquanto eu montava, guardei esta sem trocar a sua. Você escolhe.', { usados: totalNaRotina, total })
+            {totalNaRotina && naoMudou
+              ? t('Montamos uma rotina com {{usados}} dos seus {{total}} produtos. Sua rotina atual não foi alterada.', { usados: totalNaRotina, total })
               : totalNaRotina
               ? t('Montei com {{usados}} dos seus {{total}} produtos. Ela já é a sua rotina, e você pode mudar quando quiser.', { usados: totalNaRotina, total })
               : t('Nenhum dos produtos serviu para a sua pele agora, então sua rotina continua como estava. Veja o motivo de cada um abaixo.')}
@@ -318,11 +324,17 @@ export default function LoteResultado() {
       </TouchableOpacity>
       <LinearGradient pointerEvents="none" colors={['rgba(249,243,246,0)', '#F9F3F6']} locations={[0, 0.38]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 124 }} />
       {proposta && totalNaRotina ? (
-        <TouchableOpacity onPress={() => { haptics.action(); void usar(); }} activeOpacity={0.85} disabled={aplicando} style={st.ir}>
-          {aplicando
-            ? <ActivityIndicator color="#FFFFFF" />
-            : <Text style={st.irTxt}>{erroProposta ? t('Não deu certo. Tentar de novo') : t('Usar esta rotina')}</Text>}
-        </TouchableOpacity>
+        <>
+          <LinearGradient pointerEvents="none" colors={['rgba(249,243,246,0)', '#F9F3F6']} locations={[0, 0.38]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 176 }} />
+          <TouchableOpacity onPress={() => { haptics.action(); void usar(); }} activeOpacity={0.85} disabled={aplicando} style={[st.ir, { bottom: 92 }]}>
+            {aplicando
+              ? <ActivityIndicator color="#FFFFFF" />
+              : <Text style={st.irTxt}>{erroProposta ? t('Não deu certo. Tentar de novo') : t('Usar a nova rotina')}</Text>}
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => { haptics.tap(); manter(); }} activeOpacity={0.85} disabled={aplicando} style={st.manter}>
+            <Text style={st.manterTxt}>{t('Manter a atual')}</Text>
+          </TouchableOpacity>
+        </>
       ) : (
         <TouchableOpacity onPress={() => { haptics.action(); sair(); }} activeOpacity={0.85} style={st.ir}>
           <Text style={st.irTxt}>{t('Ir para minha rotina')}</Text>
@@ -393,4 +405,9 @@ const st = {
     shadowColor: PINK, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.28, shadowRadius: 8,
   },
   irTxt: { fontSize: 17, fontWeight: '600' as const, letterSpacing: -0.3, color: '#FFFFFF' },
+  manter: {
+    position: 'absolute' as const, left: 20, right: 20, bottom: 34, height: 50, borderRadius: 100, backgroundColor: '#FFFFFF',
+    alignItems: 'center' as const, justifyContent: 'center' as const,
+  },
+  manterTxt: { fontSize: 17, fontWeight: '600' as const, letterSpacing: -0.3, color: INK },
 };

@@ -109,6 +109,17 @@ Migration `20261231140000`, no ar. Vale para qualquer caminho que grave.
 
 Migration `20261231170000_rotina_gravador_unico`, **no repo, ainda não aplicada** (pede OK). Etapa 1 do [plano da estante](plano-rotina-estante.md).
 
+- **Chave** `rotina_config.gravador`:
+  - `desligado`, `contas` (a lista `rotina_config.contas`) ou `todas`;
+  - a migration entra com `contas` e a lista vazia, então ninguém muda de comportamento até alguém virar a chave;
+  - quem está fora segue pelas funções de antes, guardadas como `criar_minha_rotina_antiga`, `montar_minha_rotina_v2_antiga`, `aplicar_lote_rotina_antiga` e `aplicar_lote_rotina_v2_antiga` (o corpo do banco em 09/dez);
+  - as Edge Functions consultam `usa_gravador_unico(uid)`, e um erro conta como fora.
+- **O que vale para todas, mesmo fora da chave:** a v0, `rotina_estado` e o gatilho `minha_rotina_edicao`. O gatilho marca `edicao` (app) ou `sistema` (gravação fora da `aplicar_rotina`).
+- **Volta:**
+  1. instantânea: `update rotina_config set gravador = 'desligado' where id = 1`;
+  2. completa: `supabase/rollback/20261231170000_rotina_gravador_unico_volta.sql` (as quatro funções de antes, sem o gatilho de edição; tabelas e linhas ficam, sem uso). Leva milissegundos, mais a espera do lock do `drop trigger` (`lock_timeout` de 5 s).
+- **Tempo da migration:** cerca de 5 s no PGlite com volume de produção (2.800 contas). O que mais pesa é a v0.
+
 - `aplicar_rotina(uid, passos, origem, base_revisao, base_em, se_mudou, resumo)` é a única que troca a rotina de uma vez:
   - uma transação, travando `users`, os passos e `rotina_estado`, nessa ordem;
   - mantém o id dos passos que ficam e só escreve o que mudou;
@@ -135,10 +146,16 @@ Migration `20261231170000_rotina_gravador_unico`, **no repo, ainda não aplicada
   - `aplicar_lote_rotina_v2`.
 - Lote, novo e antigo:
   - preserva os passos `usuaria` e `chat`, antes do protetor solar da manhã (paliativo até a etapa 4);
-  - vira proposta se a rotina mudou depois da base;
+  - vira proposta se a rotina mudou depois da base, **só quando o app avisa que sabe mostrar a proposta** (`rotina_lotes.aceita_proposta`, mandado pela build nova). Na build antiga, aplica direto, como antes (com os passos dela preservados);
   - a base é o envio do lote, ou `rotina_lotes.base_em`, que a fila da compra manda com a data das fotos;
-  - o desfecho fica em `rotina_lotes.rotina_status` (`aplicada`, `proposta`, `igual`, `vazia`) e em `versao_id`.
-- `aplicar_proposta(versao)`: ela aplica uma proposta pelo app.
+  - o desfecho fica em `rotina_lotes.rotina_status` (`aplicada`, `proposta`, `recusada`, `igual`, `vazia`) e em `versao_id`.
+- `aplicar_proposta(versao)`: "Usar a nova rotina".
+- `recusar_proposta(versao)`: "Manter a atual". A proposta fica `descartada`, com `resumo.recusada`, e registra o evento `rotina_proposta_recusada`.
+- Estante: `colecao_produtos.marcado_em` diz quando foi ELA quem disse que tem:
+  - toque em "Tenho em casa", "Já comprei" ou "Comprei de novo" na build nova;
+  - foto de lote ou do pós-compra (a migration marca as de hoje pela data de criação).
+
+  O "tenho" automático fica sem marca: produto posto num passo, scan pedido por um passo, a migration de out/2026. O paliativo do lote só usa os itens marcados.
 - O chat (`niks-chat` e `approve-coach-protocol-change`) grava pela `aplicar_rotina`, com a revisão lida antes como base e `recusar`. Em conflito, relê e tenta mais uma vez. O approve devolve `passos_pedidos`, `passos_gravados`, `passos_barrados` e `passos_sem_produto`.
 - A edição manual pelo app (passo, adicionar do scan, adicionar da ideal, reordenar) ainda grava direto e só sobe a revisão. Passa a usar a `aplicar_rotina` na etapa 5.
 - Teste: `supabase/tests/rotina_gravador_test.mjs` (PGlite).

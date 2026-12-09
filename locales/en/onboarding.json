@@ -1928,7 +1928,8 @@
   "Não deu para ler o produto. Toque na foto para tentar de novo.": "Couldn't read the product. Tap the photo to try again.",
   "Toque na foto para tentar de novo": "Tap the photo to try again",
   "Lendo o produto…": "Reading the product…",
-  "Montei com {{usados}} dos seus {{total}} produtos. Como sua rotina mudou enquanto eu montava, guardei esta sem trocar a sua. Você escolhe.": "I used {{usados}} of your {{total}} products. Since your routine changed while I was building it, I saved this one without replacing yours. It's your call.",
-  "Usar esta rotina": "Use this routine",
+  "Montamos uma rotina com {{usados}} dos seus {{total}} produtos. Sua rotina atual não foi alterada.": "We built a routine with {{usados}} of your {{total}} products. Your current routine hasn't changed.",
+  "Usar a nova rotina": "Use the new routine",
+  "Manter a atual": "Keep my current one",
   "Não deu certo. Tentar de novo": "That didn't work. Try again"
 }
