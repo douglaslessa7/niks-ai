@@ -29,7 +29,7 @@ const PRECO_GPT = { i: 0.75, o: 4.5 }
 const POR_BUSCA = 0.01
 const TEMPO_IDENTIFICAR_MS = 6000
 
-export interface Identificacao { marca: string | null; nome: string | null; tem_lista: boolean; ms: number }
+export interface Identificacao { marca: string | null; nome: string | null; tem_lista: boolean; ms: number; modelo?: string }
 export interface ListaAchada { linha: LinhaTabela; correspondencia: 'exata' | 'provavel'; chave: string }
 
 const IDENT = `Você identifica produtos de skincare pela foto. Leia a marca e o nome do produto como estão na embalagem (sem tamanho/volume). Diga também se alguma foto mostra a lista de ingredientes (INCI/composição) completa e legível. Responda só no formato pedido.`
@@ -118,7 +118,8 @@ export async function identificar(
   supabase: Supabase, userId: string, imagens: Imagem[], funcaoCusto: string, reserva?: string,
 ): Promise<Identificacao | null> {
   const doHaiku = await identificarHaiku(supabase, userId, imagens, funcaoCusto)
-  if (doHaiku.ident || !reserva) return doHaiku.ident
+  if (doHaiku.ident) return { ...doHaiku.ident, modelo: HAIKU }
+  if (!reserva) return null
   return identificarReserva(await lerConfigModelo(reserva), `u:${userId}`, (modelo, signal, motivo) =>
     identificarOpenAI(supabase, userId, imagens, funcaoCusto, modelo, signal, [doHaiku.motivo, motivo].filter(Boolean).join(' | ') || null))
 }
@@ -183,7 +184,7 @@ async function identificarOpenAI(
     const data = await res.json().catch(() => null)
     uso = data?.usage ?? null
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${JSON.stringify(data?.error ?? data).slice(0, 200)}`)
-    return lerIdentOpenAI(data?.choices?.[0]?.message?.content ?? '', Date.now() - t0)
+    return { ...lerIdentOpenAI(data?.choices?.[0]?.message?.content ?? '', Date.now() - t0), modelo }
   } finally {
     // Sem await: o custo nunca atrasa o scan (CLAUDE.md, regra 10).
     EdgeRuntime.waitUntil(registrarOpenAI(supabase, funcaoCusto, userId, modelo, uso, Date.now() - t0, motivo))

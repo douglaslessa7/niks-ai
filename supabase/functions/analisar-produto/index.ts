@@ -378,7 +378,9 @@ Deno.serve(async (req) => {
             image_path: imagePath,
             produto_nome: result?.produto?.nome ?? null,
             produto_marca: result?.produto?.marca ?? null,
-            resultado: result,
+            // tempo_ms e ident_modelo (09/dez/2026): duração do scan (da identificação até aqui) e
+            // qual modelo identificou o produto (null = ninguém), para o acompanhamento.
+            resultado: { ...result, tempo_ms: Date.now() - t0, ident_modelo: ident?.modelo ?? null },
             client_scan_id: clientScanId ?? null,
             // Resultado fixo da conta não entra no cache (é texto pronto que pode ser desligado).
             produto_chave: chaveIdent ?? produtoChave(result?.produto?.marca, result?.produto?.nome),

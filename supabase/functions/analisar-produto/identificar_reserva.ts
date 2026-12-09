@@ -5,7 +5,9 @@ import { comReserva, RespostaInvalida, sortear, type ConfigModelo } from '../_sh
 export interface IdentificacaoLida { marca: string | null; nome: string | null; tem_lista: boolean; ms: number }
 
 export const MINI_IDENT = 'gpt-5.4-mini'
-const TEMPO_IDENTIFICAR_MINI_MS = 10_000
+// Tempo-limite da identificação (09/dez/2026): o luna e o mini dividem o `timeout_ms` da
+// tabela (8 s). Com menos de 1 s sobrando, o mini nem é chamado e o scan segue sem identificar.
+const SOBRA_MINIMA_MS = 1_000
 
 export type ChamarIdentOpenAI = (modelo: string, signal: AbortSignal, motivo: string | null) => Promise<IdentificacaoLida>
 
@@ -13,11 +15,16 @@ export type ChamarIdentOpenAI = (modelo: string, signal: AbortSignal, motivo: st
 export async function identificarReserva(cfg: ConfigModelo | null, chave: string, chamar: ChamarIdentOpenAI): Promise<IdentificacaoLida | null> {
   const novo = await sortear(cfg, chave)
   if (!novo) return null
+  const fim = Date.now() + novo.timeoutMs
   try {
     const d = await comReserva<IdentificacaoLida>({
       novo,
       chamarNovo: (modelo, signal) => chamar(modelo, signal, null),
-      chamarReserva: (motivo) => chamar(MINI_IDENT, AbortSignal.timeout(TEMPO_IDENTIFICAR_MINI_MS), motivo),
+      chamarReserva: (motivo) => {
+        const resta = fim - Date.now()
+        if (resta < SOBRA_MINIMA_MS) throw new Error(`identificação sem tempo para o mini (${motivo})`)
+        return chamar(MINI_IDENT, AbortSignal.timeout(resta), motivo)
+      },
     })
     return d.valor
   } catch (e) {

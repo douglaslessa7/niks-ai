@@ -20,14 +20,13 @@ Deno.test('sorteada: o luna identifica e o mini não é chamado', async () => {
   assertEquals(chamados, ['gpt-6-luna'])
 })
 
-Deno.test('luna com resposta inválida, erro ou tempo esgotado → gpt-5.4-mini, com o motivo', async () => {
+Deno.test('luna com resposta inválida ou erro → gpt-5.4-mini, com o motivo e o tempo que sobra', async () => {
   for (const falha of [
     () => Promise.reject(new RespostaInvalida('sem marca/nome')),
     () => Promise.reject(new Error('HTTP 500')),
-    () => new Promise<never>(() => {}), // nunca responde: tempo-limite
   ]) {
     const chamados: { m: string; motivo: string | null }[] = []
-    const r = await identificarReserva(cfg(100, 50), 'u:1', async (m, _s, motivo) => {
+    const r = await identificarReserva(cfg(100, 8000), 'u:1', async (m, _s, motivo) => {
       chamados.push({ m, motivo })
       if (m === 'gpt-6-luna') return await falha()
       return ident('Principia', 'Sérum NC-10')
@@ -36,6 +35,16 @@ Deno.test('luna com resposta inválida, erro ou tempo esgotado → gpt-5.4-mini,
     assertEquals(chamados.map((c) => c.m), ['gpt-6-luna', 'gpt-5.4-mini'])
     assertEquals(chamados[1].motivo?.startsWith('gpt-6-luna:'), true)
   }
+})
+
+Deno.test('tempo-limite: luna estoura os 8 s da tabela → o mini não é chamado (scan segue sem identificar)', async () => {
+  const chamados: string[] = []
+  const r = await identificarReserva(cfg(100, 50), 'u:1', async (m) => {
+    chamados.push(m)
+    return await new Promise<never>(() => {})
+  })
+  assertEquals(r, null)
+  assertEquals(chamados, ['gpt-6-luna'])
 })
 
 Deno.test('luna e mini falham → null (o scan segue sem lista, como antes)', async () => {
