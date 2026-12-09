@@ -5,6 +5,7 @@ import { Session } from '@supabase/supabase-js'
 import * as AppleAuthentication from 'expo-apple-authentication'
 import * as Crypto from 'expo-crypto'
 import { limparIdentidadeSuperwall } from '../lib/assinaturaServidor'
+import { sairAdapty } from '../lib/adapty'
 import { definirAcesso } from '../lib/acesso'
 import { clearAllCache } from '../lib/cache'
 import { resetUserId } from '../lib/currentUser'
@@ -170,6 +171,7 @@ export function useAuth() {
     useAppStore.getState().setSubscriptionVerified(false)
     await resetRevenueCatIdentity()
     await limparIdentidadeSuperwall()
+    sairAdapty() // segundo plano; a próxima conta não herda o perfil da Adapty
     // O reset do Superwall pode limpar os atributos de integração: devolve o distinct_id do
     // Mixpanel (o novo anônimo, quando o reset do Mixpanel já tiver terminado).
     reaplicarMixpanelNoSuperwall()

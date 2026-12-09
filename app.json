@@ -110,6 +110,7 @@
       ],
       "expo-localization",
       "expo-tracking-transparency",
+      ["react-native-adapty", { "iosDisableSPM": true }],
       [
         "expo-share-intent",
         {

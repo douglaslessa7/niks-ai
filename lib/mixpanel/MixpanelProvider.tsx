@@ -6,6 +6,7 @@ import { mixpanel, initMixpanel, superPropertiesBase, token as MIXPANEL_TOKEN } 
 import { iniciarSessionReplay, sincronizarDistinctId } from './sessionReplay';
 import { lerAparelhoInterno } from './aparelhoInterno';
 import { definirMixpanelNoSuperwall, identificarSuperwall } from './superwallIdentidade';
+import { identificarAdapty } from '../adapty';
 import { OB_STEP_TOTAL, OB_PAYWALLO_LAST } from '../../components/onboarding/kit';
 import { getOnboardingAttempt } from '../onboardingAttempt';
 
@@ -152,6 +153,7 @@ function executarNoMixpanel(item: MixpanelPendente, daFila: boolean) {
       sincronizarDistinctId(item.userId);
       definirMixpanelNoSuperwall(item.userId); // atributo de integração (eventos `sw_*`)
       identificarSuperwall(item.userId);
+      identificarAdapty(item.userId); // modo observador, mesmo id (lib/adapty.ts)
       break;
     case 'reset':
       mixpanel.reset();
