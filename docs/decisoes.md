@@ -6,6 +6,7 @@ Só a decisão que vale hoje, com a data e o motivo. Quando uma for revertida, t
 
 | Data | Decisão | Motivo |
 |---|---|---|
+| 09/dez/2026 | Até a mudança de visual, só correções que não mudam a aparência; as telas novas das PRs #19 a #28 ficam guardadas. A pergunta "Tipo de pele" volta com a tela antiga `skin-type.tsx`, sem mudança, como 2ª pergunta (depois do sol) | Decisão do Felipe. Desde ~16/nov nenhuma conta nova declara o tipo, e a análise de rosto só estabiliza o tipo com o declarado. Em 1º, a seta de voltar da tela antiga levaria de volta ao "Seu caminho"; em 2º, volta para a pergunta do sol sem mudar a tela |
 | 09/dez/2026 | Gravador único para todas as contas (22:44 UTC), com o vigia desligando a chave se aparecer erro, lote com erro ou proposta | Pedido do Felipe; 701 contas sem erro desde 17:50 |
 | 09/dez/2026 | Reação no lote com a regra da régua: sem "forte" escrito, sai só o ingrediente e a família entra com ressalva | Mesma regra do scan e da recomendação; reação a glicólico tirava todo AHA |
 | 09/dez/2026 | Estante, o que ficava sem passo: micelar e óleo de limpeza dela entram como pré-limpeza da noite; esfoliante 1x por semana à noite, numa noite sem ativo forte, e fora na gravidez/amamentação/tentante com ácido, barreira fragilizada, pele sensível e acne inflamada (com o motivo); máscara 1x por semana à noite; segundo creme de olhos fora, com "Você já usa o [produto] para isso." | Usar o máximo do que ela tem sem somar irritação: o esfoliante semanal numa noite sem outro forte não soma ao limite de 2 fortes |

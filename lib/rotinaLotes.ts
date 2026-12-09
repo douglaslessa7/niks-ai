@@ -134,6 +134,11 @@ export async function lotePendente(userId: string): Promise<Lote | null> {
   return (data as Lote | null) ?? null;
 }
 
+/** O lote está com a proposta esperando a decisão dela ("Usar a nova rotina" / "Manter a atual")? */
+export function temPropostaAberta(l: Pick<Lote, 'rotina_status' | 'versao_id'> | null | undefined): boolean {
+  return l?.rotina_status === 'proposta' && !!l.versao_id;
+}
+
 export class TetoDoDiaError extends Error {}
 
 /** Começa a montagem no servidor. Devolve o código do lote. `baseEm` (fila do pós-compra):

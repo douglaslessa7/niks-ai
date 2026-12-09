@@ -24,8 +24,9 @@ import { t } from '../../lib/i18n';
 //   água         → `hydration` (os MESMOS valores da tela antiga `hydration.tsx`); com ela
 //                  respondida, a rotina começa a ser gerada (`lib/onboardingPrefetch.ts`).
 
-export type PerguntaId = 'tempoSol' | 'acidos' | 'maquiagem' | 'gravidez' | 'isotretinoina' | 'alergia' | 'alergiaQual' | 'protetor' | 'orcamento' | 'agua';
-type ComOpcoes = Exclude<PerguntaId, 'alergiaQual'>;
+export type PerguntaId = 'tipoPele' | 'tempoSol' | 'acidos' | 'maquiagem' | 'gravidez' | 'isotretinoina' | 'alergia' | 'alergiaQual' | 'protetor' | 'orcamento' | 'agua';
+// `tipoPele` não tem opções aqui: abre a tela antiga `(onboarding)/skin-type.tsx` inteira.
+type ComOpcoes = Exclude<PerguntaId, 'alergiaQual' | 'tipoPele'>;
 
 // Enquadramento (`ObChoiceScreen`): título no topo e as opções CENTRALIZADAS entre ele e o
 // botão (`centerOptions`) em TODAS as perguntas, como o "Qual a pele dos seus sonhos?"
@@ -39,7 +40,10 @@ export type Pergunta = { titulo: string; subtitulo?: string; opcoes: ObChoice<st
 // Isotretinoína logo depois da gravidez e orçamento por último (1.63, motor da rotina v2).
 // A água SAIU (16/nov/2026, pedido do produto): `hydration` chega vazio à IA. A definição em
 // PERGUNTAS fica, sem uso, caso volte.
-export const ORDEM: ComOpcoes[] = ['tempoSol', 'protetor', 'acidos', 'maquiagem', 'gravidez', 'isotretinoina', 'alergia', 'orcamento'];
+// Tipo de pele (dez/2026): religado com a tela antiga `(onboarding)/skin-type.tsx`, sem tela
+// nova. Fica em 2º: na 1ª pergunta a seta de voltar some (não há volta para trás da
+// personalização), e a tela antiga tem a seta — em 2º ela volta para o tempo no sol.
+export const ORDEM: (ComOpcoes | 'tipoPele')[] = ['tempoSol', 'tipoPele', 'protetor', 'acidos', 'maquiagem', 'gravidez', 'isotretinoina', 'alergia', 'orcamento'];
 // Numeração do funil v2 (17 a 23): só as 7 perguntas de antes. As novas ficam FORA da
 // numeração (passo 0) até o funil ser renumerado — senão colidiriam com os passos 24 e 25.
 export const ORDEM_FUNIL: ComOpcoes[] = ['tempoSol', 'protetor', 'acidos', 'maquiagem', 'gravidez', 'alergia', 'agua'];

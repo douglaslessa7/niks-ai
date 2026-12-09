@@ -13,7 +13,7 @@ import {
   aguardarAnaliseCompleta, iniciarAnaliseCompleta, saveOnboardingProtocol, usarAnaliseRapidaRestaurada, usarRotinaRestaurada,
 } from './onboardingPrefetch';
 import { creditarBoasVindas } from './boasVindas';
-import { decidirGravacaoDaCompra } from './regraRotinaCompra';
+import { decidirGravacaoDaCompra, scanDaCompraPerdido } from './regraRotinaCompra';
 import { comTravaDaRotina } from './travaRotina';
 import { limparPosCompraV2 } from './posCompraV2';
 import { ligarFilaAConta, tentarEnviarFila } from './filaProdutosCasa';
@@ -27,7 +27,9 @@ export const ESPERA_SEGUNDO_PLANO_MS = 2 * 60 * 1000;
 const TENTATIVAS_POR_ABERTURA = 2;
 const VALIDADE_ADIADA_MS = 7 * 24 * 60 * 60 * 1000;
 
-export type FimDaCompra = { status: 'ok' | 'sem_sessao' | 'falhou' | 'interrompida'; falhas: number };
+// `sem_scan` (09/dez/2026): o scan da compra se perdeu e a conta não tem nenhum. O resto (perfil,
+// fila, boas-vindas) é gravado e o registro sai do aparelho, mas quem chamou leva ela ao scan.
+export type FimDaCompra = { status: 'ok' | 'sem_sessao' | 'falhou' | 'interrompida' | 'sem_scan'; falhas: number };
 
 // Uma execução por vez: a tela e o segundo plano nunca salvam juntos.
 let emAndamento: Promise<FimDaCompra> | null = null;
@@ -77,7 +79,7 @@ async function executar(): Promise<FimDaCompra> {
     // 2a. (01/dez/2026) O que ela fez no app DEPOIS da compra vale mais: com scan/rotina mais
     // novos na conta, o scan da compra entra com a data real e a rotina pré-gerada não é gravada
     // por cima (caso de suporte de 30/nov/2026). Regra em lib/regraRotinaCompra.ts.
-    const [{ data: ultRotina }, { data: ultScan }] = await Promise.all([
+    const [{ data: ultRotina }, { data: ultScan, error: erroScan }] = await Promise.all([
       supabase.from('protocolos').select('updated_at').eq('user_id', uid).order('updated_at', { ascending: false }).limit(1).maybeSingle(),
       supabase.from('skin_scans').select('created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     ]);
@@ -85,6 +87,10 @@ async function executar(): Promise<FimDaCompra> {
       compraEm: reg?.criadaEm, rotinaMaisNovaEm: ultRotina?.updated_at ?? null, scanMaisNovoEm: ultScan?.created_at ?? null,
     });
     if (decisao.motivo !== 'normal') trackFora('compra_atrasada_preservou_app', { motivo: decisao.motivo });
+    // Sem scan no aparelho, a leitura do scan da conta decide: se ela falhou, é falha (tenta de
+    // novo), nunca "a conta não tem scan".
+    if (!temScan && erroScan) throw erroScan;
+    const semScan = scanDaCompraPerdido({ temScanNoAparelho: temScan, scanSalvoDaCompra: scanSalvo, scanNaConta: !!ultScan });
 
     // 2. Perfil + scan na conta (o scan uma vez só, mesmo tentando de novo ou retomando).
     if (scanSalvo) useAppStore.setState({ skinScanId: scanSalvo });
@@ -149,6 +155,10 @@ async function executar(): Promise<FimDaCompra> {
     limparPosCompraV2();
     // Conta criada e compra concluída: o pós-compra acabou (retomada e lembrete saem).
     void import('./posCompraProgresso').then((m) => m.apagarProgresso()).catch(() => {});
+    if (semScan) {
+      trackFora('compra_sem_scan', {});
+      return { status: 'sem_scan', falhas: 0 };
+    }
     return { status: 'ok', falhas: 0 };
   } catch (e) {
     console.warn('[concluirCompra] não terminou:', e);
@@ -234,6 +244,7 @@ export function tentarEmSegundoPlano(atrasoMs = 0): void {
     }
     agendado = false;
     if (r.status === 'ok') trackFora('rotina_recuperada', {});
+    // `sem_scan` em segundo plano: ela já está no app; a aba Rotina mostra "Escanear minha pele".
   };
   setTimeout(() => { void tentar(1); }, atrasoMs);
 }

@@ -70,7 +70,9 @@ import ListaEditavel, { type ItemEditavel } from '../../../components/rotina/Lis
 import PassoSheet, { type PassoSheetModo } from '../../../components/rotina/PassoSheet';
 import { getFotoPerfilUrl } from '../../../lib/facePhoto';
 import { saveRoutinePhoto } from '../../../lib/routinePhotos';
-import { useCachedQuery, invalidateCache } from '../../../lib/cache';
+import { useCachedQuery, invalidateCache, peekCache } from '../../../lib/cache';
+import { comTeto } from '../../../lib/esperaDaRotina';
+import { useIsFocused } from '@react-navigation/native';
 import { usePuxarParaAtualizar } from '../../../hooks/usePuxarParaAtualizar';
 import { getUserId, useUserId } from '../../../lib/currentUser';
 import { haptics } from '../../../lib/haptics';
@@ -85,6 +87,7 @@ import { avancarGuiaDe, onAtalhoGuia, useGuia } from '../../../lib/guia';
 import { verificarDesafios } from '../../../lib/missoes';
 import InicialAvatar from '../../../components/InicialAvatar';
 import { textoDaDica } from '../../../lib/textoDaDica';
+import { numerarDoDia } from '../../../lib/numeroDoPasso';
 
 // LayoutAnimation no Android (iOS já vem ligado) — expandir "Como introduzir os ativos".
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -114,6 +117,12 @@ const PRODUCT_BG = '#FFFFFF';
 const NO_PRODUCT_BG = '#FFF5F9';
 // Card da rotina ideal recolhido: o quanto ele fica deslocado para a direita (a borda
 // esquerda vai de 18 a 104 pt da tela).
+
+// "Carregando…" sem fim (09/dez/2026): leitura da rotina com tempo-limite. Estourou → a mesma
+// tela de erro de sempre ("Não conseguimos carregar sua rotina" + "Tentar novamente").
+const TETO_LEITURA_MS = 20_000;
+const TETO_MINHA_MS = 30_000;
+const TETO_GERAR_MS = 90_000;
 
 const DEFAULT_AM = 7 * 60;
 const DEFAULT_PM = 21 * 60;
@@ -460,13 +469,13 @@ export default function Protocolo() {
   const fetchProtocolo = useCallback(async () => {
     const uid = await getUserId();
     if (!uid) return null;
-    const { data, error } = await supabase
+    const { data, error } = await comTeto(Promise.resolve(supabase
       .from('protocolos')
       .select('rotina_am, rotina_pm, dicas')
       .eq('user_id', uid)
       .order('updated_at', { ascending: false })
       .limit(1)
-      .maybeSingle();
+      .maybeSingle()), TETO_LEITURA_MS, 'teto_protocolo');
     if (error) throw error;
     return data ?? null;
   }, []);
@@ -515,7 +524,9 @@ export default function Protocolo() {
       const onboardingData: OnboardingData = buildOnboardingDataFromUserRow(urow, scanResult);
 
       let produced: ProtocolResult | null = null;
-      await new Promise<void>((resolve) => {
+      // Com tempo-limite: estourou, conta como falha (tela de erro). Se a geração terminar depois,
+      // o próximo foco lê a rotina da tabela.
+      await comTeto(new Promise<void>((resolve) => {
         generateAndSaveProtocol({
           scanResult,
           onboardingData,
@@ -524,7 +535,7 @@ export default function Protocolo() {
           onSuccess: (result) => { produced = result; },
           onFinally: () => resolve(),
         });
-      });
+      }), TETO_GERAR_MS, 'teto_gerar').catch(() => {});
       if (!produced) return 'falhou';
 
       const { data: savedRow } = await supabase
@@ -541,6 +552,30 @@ export default function Protocolo() {
     },
     [setProtocolResult, refreshProtocolo],
   );
+
+  // Sessão caída (09/dez/2026): sem usuária, as consultas nem saem e a tela ficava em
+  // "Carregando sua rotina…" para sempre. Com a aba na tela: sem sessão → login; com sessão
+  // mas sem usuária (ou sem resposta) → a tela de erro que já existe, com "Tentar novamente".
+  const focada = useIsFocused();
+  const conferirSessao = useCallback(async () => {
+    const r = await comTeto(supabase.auth.getSession(), 8000, 'teto_sessao').catch(() => null);
+    const sessao = r?.data?.session;
+    if (r && !sessao) {
+      trackFora('rotina_sem_sessao', { destino: 'login' });
+      router.replace('/(onboarding)/login' as any);
+      return;
+    }
+    if (!sessao?.user?.id) {
+      trackFora('rotina_sem_sessao', { destino: 'erro' });
+      setLoadState('error');
+    }
+  }, [router]);
+  useEffect(() => {
+    if (userId || !focada) return;
+    // Espera um instante: na abertura o id chega logo depois do 1º render.
+    const t = setTimeout(() => { void conferirSessao(); }, 2500);
+    return () => clearTimeout(t);
+  }, [userId, focada, conferirSessao]);
 
   const runOnDemandGeneration = useCallback(async () => {
     if (!userId) return;
@@ -632,11 +667,14 @@ export default function Protocolo() {
   const fetchMinhaRotina = useCallback(async (): Promise<MinhaRotina> => {
     const uid = await getUserId();
     if (!uid) return { am: [], pm: [] };
-    let r = await listarMinhaRotina(uid);
-    if ((!r.am.length && !r.pm.length) || (await temProdutosNoCelular())) {
-      if ((await garantirMinhaRotina(uid)) === 'ok') r = await listarMinhaRotina(uid);
-    }
-    return r;
+    // Com tempo-limite: sem resposta, a tela segue com o que tiver (a ideal), nunca pendurada.
+    return comTeto((async () => {
+      let r = await listarMinhaRotina(uid);
+      if ((!r.am.length && !r.pm.length) || (await temProdutosNoCelular())) {
+        if ((await garantirMinhaRotina(uid)) === 'ok') r = await listarMinhaRotina(uid);
+      }
+      return r;
+    })(), TETO_MINHA_MS, 'teto_minha_rotina');
   }, []);
   const { data: minha, refresh: refreshMinha, mutate: mudarMinha } = useCachedQuery(
     userId ? `minharotina:${userId}` : null,
@@ -907,6 +945,9 @@ export default function Protocolo() {
   const steps = stepsAll.filter((st) => st.hoje);
   const n = steps.length;
   const k = steps.filter((st) => done.includes(st.key)).length;
+  // Número do círculo: só os passos de hoje (1…n, o mesmo n do contador). O de outro dia
+  // (já apagado, com "Hoje não · Use só …") fica com o círculo vazio.
+  const numeroDoDia = numerarDoDia(stepsAll.map((st) => st.hoje));
   const ft = steps.find((st) => !done.includes(st.key))?.i ?? -1; // índice na lista inteira
 
   // Toque em "Próximo passo": haptic + som + grava o passo (e a rotina no último).
@@ -1325,8 +1366,9 @@ export default function Protocolo() {
                 return (
                   <View key={`${period}-${s.i}`} style={{ flexDirection: 'row', gap: 10 }}>
                     <View style={{ width: 30, alignItems: 'center' }}>
-                      {finToday ? (
-                        // Rotina concluída (41f): todo passo vira check rosa.
+                      {finToday && s.hoje ? (
+                        // Rotina concluída (41f): todo passo DE HOJE vira check rosa (o de outro
+                        // dia não foi feito: fica com o círculo vazio, abaixo).
                         <View style={[styles.num, styles.numDone]}>
                           <Svg width={14} height={14} viewBox="0 0 24 24">
                             <Path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" />
@@ -1334,7 +1376,7 @@ export default function Protocolo() {
                         </View>
                       ) : (
                         <View style={[styles.num, s.i === ft ? { borderWidth: 2, borderColor: PINK } : { borderWidth: 1.5, borderColor: '#F4C2D7' }]}>
-                          <Text style={{ fontSize: 15, fontWeight: '600', color: PINK_TEXT }}>{s.i + 1}</Text>
+                          <Text style={{ fontSize: 15, fontWeight: '600', color: PINK_TEXT }}>{numeroDoDia[s.i] ?? ''}</Text>
                         </View>
                       )}
                       <DottedLine color={done.includes(s.key) ? PINK : 'rgba(192,32,106,0.28)'} hidden={s.i === stepsAll.length - 1} />
@@ -1567,7 +1609,12 @@ export default function Protocolo() {
                 // duplicado caso a falha tenha sido só na leitura de volta.
                 triedGenerate.current = false;
                 setLoadState('loading');
-                void refreshProtocolo();
+                // Sem usuária: confere a sessão de novo (login ou erro), em vez de esperar à toa.
+                if (!userId) { void conferirSessao(); return; }
+                // Falhou de novo: o estado da consulta continua "erro" (não muda, a tela não é
+                // redesenhada) e ficava em "Carregando…" para sempre. Sem dado → erro de novo.
+                const chave = `protocolo:${userId}`;
+                void refreshProtocolo().then(() => { if (!peekCache(chave)) setLoadState('error'); });
               }}
             >
               <Text style={styles.heroBtnText}>{loadState === 'error' ? t('Tentar novamente') : t('Escanear minha pele')}</Text>

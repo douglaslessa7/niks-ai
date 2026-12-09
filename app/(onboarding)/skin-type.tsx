@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View, Text, Image, ScrollView, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { haptics } from '../../lib/haptics';
+import { t } from '../../lib/i18n';
 import { useAppStore } from '../../store/onboarding';
 import { useMixpanel } from '../../lib/mixpanel/MixpanelProvider';
 import {
@@ -25,6 +26,8 @@ const STEP_NAME = 'Tipo de Pele';
 const GAP = 9;
 const SIDE = 17;
 
+// Inglês (dez/2026): só o que aparece passa por `t()`; o valor gravado (`value`) continua em
+// português. Textos em inglês aprovados pelo Felipe (09/dez/2026).
 const GRID = [
   { value: 'Oleosa', sub: 'Brilha durante o dia', img: require('../../assets/onboarding/tipo-pele/oleosa.png') },
   { value: 'Seca', sub: 'Repuxa e descama', img: require('../../assets/onboarding/tipo-pele/seca.png') },
@@ -49,16 +52,30 @@ function Circle({ img }: { img: number }) {
   );
 }
 
+// Rota antiga (fora do fluxo desde 08/nov/2026): segue para `sun-exposure`, como sempre.
 export default function SkinType() {
   const router = useRouter();
   const { track } = useMixpanel();
+  useOnMount(() => track('onboarding_step_viewed', obStep(STEP, STEP_NAME)));
+  return (
+    <TipoPeleTela
+      onBack={() => router.back()}
+      onContinue={() => {
+        track('onboarding_step_completed', obStep(STEP, STEP_NAME));
+        router.push('/(onboarding)/sun-exposure');
+      }}
+    />
+  );
+}
+
+// A tela em si, sem mudança visual. Usada também pela personalização (`(scan)/pergunta`
+// `?q=tipoPele`, dez/2026), que decide para onde ir no "Continuar".
+export function TipoPeleTela({ onContinue, onBack }: { onContinue: () => void; onBack: () => void }) {
   const setOnboardingField = useAppStore((s) => s.setOnboardingField);
   const stored = useAppStore((s) => s.onboarding.skin_type);
   const { width } = useWindowDimensions();
   const { y, buttonBottom } = useObFrame();
   const [selected, setSelected] = useState<string | null>(stored ?? null);
-
-  useOnMount(() => track('onboarding_step_viewed', obStep(STEP, STEP_NAME)));
 
   // Vibração no `ObPress` (toque das opções do kit).
   const pick = (v: string) => {
@@ -69,8 +86,7 @@ export default function SkinType() {
   const handleContinue = () => {
     if (!selected) return;
     haptics.action();
-    track('onboarding_step_completed', obStep(STEP, STEP_NAME));
-    router.push('/(onboarding)/sun-exposure');
+    onContinue();
   };
 
   const cardW = (width - SIDE * 2 - GAP) / 2;
@@ -82,7 +98,7 @@ export default function SkinType() {
         contentContainerStyle={{ paddingTop: y(114), paddingBottom: buttonBottom + OB_BOTAO_H + 24 }}
       >
         {/* Sem subtítulo; "sua pele?" sempre na 2ª linha (pedido do produto). */}
-        <ObTitle>{'Como você descreveria\nsua pele?'}</ObTitle>
+        <ObTitle>{t('Como você descreveria\nsua pele?')}</ObTitle>
 
         {/* Respiro de 40 pt entre a pergunta e as opções (o design tinha 20; pedido do produto). */}
         <View style={{ marginTop: 40, marginHorizontal: SIDE, flexDirection: 'row', flexWrap: 'wrap', gap: GAP }}>
@@ -99,8 +115,8 @@ export default function SkinType() {
               >
                 <Circle img={o.img} />
                 <View style={{ gap: 2, paddingHorizontal: 12, alignItems: 'center' }}>
-                  <Text style={{ fontSize: 16, lineHeight: 21, color: OB.ink, textAlign: 'center' }}>{o.value}</Text>
-                  <Text style={{ fontSize: 14, lineHeight: 18, color: OB.sub, textAlign: 'center' }}>{o.sub}</Text>
+                  <Text style={{ fontSize: 16, lineHeight: 21, color: OB.ink, textAlign: 'center' }}>{t(o.value)}</Text>
+                  <Text style={{ fontSize: 14, lineHeight: 18, color: OB.sub, textAlign: 'center' }}>{t(o.sub)}</Text>
                 </View>
               </ObPress>
             );
@@ -117,14 +133,14 @@ export default function SkinType() {
           >
             <Circle img={UNSURE.img} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontSize: 16, lineHeight: 21, color: OB.ink }}>{UNSURE.value}</Text>
-              <Text style={{ fontSize: 14, lineHeight: 18, color: OB.sub }}>{UNSURE.sub}</Text>
+              <Text style={{ fontSize: 16, lineHeight: 21, color: OB.ink }}>{t(UNSURE.value)}</Text>
+              <Text style={{ fontSize: 14, lineHeight: 18, color: OB.sub }}>{t(UNSURE.sub)}</Text>
             </View>
           </ObPress>
         </View>
       </ScrollView>
 
-      <ObHeader onBack={() => router.back()} backdrop={OB.bg} />
+      <ObHeader onBack={onBack} backdrop={OB.bg} />
       <ObPillButton disabled={!selected} bottom={buttonBottom} onPress={handleContinue} />
     </ObScreen>
   );
