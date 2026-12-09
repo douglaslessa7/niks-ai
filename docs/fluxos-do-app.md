@@ -58,6 +58,15 @@ Ligado no servidor (`grupos_config.convidada_ligada`). A convidada entra com o c
 
 **Lote.** Monta a rotina com até 7 produtos de casa, um lote por dia. Entradas: primeira opção do chat, tutorial da Rotina e atalho do guia. Só a frente do produto.
 
+Com o gravador único ([servidor](servidor-e-funcoes.md#gravador-único-da-minha-rotina); no branch `feat/rotina-gravador-unico`, ainda não publicado):
+
+- O motor decide com a estante inteira ("Tenho"), não só com as fotos do lote.
+- O que ela criou ou pediu no chat fica na rotina.
+- Se ela mudou a rotina enquanto o lote montava, a montada vira proposta. A tela do resultado diz isso e troca "Ir para minha rotina" por "Usar esta rotina". Os textos novos esperam o OK do Felipe.
+- A fila do pós-compra manda a data das fotos. Se a rotina dela mudou depois disso, também vira proposta.
+- Sem rotina ainda, aplica direto.
+- A tela do lote lista só os produtos fotografados. Os da estante entram na Minha rotina sem aparecer ali.
+
 **Produtos.** Estante (tenho, quero, acabou), recomendados por passo, escaneados, faixa de preço por marca e aviso de troca de produto.
 
 **Scan de produto.** Câmera, Share Extension e Action Extension (só iOS). A nota considera só a pele dela; a rotina entra num segundo bloco.

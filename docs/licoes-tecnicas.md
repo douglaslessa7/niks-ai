@@ -65,6 +65,9 @@ Armadilhas já pagas. Cada uma custou um bug.
 - `signOut` com `scope: 'local'`.
 - `lib/productMatch.ts` é cópia de `_shared/scanCutout.ts`; `lib/pageImageScript.ts` acompanha o `preprocessorInjectJS` do `app.json`.
 - Tutorial: aplicar "já viu" do servidor e liberar o palco no mesmo efeito.
+- `locales/*.json` tem chaves repetidas (ex.: "Rotina da noite"): editar com `json.load`/`json.dump` apaga as repetidas e muda a tradução que vale. Acrescente linhas como texto.
+- Gatilho AFTER em tabela filha de `users` que grava em outra tabela com FK para `users` quebra a exclusão de conta (a cascata dispara o gatilho com a usuária já apagada). Confira se ela ainda existe antes de gravar (`minha_rotina_edicao`).
+- Coluna nova no `select` do app só depois da migration aplicada: o PostgREST recusa a consulta inteira se a coluna não existe.
 
 ## Haptics
 

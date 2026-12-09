@@ -45,7 +45,7 @@ chat e edição manual ──► aplicar_rotina, como mudança sobre a versão a
 | # | Etapa | Situação |
 |---|---|---|
 | 0 | Consolidar o que está no ar: merge dos três consertos de 08/dez, repo × ar conferido, registro da migration do lote, docs | PR do `fix/consolidar-ar` |
-| 1 | Gravador único: `rotina_versoes`, `aplicar_rotina`, todos os gravadores passando por ela, evento `rotina_substituida`, paliativo do lote | Em andamento |
+| 1 | Gravador único: `rotina_versoes`, `aplicar_rotina`, todos os gravadores passando por ela, evento `rotina_substituida`, paliativo do lote | PR do `feat/rotina-gravador-unico` (depende do `fix/consolidar-ar`) |
 | 2 | Ficha única com cache | — |
 | 3 | Compatibilidade determinística | — |
 | 4 | `montar-rotina` a partir da estante | — |
@@ -66,6 +66,12 @@ chat e edição manual ──► aplicar_rotina, como mudança sobre a versão a
   - Cabe no `casa.ts` sem retrabalho: o `decidirCasa` recebe fichas de qualquer fonte (`montarFicha`).
   - O que é provisório é só a leitura da estante para a ficha, que a etapa 2 troca pela ficha em cache.
   - Sem o INCI, o item da estante entra pelos ativos do nome e da categoria, e nunca como tratamento forte.
+- Como ficou no código:
+  - `fichasDaEstante` em `montar-rotina-com-produtos/v2.ts` lê até 60 itens "Tenho", com a lista da tabela de ingredientes e sem busca na web;
+  - a preservação dos passos `usuaria` e `chat` e a proposta ficam no banco (`rotina_com_preservados` e `aplicar_rotina`), e valem também para o lote antigo;
+  - a adoção de ativo forte (`planoComCasa`) continua olhando só as fotos do lote.
+- Geração sob demanda e primeiro scan passam pela `aplicar_rotina` através de `criar_minha_rotina` e `montar_minha_rotina_v2`, com origem `criar` ou `geracao`. As duas não se distinguem na origem.
+- Edição manual pelo app continua direta (sobe a revisão) até a etapa 5.
 
 ### Etapa 2: ficha única (estimativa: 4 a 6 dias, mais o tempo da busca)
 

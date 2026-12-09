@@ -105,6 +105,44 @@ Migration `20261231140000`, no ar. Vale para qualquer caminho que grave.
 - `aplicar_lote_rotina` (lote antigo): o período que o lote deixa vazio é completado com a rotina ideal. Aplicado à mão em 08/dez/2026; a migration `20261231160000` reproduz a função do banco e ainda falta registrá-la como aplicada.
 - O veredito exibido pelo scan de produto não passa pelos gatilhos.
 
+## Gravador único da Minha rotina
+
+Migration `20261231170000_rotina_gravador_unico`, **no repo, ainda não aplicada** (pede OK). Etapa 1 do [plano da estante](plano-rotina-estante.md).
+
+- `aplicar_rotina(uid, passos, origem, base_revisao, base_em, se_mudou, resumo)` é a única que troca a rotina de uma vez:
+  - uma transação, travando `users`, os passos e `rotina_estado`, nessa ordem;
+  - mantém o id dos passos que ficam e só escreve o que mudou;
+  - os gatilhos de trava continuam valendo, e o passo que eles barram volta em `barrados`;
+  - lista sem nenhum passo válido nunca apaga a rotina.
+- Se a rotina mudou desde a base (`base_revisao` diferente, ou `rotina_estado.mudanca_em` depois de `base_em`), o comportamento depende de `se_mudou`:
+  - `propor`: grava uma proposta em `rotina_versoes`;
+  - `recusar`: devolve `conflito` e não grava nada;
+  - `aplicar`: aplica mesmo assim.
+
+  Sem rotina ainda, aplica sempre.
+- `rotina_estado`: guarda a revisão (sobe a cada mudança, inclusive edição direta pelo app pelo gatilho `minha_rotina_edicao`), a versão atual e quando e por quem a rotina mudou. A geração (`montar_minha_rotina_v2`) não conta como mudança para a base do lote.
+- `rotina_versoes`:
+  - guarda cada versão aplicada (retrato da tabela) ou proposta (a lista pedida), com origem e base;
+  - origens: `v0`, `criar`, `geracao`, `lote`, `lote_antigo`, `compra`, `chat`, `proposta`;
+  - a migration grava a v0 de todas as Minhas rotinas de hoje (2.783 contas em 09/dez), sem apagar nada.
+- Eventos em `rotina_eventos`:
+  - `rotina_substituida`: toda troca aplicada sobre uma rotina que já existia, com `origem`, `origem_anterior` e `minutos_desde_anterior`;
+  - `rotina_proposta`: o lote ou a compra virou proposta.
+- As funções antigas passam por ela, com a mesma assinatura (builds antigas seguem funcionando):
+  - `criar_minha_rotina`;
+  - `montar_minha_rotina_v2` (geração e primeiro scan: só completa produto quando a rotina já existe);
+  - `aplicar_lote_rotina` (lote antigo);
+  - `aplicar_lote_rotina_v2`.
+- Lote, novo e antigo:
+  - preserva os passos `usuaria` e `chat`, antes do protetor solar da manhã (paliativo até a etapa 4);
+  - vira proposta se a rotina mudou depois da base;
+  - a base é o envio do lote, ou `rotina_lotes.base_em`, que a fila da compra manda com a data das fotos;
+  - o desfecho fica em `rotina_lotes.rotina_status` (`aplicada`, `proposta`, `igual`, `vazia`) e em `versao_id`.
+- `aplicar_proposta(versao)`: ela aplica uma proposta pelo app.
+- O chat (`niks-chat` e `approve-coach-protocol-change`) grava pela `aplicar_rotina`, com a revisão lida antes como base e `recusar`. Em conflito, relê e tenta mais uma vez. O approve devolve `passos_pedidos`, `passos_gravados`, `passos_barrados` e `passos_sem_produto`.
+- A edição manual pelo app (passo, adicionar do scan, adicionar da ideal, reordenar) ainda grava direto e só sobe a revisão. Passa a usar a `aplicar_rotina` na etapa 5.
+- Teste: `supabase/tests/rotina_gravador_test.mjs` (PGlite).
+
 ## Configs em produção
 
 | Tabela | Valor em 01/dez/2026 |
@@ -141,7 +179,7 @@ Os antigos `morning-routine` e `night-routine` não existem mais; os lembretes s
 
 ## Banco e Storage
 
-- 111 migrations. Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) está no repo e no banco, mas não no registro de migrations: registrar com `migration repair`, sem reaplicar.
+- 111 migrations aplicadas, mais a `20261231170000` (gravador único), que está no repo e ainda não foi aplicada. Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) está no repo e no banco, mas não no registro de migrations: registrar com `migration repair`, sem reaplicar.
 - RLS ligada em todas as tabelas de `public`.
 - Buckets públicos: `cartas`, `produtos`. Privados (URL assinada): `scans`, `product-scans`, `coach-images`, `colecao`, `grupos`, `rotina-lotes`, `routine-photos`, `skin-previews`.
 - `orphan_storage_folders` e `delete-account` cobrem `scans`, `product-scans`, `coach-images`, `routine-photos`, `colecao`, `rotina-lotes` e `grupos`.

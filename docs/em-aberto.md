@@ -11,7 +11,7 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
 - Alarme volta em breve.
 - Chat de suporte no app ([servidor](servidor-e-funcoes.md#suporte-planejado)).
-- Rotina a partir da estante: [plano](plano-rotina-estante.md), aprovado em 09/dez/2026. Etapas 0 e 1 em andamento.
+- Rotina a partir da estante: [plano](plano-rotina-estante.md), aprovado em 09/dez/2026. Etapa 0 no PR do `fix/consolidar-ar` e etapa 1 no PR do `feat/rotina-gravador-unico`, os dois aguardando OK.
 
 ## Decisões de produto em aberto
 
@@ -22,6 +22,11 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 - **Textos propostos**: aviso de troca de produtos (há registro de aprovação em 01/dez; o comentário no código não mudou e o texto não tem inglês), perguntas e demo do onboarding, que usa uma marca real.
 - **SOS espinha** sem revisão médica dos prazos. Números ("200 mil", "237.887"), depoimentos e fotos: confirmar fonte e autorização.
 - **Funções do repo não publicadas**: publicar ou manter a diferença documentada.
+- **Textos do lote que vira proposta** (`app/(scan)/lote-resultado.tsx`, etapa 1), aguardando OK:
+  - "Montei com {{usados}} dos seus {{total}} produtos. Como sua rotina mudou enquanto eu montava, guardei esta sem trocar a sua. Você escolhe.";
+  - "Usar esta rotina";
+  - "Não deu certo. Tentar de novo".
+- **Versão mínima 1.67** (`grupos_config.versao_minima`, linha 1; hoje `'1.66'`): subir quando a 1.67 estiver na loja. As builds antigas já gravam pela `aplicar_rotina` desde a etapa 1. Só as edições manuais diretas continuam.
 
 ## Técnico
 
@@ -34,7 +39,7 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 - **Anthropic: desde 07/dez/2026 nenhuma conta atende.** Contas 1 e 2 sem crédito, conta 3 no limite do ciclo. Chat, scan e SOS no `gpt-5.4-mini`, e o scan sem lista de ingredientes. A conta 1 renova no dia 17; a promoção da conta 3 acaba em 24/dez/2026.
 - Registrar a migration `20261231160000` (lote antigo, já no banco desde 08/dez) com `migration repair`, sem reaplicar. Aguarda OK.
 - Usuárias que ficaram sem rotina da noite pelo lote antigo antes de 08/dez (18, segundo a migration): reparadas? CONFIRMAR COM FELIPE. Em 09/dez, na Minha rotina: 1 com manhã sem noite, 12 com noite sem manhã.
-- `aplicar_lote_rotina` tem EXECUTE para `anon` no banco; a migration dá só a `authenticated` e `service_role`. Sem efeito prático (`auth.uid()` nulo), mas fora do padrão.
+- `aplicar_lote_rotina` tem EXECUTE para `anon` no banco. A migration `20261231170000`, ainda não aplicada, tira esse acesso. Sem efeito prático (`auth.uid()` nulo).
 - Mixpanel: a service account passou a ser só de ingestão (a JQL dá 403), e `scripts/relatorio-uso.py` parou. Quem mudou: CONFIRMAR COM FELIPE.
 - `montar-rotina-com-produtos` e `analisar-produto` no ar sem "perfil incompleto conta como gestante". No que é gravado, os gatilhos do banco cobrem; o veredito exibido pelo scan, não.
 - A geração sob demanda da aba Rotina não usa `comTravaDaRotina`.

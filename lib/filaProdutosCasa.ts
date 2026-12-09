@@ -255,7 +255,8 @@ async function enviar(uidConhecido?: string | null): Promise<ResultadoFila> {
     try {
       const { caminhos } = await enviarLote(uid, produtos);
       enviados = caminhos;
-      const loteId = await iniciarLote(caminhos, produtos.map(() => false));
+      // Base do lote = quando ela fotografou: se a rotina mudou depois, o servidor guarda como proposta.
+      const loteId = await iniciarLote(caminhos, produtos.map(() => false), f.criadaEm);
       await emOrdem(async () => { const g = await ler(); if (g) await gravar({ ...g, loteId }); });
       await marcarEscaneou(uid);
       trackFora('lote_enviado', { qtd_produtos: produtos.length, com_rotulo: 0, origem: 'pos_compra_v2', tentativa: f.tentativas + 1 });

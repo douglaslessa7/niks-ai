@@ -25,7 +25,7 @@ import { invalidateCache } from '../../lib/cache';
 import { getUserId } from '../../lib/currentUser';
 import { diaCurto, diasDoPasso } from '../../lib/frequencia';
 import { ROTULO_TIPO, tipoPorTexto, type TipoPasso } from '../../lib/tipoPasso';
-import { buscarLote, fotosDoLote, marcarVisto, type Lote, type ProdutoResultado } from '../../lib/rotinaLotes';
+import { buscarLote, fotosDoLote, marcarVisto, usarProposta, type Lote, type ProdutoResultado } from '../../lib/rotinaLotes';
 import VoltarPelaBorda from '../../components/VoltarPelaBorda';
 import { getCutoutsByProductId } from '../../lib/productCutouts';
 import { t } from '../../lib/i18n';
@@ -163,6 +163,26 @@ export default function LoteResultado() {
 
   const sair = () => router.replace('/(app)/protocolo' as any);
 
+  // A rotina mudou enquanto o lote montava (ou depois das fotos da compra): a montada ficou
+  // guardada como proposta. Ela decide: "Usar esta rotina" ou fica com a atual (fechar).
+  const proposta = lote?.rotina_status === 'proposta' && !!lote.versao_id;
+  const [aplicando, setAplicando] = useState(false);
+  const [erroProposta, setErroProposta] = useState(false);
+  const usar = async () => {
+    if (!lote?.versao_id || aplicando) return;
+    setAplicando(true); setErroProposta(false);
+    try {
+      await usarProposta(lote.versao_id);
+      const uid = await getUserId().catch(() => null);
+      if (uid) invalidateCache(`minharotina:${uid}`);
+      haptics.success();
+      sair();
+    } catch {
+      setErroProposta(true);
+      setAplicando(false);
+    }
+  };
+
   if (!lote || !r) {
     return (
       <View style={{ flex: 1, backgroundColor: '#F9F3F6', alignItems: 'center', justifyContent: 'center' }}>
@@ -189,7 +209,9 @@ export default function LoteResultado() {
         <View style={{ marginTop: 12, paddingHorizontal: 20, gap: 6 }}>
           <Text style={st.titulo}>{totalNaRotina ? t('Sua rotina está pronta') : t('Não deu para montar uma rotina')}</Text>
           <Text style={st.sub}>
-            {totalNaRotina
+            {totalNaRotina && proposta
+              ? t('Montei com {{usados}} dos seus {{total}} produtos. Como sua rotina mudou enquanto eu montava, guardei esta sem trocar a sua. Você escolhe.', { usados: totalNaRotina, total })
+              : totalNaRotina
               ? t('Montei com {{usados}} dos seus {{total}} produtos. Ela já é a sua rotina, e você pode mudar quando quiser.', { usados: totalNaRotina, total })
               : t('Nenhum dos produtos serviu para a sua pele agora, então sua rotina continua como estava. Veja o motivo de cada um abaixo.')}
           </Text>
@@ -295,9 +317,17 @@ export default function LoteResultado() {
         <Svg width={14} height={14} viewBox="0 0 24 24"><Path d="M6 6l12 12M18 6L6 18" fill="none" stroke={INK} strokeWidth={2.6} strokeLinecap="round" /></Svg>
       </TouchableOpacity>
       <LinearGradient pointerEvents="none" colors={['rgba(249,243,246,0)', '#F9F3F6']} locations={[0, 0.38]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 124 }} />
-      <TouchableOpacity onPress={() => { haptics.action(); sair(); }} activeOpacity={0.85} style={st.ir}>
-        <Text style={st.irTxt}>{t('Ir para minha rotina')}</Text>
-      </TouchableOpacity>
+      {proposta && totalNaRotina ? (
+        <TouchableOpacity onPress={() => { haptics.action(); void usar(); }} activeOpacity={0.85} disabled={aplicando} style={st.ir}>
+          {aplicando
+            ? <ActivityIndicator color="#FFFFFF" />
+            : <Text style={st.irTxt}>{erroProposta ? t('Não deu certo. Tentar de novo') : t('Usar esta rotina')}</Text>}
+        </TouchableOpacity>
+      ) : (
+        <TouchableOpacity onPress={() => { haptics.action(); sair(); }} activeOpacity={0.85} style={st.ir}>
+          <Text style={st.irTxt}>{t('Ir para minha rotina')}</Text>
+        </TouchableOpacity>
+      )}
     </View>
     </VoltarPelaBorda>
   );

@@ -8,7 +8,9 @@
 // O app: envia as fotos (lib/loteProdutos.enviarLote) → `iniciarLote` → tela
 // "Montando sua rotina…" (acompanha com `buscarLote`) → "Sua rotina está pronta"
 // (`marcarVisto`). A Minha rotina é trocada AUTOMATICAMENTE no servidor quando o lote
-// termina (função do banco `aplicar_lote_rotina`; rotina vazia não apaga a atual).
+// termina (função do banco `aplicar_lote_rotina`, que grava pela `aplicar_rotina`; rotina vazia
+// não apaga a atual). Se ela mudou a rotina depois da base do lote, a montada vira PROPOSTA
+// (`rotina_status = 'proposta'`) e a tela do resultado oferece "Usar esta rotina" (`usarProposta`).
 // Teto: 1 lote por dia (fuso de Brasília); lote com erro não conta.
 // ─────────────────────────────────────────────────────────────────────────────
 import { supabase } from './supabase';
@@ -89,9 +91,13 @@ export type Lote = {
   concluido_em: string | null;
   visto_em: string | null;
   aplicado_em: string | null;
+  /** O que aconteceu com a Minha rotina (gravador único, 09/dez/2026): 'proposta' = ela mudou a
+   *  rotina depois da base do lote, e a montada ficou guardada (`versao_id`) para ela decidir. */
+  rotina_status: 'aplicada' | 'proposta' | 'igual' | 'vazia' | null;
+  versao_id: string | null;
 };
 
-const CAMPOS = 'id, status, caminhos, tem_rotulo, resultado, erro, criado_em, concluido_em, visto_em, aplicado_em';
+const CAMPOS = 'id, status, caminhos, tem_rotulo, resultado, erro, criado_em, concluido_em, visto_em, aplicado_em, rotina_status, versao_id';
 
 /** 00:00 de hoje no fuso de Brasília (UTC−3, sem horário de verão), em ISO. */
 export function inicioDoDiaBrasilia(agora: Date = new Date()): string {
@@ -129,10 +135,11 @@ export async function lotePendente(userId: string): Promise<Lote | null> {
 
 export class TetoDoDiaError extends Error {}
 
-/** Começa a montagem no servidor. Devolve o código do lote. */
-export async function iniciarLote(caminhos: string[], temRotulo: boolean[]): Promise<string> {
+/** Começa a montagem no servidor. Devolve o código do lote. `baseEm` (fila do pós-compra):
+ *  quando ela fotografou — se a Minha rotina mudou depois disso, o lote vira proposta. */
+export async function iniciarLote(caminhos: string[], temRotulo: boolean[], baseEm?: string | null): Promise<string> {
   const { data, error } = await supabase.functions.invoke('montar-rotina-com-produtos', {
-    body: { caminhos, tem_rotulo: temRotulo, idioma },
+    body: { caminhos, tem_rotulo: temRotulo, idioma, ...(baseEm ? { base_em: baseEm } : {}) },
   });
   if (error) {
     const status = (error as any)?.context?.status;
@@ -182,4 +189,10 @@ export async function fotosDoLote(lote: Lote): Promise<Record<number, string>> {
     });
   }
   return out;
+}
+
+/** "Usar esta rotina": aplica a rotina montada pelo lote que ficou como proposta. */
+export async function usarProposta(versaoId: string): Promise<void> {
+  const { error } = await supabase.rpc('aplicar_proposta', { p_versao: versaoId });
+  if (error) throw error;
 }

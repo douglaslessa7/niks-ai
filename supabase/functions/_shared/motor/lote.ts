@@ -61,10 +61,14 @@ export function resultadoDoLote(r: ResultadoCasa, fichas: FichaCasa[], total: nu
     })
   }
 
+  // Paliativo da etapa 1: produto da estante (fora das fotos, índice > total) entra na Minha
+  // rotina, mas a tela do lote só lista as fotos dela ("Montei com X dos seus Y produtos").
+  const doLote = (d: DecisaoPasso) => !!d.casa && d.casa.indice <= total
   const linha = (d: DecisaoPasso) => ({ produto_indice: d.casa!.indice, passo: d.passo.name, instrucao: d.passo.instruction ?? '', dias: diasDoPasso(d.passo) })
   const completo = (d: DecisaoPasso) => ({
     passo: d.passo.name, instrucao: d.passo.instruction ?? '', dias: diasDoPasso(d.passo), extra: !!d.extra,
-    produto_indice: d.casa?.indice ?? null,
+    produto_indice: d.casa && doLote(d) ? d.casa.indice : null,
+    produto_estante: d.casa && !doLote(d) ? { colecao_item_id: d.casa.colecaoId, marca: d.casa.marca, nome: d.casa.nome } : null,
     produto_catalogo: d.casa ? null : resumo(d.principal),
     sem_produto: d.semProduto ?? null,
   })
@@ -79,14 +83,14 @@ export function resultadoDoLote(r: ResultadoCasa, fichas: FichaCasa[], total: nu
     motor: 'v2',
     produtos,
     rotina: {
-      am: r.passos.filter((d) => d.periodo === 'am' && d.casa).map(linha),
-      pm: r.passos.filter((d) => d.periodo === 'pm' && d.casa).map(linha),
+      am: r.passos.filter((d) => d.periodo === 'am' && doLote(d)).map(linha),
+      pm: r.passos.filter((d) => d.periodo === 'pm' && doLote(d)).map(linha),
     },
     rotina_completa: {
       am: r.passos.filter((d) => d.periodo === 'am').map(completo),
       pm: r.passos.filter((d) => d.periodo === 'pm').map(completo),
     },
-    fora_da_rotina: r.fora.map((x) => ({ produto_indice: x.ficha.indice, motivo: x.motivo.texto })),
+    fora_da_rotina: r.fora.filter((x) => x.ficha.indice <= total).map((x) => ({ produto_indice: x.ficha.indice, motivo: x.motivo.texto })),
     faltam,
     cobre_tudo: faltam.length === 0,
     conferencia: r.conferencia,

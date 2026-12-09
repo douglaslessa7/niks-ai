@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { validateProposal, applyProposal, logRefusal, semCamposInternos } from '../_shared/protocol-write.ts'
 import { verifyJWT } from '../_shared/jwt.ts'
-import { temMinhaRotina, lerMinhaRotina, gravarMudanca } from '../_shared/minha-rotina.ts'
+import { temMinhaRotina, lerMinhaRotina, lerRevisao, gravarMudanca, type ResultadoGravacao } from '../_shared/minha-rotina.ts'
 import { motivoSimples } from '../niks-chat/proposta.ts'
 
 const corsHeaders = {
@@ -120,25 +120,44 @@ const tratar = async (req: Request): Promise<Response> => {
 
     // Fase 8 (plano da Rotina): quem já tem Minha rotina → a mudança vai para ELA, com as
     // mesmas travas (applyProposal). Os demais seguem na rotina ideal, como antes.
+    // Gravação pela `aplicar_rotina` (09/dez/2026): com a revisão lida antes como base. Se a
+    // rotina mudou no meio (ela editou no app), relê e aplica de novo, uma vez.
     if (await temMinhaRotina(supabase, user_id)) {
-      const antes = await lerMinhaRotina(supabase, user_id)
-      const res = applyProposal(antes as any, validation.value, en)
-      if (!res.ok) {
-        logRefusal('apply-endpoint', res.reason, { user_id, suggestionId: suggestion_id, payload: validation.value })
-        await supabase.from('coach_protocol_suggestions').update({ status: 'approved' }).eq('id', suggestion_id)
-        return json({ success: true, action: 'not_applied', reason: res.reason }, 200)
-      }
+      let gravacao: ResultadoGravacao | null = null
       try {
-        await gravarMudanca(supabase, user_id, antes, res.next as any, validation.value, en)
+        for (let tentativa = 0; tentativa < 2; tentativa++) {
+          const revisao = await lerRevisao(supabase, user_id)
+          const antes = await lerMinhaRotina(supabase, user_id)
+          const res = applyProposal(antes as any, validation.value, en)
+          if (!res.ok) {
+            logRefusal('apply-endpoint', res.reason, { user_id, suggestionId: suggestion_id, payload: validation.value })
+            await supabase.from('coach_protocol_suggestions').update({ status: 'approved' }).eq('id', suggestion_id)
+            return json({ success: true, action: 'not_applied', reason: res.reason }, 200)
+          }
+          gravacao = await gravarMudanca(supabase, user_id, antes, res.next as any, validation.value, en, revisao)
+          if (gravacao.status !== 'conflito') break
+        }
       } catch (e) {
         console.error('MINHA_ROTINA_WRITE_FAILED', JSON.stringify({ scope: 'apply-endpoint', user_id, suggestionId: suggestion_id, error: String((e as Error)?.message ?? e) }))
         await supabase.from('coach_protocol_suggestions').update({ status: 'approved' }).eq('id', suggestion_id)
         return json({ error: 'Falha ao gravar a rotina' }, 500)
       }
+      if (!gravacao || gravacao.status === 'conflito') {
+        console.error('MINHA_ROTINA_WRITE_FAILED', JSON.stringify({ scope: 'apply-endpoint', user_id, suggestionId: suggestion_id, error: 'conflito' }))
+        await supabase.from('coach_protocol_suggestions').update({ status: 'approved' }).eq('id', suggestion_id)
+        return json({ error: 'A rotina mudou enquanto gravava. Tente de novo.' }, 409)
+      }
+      if (gravacao.barrados.length || gravacao.semProduto.length) {
+        console.warn('MINHA_ROTINA_BARRADOS', JSON.stringify({ scope: 'apply-endpoint', user_id, suggestionId: suggestion_id, barrados: gravacao.barrados, sem_produto: gravacao.semProduto }))
+      }
       const agora = new Date().toISOString()
       await supabase.from('coach_protocol_suggestions')
         .update({ status: 'applied', approved_at: agora, applied_at: agora }).eq('id', suggestion_id)
-      return json({ success: true, action: 'applied', rotina: 'minha_rotina' }, 200)
+      return json({
+        success: true, action: 'applied', rotina: 'minha_rotina',
+        passos_pedidos: gravacao.pedidos, passos_gravados: gravacao.gravados,
+        passos_barrados: gravacao.barrados, passos_sem_produto: gravacao.semProduto,
+      }, 200)
     }
 
     // Buscar protocolo atual

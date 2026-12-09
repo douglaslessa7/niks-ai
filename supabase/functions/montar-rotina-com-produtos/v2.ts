@@ -17,6 +17,9 @@
 //      ("Quero comprar"); quem fica de fora sai com o motivo;
 //   5. grava: produto escaneado + estante (status 'tenho', motivo), resultado do lote e a
 //      Minha rotina inteira (`aplicar_lote_rotina_v2`, com cópia da rotina anterior).
+//   Paliativo (etapa 1 do plano da estante, 09/dez/2026, até a etapa 4): o passo 4 decide com a
+//   estante INTEIRA ("Tenho"), não só com as fotos do lote (`fichasDaEstante`), e a gravação
+//   preserva os passos 'usuaria' e 'chat' e vira proposta se a rotina mudou durante o lote (no banco).
 // `decidirLoteV2` faz 1–4 (com `salvar: false` não grava nem a rotina ideal: teste).
 // Erro ANTES de gravar (1–4) → `AntesDeGravar`: o index volta para o lote antigo.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -46,6 +49,39 @@ const ESPERA_BUSCA_MS = 50_000
 const SEM_LISTA = 'Não achamos a lista de ingredientes dele, então essa análise é menos exata.'
 
 type Baixar = (path: string) => Promise<Uint8Array | null>
+
+/** Índice das fichas da estante: acima de qualquer foto do lote (no máximo 10). */
+export const INDICE_ESTANTE = 1000
+const MAX_ESTANTE = 60
+
+/**
+ * Paliativo da etapa 1: os outros produtos "Tenho" da estante viram fichas, com a lista de
+ * ingredientes da tabela quando houver (sem busca na internet aqui). Sem lista, o produto entra
+ * pelos ativos do nome e da categoria, e NUNCA como ativo forte: o que traz forte sem lista fica
+ * de fora. Os que já estão nas fotos do lote não se repetem.
+ */
+export async function fichasDaEstante(supabase: any, userId: string, doLote: FichaCasa[], log: Log): Promise<FichaCasa[]> {
+  const { data, error } = await supabase.from('colecao_produtos').select('id, nome, marca, categoria')
+    .eq('user_id', userId).eq('status', 'tenho').order('created_at', { ascending: false }).limit(MAX_ESTANTE)
+  if (error) { log('ESTANTE_ERRO', { erro: error.message }); return [] }
+  const itens = ((data ?? []) as { id: string; nome: string | null; marca: string | null; categoria: string | null }[])
+    .filter((c) => c.nome && !doLote.some((f) => sameBrand(norm(c.marca), norm(f.marca)) && sameName(norm(c.nome), norm(f.nome))))
+  let semForte = 0
+  const fichas = await Promise.all(itens.map(async (c, k) => {
+    const t = await procurarNaTabela(supabase, c.marca, c.nome).catch(() => null)
+    const a = t?.achada ?? null
+    const conc = a ? await concentracoesDaLinha(supabase, a.linha.chave).catch(() => []) : []
+    const f = montarFicha({
+      indice: INDICE_ESTANTE + k + 1, colecaoId: c.id, nome: c.nome ?? '', marca: c.marca ?? '',
+      categoria: c.categoria, inci: a?.linha.inci ?? null, concentracoes: conc,
+    })
+    if (!f.temLista && f.seguranca.some((x) => ATIVOS[x].forte)) { semForte++; return null }
+    return f
+  }))
+  const ok = fichas.filter((f): f is FichaCasa => !!f)
+  log('ESTANTE', { itens: itens.length, fichas: ok.length, com_lista: ok.filter((f) => f.temLista).length, forte_sem_lista: semForte })
+  return ok
+}
 type Log = (m: string, c?: Record<string, unknown>) => void
 
 const comTempo = <T>(p: Promise<T>, ms: number, reserva: T) =>
@@ -188,12 +224,14 @@ export async function decidirLoteV2(
     perfil, plano, filtros, alergiaDescricao: onboarding.allergy_description ?? null, memorias,
     fortesPermitidos: filtros.fortesPermitidos, ativosDoPlano: [...efetivo] as AtivoId[],
   }
-  const decisao = decidirCasa(passosComAtivo(rotina, efetivo), fichas, catalogo, filtros, ctx)
+  // Paliativo da etapa 1: a estante inteira entra na decisão (no teste, só as fotos).
+  const daEstante = op.teste ? [] : await fichasDaEstante(supabase, userId, fichas, op.log)
+  const decisao = decidirCasa(passosComAtivo(rotina, efetivo), [...fichas, ...daEstante], catalogo, filtros, ctx)
   op.log('DECISAO', {
     na_rotina: decisao.passos.filter((d) => d.casa).map((d) => `${d.periodo}:${d.passo.name}=${d.casa!.indice}`),
     fora: decisao.fora.map((x) => `${x.ficha.indice}:${x.motivo.tipo}`), conferencia: decisao.conferencia,
   })
-  return { idents, fichas, decisao, plano, ms: Date.now() - t0 }
+  return { idents, fichas, daEstante, decisao, plano, ms: Date.now() - t0 }
 }
 
 export async function processarLoteV2(
@@ -215,7 +253,7 @@ export async function processarLoteV2(
     if (e instanceof NenhumIdentificado) throw e // vai direto para o 'erro' do index
     throw new AntesDeGravar(String((e as Error)?.message ?? e))
   }
-  const { idents, fichas, decisao } = d
+  const { idents, fichas, daEstante, decisao } = d
 
   // ── 5. Grava ──
   const motivoDe = new Map(decisao.fora.map((x) => [x.ficha.indice, x.motivo]))
@@ -224,7 +262,7 @@ export async function processarLoteV2(
   if (en) resultadoEn(resultado)
   const { data: estante } = await supabase.from('colecao_produtos').select('id, nome, marca').eq('user_id', userId)
   const lista = (estante ?? []) as { id: string; nome: string | null; marca: string | null }[]
-  const colecao = new Map<number, string>()
+  const colecao = new Map<number, string>(daEstante.map((f) => [f.indice, f.colecaoId!]))
   const scansNovos: string[] = []
 
   for (const f of fichas) {
@@ -287,9 +325,14 @@ export async function processarLoteV2(
   if (eRes) throw new Error(`gravar resultado: ${eRes.message}`)
 
   const passos = passosDaMinhaRotina(decisao, (i) => colecao.get(i) ?? null)
+  // Grava pela aplicar_rotina (no banco): proposta se a rotina mudou depois da base do lote.
   const { data: n, error: eApl } = await supabase.rpc('aplicar_lote_rotina_v2', { p_lote: loteId, p_passos: passos })
   if (eApl) throw new Error(`aplicar rotina: ${eApl.message}`)
   await supabase.from('rotina_lotes').update({ status: 'pronto', concluido_em: new Date().toISOString() }).eq('id', loteId)
-  log('PRONTO', { passos: n, ms: Date.now() - t0 })
+  const { data: st } = await supabase.from('rotina_lotes').select('rotina_status').eq('id', loteId).maybeSingle()
+  log('PRONTO', {
+    passos: n, rotina: st?.rotina_status ?? null, ms: Date.now() - t0,
+    da_estante: decisao.passos.filter((x) => x.casa && x.casa.indice > INDICE_ESTANTE).length,
+  })
   return { scansNovos, passos: n ?? 0 }
 }
