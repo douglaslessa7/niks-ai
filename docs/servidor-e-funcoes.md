@@ -31,7 +31,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `generate-skin-preview` | 31 | sim | igual | Preview de pele; o app atual não chama (builds antigas) |
 | `grupos` | 26 | não | igual | Tudo dos grupos, moderação e `convidada_status` |
 | `identificar-produto-casa` | 3 | sim | igual | Identifica produto de casa no pós-compra |
-| `montar-rotina-com-produtos` | 36 | não | difere | Monta a rotina com os produtos dela |
+| `montar-rotina-com-produtos` | 38 | não | difere | Monta a rotina com os produtos dela |
 | `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
 | `niks-chat` | 78 | não | difere | Chat |
 | `recomendar-produtos` | 45 | não | difere | Produtos por passo da rotina |
@@ -50,6 +50,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 São 16 com diferença, contando a `motor-teste`. Conferido arquivo por arquivo em 09/dez/2026, contra todo o histórico do git: **nada no ar está à frente do repo**. Os três consertos que só existiam no ar (conferência de segurança do `analisar-produto`, recorte sem reuso, lote antigo que completa o período vazio) entraram pelo `fix/consolidar-ar`. Toda diferença que sobra é código do repo ainda não publicado. As principais:
 
+- `montar-rotina-com-produtos` v38 (09/dez/2026, 18:05 UTC) = v37 + o diff do PR #12 (segurança no lote: gravidez e isotretinoína antes do remédio, remédio nunca "pode usar", isotretinoína com retinoide ou peróxido em aviso forte, salicilato de filtro não é salicílico). Volta para a v37 em `~/Developer/niks-ai-backups/2026-12-09_seguranca_lote/`.
 - `montar-rotina-com-produtos` e `analisar-produto`: sem "perfil incompleto conta como gestante", sem termos em inglês no perfil, e o lote leva uma versão antiga do prompt e do contexto.
 - `generate-protocol` e `recomendar-produtos`: sem a parte do motor que põe o produto de casa primeiro.
 - `assinatura` e `comprovar-assinatura`: `assinatura.ts` de 09/nov.
@@ -151,6 +152,7 @@ Os antigos `morning-routine` e `night-routine` não existem mais; os lembretes s
 
 ## Banco e Storage
 
+- `20261231180000` (salicilato de filtro solar não conta como salicílico em `texto_contraindicado`) e `20261231190000` (origem `seguranca` em `rotina_versoes`): aplicadas e registradas em 09/dez/2026.
 - 111 migrations. Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) está no repo e no banco, mas não no registro de migrations: registrar com `migration repair`, sem reaplicar.
 - RLS ligada em todas as tabelas de `public`.
 - Buckets públicos: `cartas`, `produtos`. Privados (URL assinada): `scans`, `product-scans`, `coach-images`, `colecao`, `grupos`, `rotina-lotes`, `routine-photos`, `skin-previews`.

@@ -17,6 +17,7 @@
 //   · Termo genérico: a família inteira (como antes).
 
 import { ATIVOS, ativosDosCodigos, type AtivoId } from './ativos.ts'
+import { semSalicilatoDeFiltro } from './detectar.ts'
 
 export type Intensidade = 'leve' | 'forte'
 export type Ingrediente =
@@ -138,7 +139,8 @@ export interface Veredito {
 export function avaliarProduto(p: ProdutoReacao, rs: Reacao[]): Veredito | null {
   if (!rs.length) return null
   const codigos = (p.codigos ?? []).map((c) => String(c).toLowerCase())
-  const texto = norm(p.texto)
+  // Filtro solar com "salicylate" no nome não é reação a ácido salicílico.
+  const texto = semSalicilatoDeFiltro(norm(p.texto))
   const ativos = new Set<AtivoId>([...(p.ativos ?? []), ...ativosDosCodigos(codigos)])
   const ahas = ahasDoProduto(codigos, texto)
   if (ahas.length) ativos.add('aha')

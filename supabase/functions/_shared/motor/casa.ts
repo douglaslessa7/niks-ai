@@ -17,7 +17,7 @@
 // ⚠️ Pisos de concentração e FPS: PROPOSTOS, valem até a validação com dermatologista.
 
 import { ATIVOS, INCOMPATIVEIS, fortesDosCodigos, ativosDosCodigos, type AtivoId, type Dia } from './ativos.ts'
-import { detectarAtivos } from './detectar.ts'
+import { detectarAtivos, semSalicilatoDeFiltro } from './detectar.ts'
 import { DOR_ATIVOS, DOR_NOME, type Dor } from './dores.ts'
 import type { PerfilMotor, Plano } from './plano.ts'
 import { diasDoPasso, type Passo } from './conferencia.ts'
@@ -164,7 +164,7 @@ export function montarFicha(e: EntradaFicha): FichaCasa {
 
   // 1. O nome anuncia o ativo.
   for (const a of detectarAtivos(nome)) { seguranca.add(a); papel.add(a) }
-  if (/salicil|salicyl|\bbha\b/.test(norm(nome)) && !SALICILICO_FRACO.test(norm(nome))) salReal = true
+  if (/salicil|salicyl|\bbha\b/.test(semSalicilatoDeFiltro(norm(nome))) && !SALICILICO_FRACO.test(norm(nome))) salReal = true
   for (const { ativo, pct: p } of pctDoTexto(nome)) { pct[ativo] = p; seguranca.add(ativo); papel.add(ativo) }
 
   // 2. Concentrações impressas (frente ou tabela de ingredientes).
@@ -300,7 +300,8 @@ export type TipoMotivo =
   | 'medicamento' | 'reacao' | 'memoria' | 'gravidez' | 'isotretinoina' | 'barreira' | 'rosacea'
   | 'sensivel' | 'forte' | 'pior' | 'repetido' | 'conflito' | 'sem_passo' | 'duplicado'
 
-export interface Motivo { tipo: TipoMotivo; texto: string }
+/** `forte`: aviso forte no lote mesmo sendo um tipo de aviso leve (isotretinoína + retinoide ou peróxido). */
+export interface Motivo { tipo: TipoMotivo; texto: string; forte?: boolean }
 
 /** Cortes de segurança: ela não pode usar → nunca entra. */
 const SEGURANCA: TipoMotivo[] = ['reacao', 'memoria', 'gravidez', 'isotretinoina', 'barreira', 'rosacea', 'sensivel']
@@ -352,6 +353,22 @@ export function memoriaDeReacao(f: FichaCasa, memorias: { type?: string; value?:
   })
 }
 
+// Remédio reconhecido só pelo nome comercial (sem a lista, o detector de ativos não vê o
+// retinoide nem o peróxido): de que ele é feito, para gravidez e isotretinoína.
+const REMEDIO_RETINOIDE = /(tretino|isotretino|(?<!pro[- ]?)\badapalen|\bepiduo\b|\bvitacid\b|\bdifferin\b|\badacne\b|\bderiva\b|retin-a\b|\bvitanol\b|\bstieva\b)/
+const REMEDIO_PEROXIDO = /(benzoyl peroxide|peroxido de benzoila|\bepiduo\b|\bbenzac ac\b|\bacnase\b|\bsolugel\b|\bclindoxyl\b)/
+const REMEDIO_HIDROQUINONA = /(hydroquinone|hidroquinona)/
+function remedioForte(f: FichaCasa): string | null {
+  if (!f.medicamento) return null
+  if (REMEDIO_RETINOIDE.test(f.texto)) return 'retinoide (tretinoína ou adapaleno)'
+  if (REMEDIO_PEROXIDO.test(f.texto)) return 'peróxido de benzoíla'
+  return null
+}
+function remedioQueEvitaGravidez(f: FichaCasa): string | null {
+  if (!f.medicamento) return null
+  return remedioForte(f) ?? (REMEDIO_HIDROQUINONA.test(f.texto) ? 'hidroquinona' : null)
+}
+
 const SAI_COM_AGUA: CategoriaCasa[] = ['limpeza', 'limpeza_oleosa']
 
 function fortesDe(f: FichaCasa): AtivoId[] {
@@ -360,8 +377,6 @@ function fortesDe(f: FichaCasa): AtivoId[] {
 
 /** Ela não pode usar este produto? (null = pode). */
 export function corteDeSeguranca(f: FichaCasa, ctx: ContextoCasa): Motivo | null {
-  if (f.medicamento) return { tipo: 'medicamento', texto: 'Use como seu dermatologista orientou.' }
-
   // Reação/alergia do perfil.
   const desc = norm(ctx.alergiaDescricao)
   for (const r of REACAO_CATEGORIA) {
@@ -380,17 +395,28 @@ export function corteDeSeguranca(f: FichaCasa, ctx: ContextoCasa): Motivo | null
   // Memória de reação a este produto.
   if (memoriaDeReacao(f, ctx.memorias)) return { tipo: 'memoria', texto: 'Você contou que teve reação com ele, então ele fica fora.' }
 
-  // Gravidez, amamentação ou tentante.
+  // Gravidez, amamentação ou tentante. Vem ANTES do caso de remédio (09/dez/2026: tretinoína
+  // no lote de gestante saía "pode usar" porque o remédio era conferido primeiro).
   if (ctx.perfil.gravida) {
     const a = f.seguranca.find((x) => !ATIVOS[x].seguroGravidez)
     if (a) return { tipo: 'gravidez', texto: `Tem ${nomeAtivo(a, f)}, que a gente evita na gravidez e na amamentação.` }
+    const r = remedioQueEvitaGravidez(f)
+    if (r) return { tipo: 'gravidez', texto: `Tem ${r}, que a gente evita na gravidez e na amamentação.` }
   }
 
-  // Isotretinoína: nenhum ativo forte.
+  // Isotretinoína: nenhum ativo forte (nem remédio com retinoide ou peróxido). Retinoide e
+  // peróxido junto com a isotretinoína levam o aviso FORTE, como na gravidez (09/dez/2026).
   if (ctx.perfil.isotretinoina) {
-    const a = fortesDe(f)[0]
-    if (a) return { tipo: 'isotretinoina', texto: `Tem ${nomeAtivo(a, f)}. Enquanto você toma isotretinoína, só cuidados suaves entram.` }
+    const fortes = fortesDe(f)
+    const a = fortes.find((x) => x === 'retinoide' || x === 'peroxido') ?? fortes[0]
+    if (a) return { tipo: 'isotretinoina', texto: `Tem ${nomeAtivo(a, f)}. Enquanto você toma isotretinoína, só cuidados suaves entram.`, forte: a === 'retinoide' || a === 'peroxido' }
+    const r = remedioForte(f)
+    if (r) return { tipo: 'isotretinoina', texto: `Tem ${r}. Enquanto você toma isotretinoína, só cuidados suaves entram.`, forte: true }
   }
+
+  // Remédio de receita sem contraindicação no perfil: fica a orientação do dermatologista
+  // (nunca "pode usar": o lote mostra com ressalva, sem selo verde).
+  if (f.medicamento) return { tipo: 'medicamento', texto: 'Use como seu dermatologista orientou.' }
 
   // Barreira e rosácea (o que o plano proibiu por segurança).
   for (const a of f.seguranca) {
