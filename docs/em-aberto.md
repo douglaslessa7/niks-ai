@@ -30,16 +30,17 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
   | Função | Antes | Versões publicadas | `ia_modelos_config` |
   |---|---|---|---|
   | `analisar-produto` | 53 | 54 (luna), **57** (effort pela config) | 100%, `esforco = 'low'` desde 19:29 UTC |
-  | `analyze-skin` | 61 | **62** | 100%, effort padrão |
-  | `analyze-skin-app` | 28 | **29** | 100%, effort padrão |
+  | `analyze-skin` | 61 | 62 (luna), **63** (effort pela config) | 100%, `esforco = 'low'` desde 19:48 UTC |
+  | `analyze-skin-app` | 28 | 29 (luna), **30** (effort pela config) | 100%, `esforco = 'low'` desde 19:48 UTC |
   | `analise-rapida` | 15 | **16** | 100%, effort padrão |
 
   - Linha do tempo (UTC): 0% ao publicar; 10% às 18:32; 100% às 18:37. Migrations `20261231200000_ia_modelos_config` e `20261231240000_ia_modelos_esforco` (coluna `esforco`; vazio = padrão do modelo) aplicadas e registradas.
   - A v57 do `analisar-produto` é a v56 do ar (v55 da nota estável + reserva da busca de ingredientes, da outra sessão) mais só o meu diff: `esforco` em `_shared/modelo-novo.ts` e `reasoning_effort` no `roteador.ts`. Só o modelo novo recebe o effort; o mini de reserva segue sem. Conferido depois de publicar: OPTIONS 200, sem login 401, `produto_chave` e `perfil_hash` gravando, identificação pelo luna. **Quem for mexer no `analisar-produto` parte da v57.**
   - Por que `low` no scan (teste offline, 40 produtos × 3 perfis × 3 rodadas): 7,5 s de média e p90 de 9,4 s, contra 12,4 s e 17,1 s do luna padrão (`medium`). Qualidade quase igual à do padrão e bem melhor que a do mini: falso alarme para gestante 3 de 119 (mini 14), veredito mudou entre rodadas 6% (mini 16%).
-  - Rosto com `low` (teste offline no `analyze-skin`, 60 selfies × 3 rodadas): 14,1 s de média e p90 de 15,5 s, contra 23,3 s e 26,9 s do padrão, com consistência parecida. Mais peles classificadas como normal e menos como mista; a concordância com a produção não piorou. **Não aplicado**: as funções de rosto ainda não leem `esforco`, e aplicar pede publicar as duas. Aguarda decisão.
+  - Rosto com `low` (teste offline no `analyze-skin`, 60 selfies × 3 rodadas): 14,1 s de média e p90 de 15,5 s, contra 23,3 s e 26,9 s do padrão, com consistência parecida. Mais peles classificadas como normal e menos como mista; a concordância com a produção não piorou. Aplicado: v63 e v30 são a v62 e a v29 do ar mais só o diff do `esforco` (igual ao do scan), conferidas depois de publicar (OPTIONS 200, sem login 400 como antes, análise real respondida pelo luna). **Quem for mexer no `analyze-skin` ou no `analyze-skin-app` parte da v63 ou da v30.**
   - Vigia até 10/dez 21:00 UTC: volta as quatro funções para 0% (só configuração, nunca publica) se a reserva passar de 20% ou o tempo médio passar do tempo-limite numa função com ≥ 5 tentativas, ou se aparecer erro novo em `erros_app` no scan, no rosto ou na rápida. Erro da API conta como leitura que falhou, nunca como disparo. Log: `~/Developer/niks-ai-backups/2026-12-09_luna/vigia/vigia.log`.
-  - Backups: v53/v61/v28/v15 em `~/Developer/niks-ai-backups/2026-12-09_luna/ar/`; v56 em `~/Developer/niks-ai-backups/2026-12-09_luna_esforco/ar-v56/`. Voltar o effort: `update ia_modelos_config set esforco = null where funcao = 'analisar-produto';`
+  - Backups: v53/v61/v28/v15 em `~/Developer/niks-ai-backups/2026-12-09_luna/ar/`; v56 em `~/Developer/niks-ai-backups/2026-12-09_luna_esforco/ar-v56/`. v62/v29 em `~/Developer/niks-ai-backups/2026-12-09_luna_esforco_rosto/ar/`. Voltar o effort: `update ia_modelos_config set esforco = null where funcao in ('analisar-produto','analyze-skin','analyze-skin-app');`
+- **Tipo de pele instável**: em ~1/3 das análises repetidas da mesma selfie o tipo de pele muda, em todos os modelos (luna padrão, luna `low` e mini). Investigar o prompt (critérios de oleosa, mista e normal) em outro momento.
 - Apagar `motor-teste` (era temporária).
 - Cupom aposentado: desligar a campanha no Superwall, as funções e a tela.
 - Refeição aposentada: remover `analyze-food`, `food-camera` e `food-report` quando nenhuma versão em uso chamar.

@@ -13,8 +13,8 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `analisar-produto` | 57 | não | difere | Analisa um produto escaneado |
 | `analise-rapida` | 16 | sim | igual | Análise leve antes da compra |
 | `analyze-food` | 44 | não | difere | Refeição (aposentada) |
-| `analyze-skin` | 62 | não | difere | Análise completa do onboarding, depois da compra |
-| `analyze-skin-app` | 29 | não | difere | Análise do scan dentro do app |
+| `analyze-skin` | 63 | não | difere | Análise completa do onboarding, depois da compra |
+| `analyze-skin-app` | 30 | não | difere | Análise do scan dentro do app |
 | `apple-notificacoes` | 3 | não | igual | Notificações da Apple: repassa ao Superwall e responde reembolso |
 | `approve-coach-protocol-change` | 37 | não | difere | Aprova ou recusa a mudança proposta no chat |
 | `assinatura` | 14 | não | difere | Vincula e confere a assinatura da conta |
@@ -74,7 +74,7 @@ Publicar uma dessas leva junto tudo o que o repo tem a mais nela. Confira o diff
 | Moderação de foto | `omni-moderation-latest` | falhou = não publica |
 | Recorte de produto | BiRefNet no Replicate | fica a foto original |
 
-\* **Troca para o `gpt-6-luna` (09/dez/2026, 100% desde 18:37 UTC: `analisar-produto` v57, `analyze-skin` v62, `analyze-skin-app` v29, `analise-rapida` v16).** No scan, effort `low` pela coluna `esforco`. Só vale para quem cai no percentual de `ia_modelos_config`; o resto segue no `gpt-5.4-mini`, como antes. Código em `_shared/modelo-novo.ts`:
+\* **Troca para o `gpt-6-luna` (09/dez/2026, 100% desde 18:37 UTC: `analisar-produto` v57, `analyze-skin` v63, `analyze-skin-app` v30, `analise-rapida` v16).** No scan e no rosto, effort `low` pela coluna `esforco` (só no modelo novo; a reserva segue sem). Só vale para quem cai no percentual de `ia_modelos_config`; o resto segue no `gpt-5.4-mini`, como antes. Código em `_shared/modelo-novo.ts`:
 - Quem entra: hash SHA-256 da chave mod 100 < `percentual`. A chave é o id da usuária (JWT); sem sessão, o IP do pedido (só em memória); sem nenhum dos dois, sorteio por chamada.
 - O luna tem 1 tentativa e o tempo-limite da tabela. Falhou, passou do tempo, JSON inválido ou relatório incompleto: cai no `gpt-5.4-mini` com as tentativas de sempre. No scan, o luna só entra quando o Claude não atende.
 - `ia_custos`: o luna que foi cortado ou deu erro grava uma linha com 0 tokens, `uso_estimado` e `fallback_motivo` = `abandonada: gpt-6-luna: timeout …`. A linha do mini que veio de reserva leva o motivo (`gpt-6-luna: timeout|json|erro …`).

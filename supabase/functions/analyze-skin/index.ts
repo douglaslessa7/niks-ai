@@ -730,7 +730,7 @@ Avalie cada métrica estritamente pelo que vê na imagem, de forma independente 
     // Troca de modelo (dez/2026): o laço de sempre virou `rodar(modelo, tentativas)`. O modelo novo
     // (gpt-6-luna, para o percentual de `ia_modelos_config`) tem 1 tentativa e tempo-limite; falhou,
     // passou do tempo, JSON inválido ou relatório incompleto → gpt-5.4-mini com as 3 de antes.
-    const rodar = async (modelo: string, tentativas: number, signal?: AbortSignal, fallbackMotivo: string | null = null) => {
+    const rodar = async (modelo: string, tentativas: number, signal?: AbortSignal, fallbackMotivo: string | null = null, esforco: string | null = null) => {
     let result: any = null          // melhor resposta obtida até aqui
     let bestMissing: string[] = exigidas
     let lastError = ''
@@ -745,6 +745,8 @@ Avalie cada métrica estritamente pelo que vê na imagem, de forma independente 
         },
         body: JSON.stringify({
           model: modelo,
+          // Effort do modelo novo pela config (`ia_modelos_config.esforco`); vazio = padrão do modelo.
+          ...(esforco ? { reasoning_effort: esforco } : {}),
           // ⚠️ NÃO baixar. Teto de tokens de SAÍDA; nos modelos de raciocínio ele
           // inclui os tokens de raciocínio. Com 4096, ~5% das análises voltavam
           // CORTADAS no meio do JSON (paravam em `acne` e todo o resto do relatório
@@ -768,7 +770,7 @@ Avalie cada métrica estritamente pelo que vê na imagem, de forma independente 
 
       const data = await response.json()
       // Custo em `ia_custos`, em segundo plano (não atrasa a resposta).
-      registrarChatOpenAI('analyze-skin', modelo, data, { auth: req.headers.get('authorization'), duracaoMs: Date.now() - t0, fallbackMotivo })
+      registrarChatOpenAI('analyze-skin', modelo, data, { auth: req.headers.get('authorization'), duracaoMs: Date.now() - t0, fallbackMotivo, ...(esforco ? { esforco } : {}) })
 
       const isUnavailable = !response.ok && (response.status === 503 || response.status === 500)
       if (isUnavailable) {
@@ -827,7 +829,7 @@ Avalie cada métrica estritamente pelo que vê na imagem, de forma independente 
     const desfecho = await comReserva({
       novo,
       chamarNovo: async (modelo, signal) => {
-        const r = await rodar(modelo, 1, signal)
+        const r = await rodar(modelo, 1, signal, null, novo?.esforco ?? null)
         if (!r.result || r.bestMissing.length > 0) throw new RespostaInvalida(r.lastError || 'sem resultado')
         return r
       },

@@ -21,6 +21,7 @@ const RESPOSTA = FUNCAO === 'analise-rapida'
 type Resp = { status?: number; corpo: unknown } | 'trava'
 let openai: (modelo: string) => Resp = () => ({ corpo: {} })
 const pedidos: string[] = []
+const esforcos: (string | null)[] = []
 let configIlegivel = false
 let custos: any[] = []
 
@@ -32,12 +33,13 @@ const fetchReal = globalThis.fetch
 globalThis.fetch = (async (entrada: string | URL | Request, init?: RequestInit) => {
   const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url
   if (url.startsWith('https://esm.sh') || url.startsWith('https://jsr.io')) return fetchReal(entrada, init)
-  if (url.includes('ia_modelos_config')) return responder(configIlegivel ? { status: 404, corpo: { code: '42P01' } } : { corpo: [{ modelo: 'gpt-6-luna', percentual: 100, timeout_ms: 300 }] })
+  if (url.includes('ia_modelos_config')) return responder(configIlegivel ? { status: 404, corpo: { code: '42P01' } } : { corpo: [{ modelo: 'gpt-6-luna', percentual: 100, timeout_ms: 300, esforco: 'low' }] })
   if (url.includes('/rpc/limite_por_ip')) return responder({ corpo: true })
   if (url.includes('/rest/v1/ia_custos')) { custos.push(JSON.parse(String(init?.body))); return responder({ status: 201, corpo: {} }) }
   if (url.includes('api.openai.com')) {
     const corpo = JSON.parse(String(init?.body))
     pedidos.push(corpo.model)
+    esforcos.push(corpo.reasoning_effort ?? null)
     return responder(openai(corpo.model), init?.signal)
   }
   throw new Error(`fetch inesperado: ${url}`)
@@ -55,6 +57,7 @@ await import(`./index.ts`)
 
 async function chamar() {
   pedidos.length = 0
+  esforcos.length = 0
   custos = []
   const res = await handler(new Request(`http://local/${FUNCAO}`, {
     method: 'POST',
@@ -72,6 +75,8 @@ Deno.test(`${FUNCAO}: luna ok → responde o luna`, async () => {
   assertEquals([r.corpo.ia_modelo, r.corpo.ia_reserva], ['gpt-6-luna', false])
   assertEquals(pedidos, ['gpt-6-luna'])
   assertEquals(custos.map((c) => [c.modelo, c.fallback_motivo]), [['gpt-6-luna', null]])
+  assertEquals(esforcos, ['low'])
+  assertEquals(custos[0].esforco, 'low')
   assertEquals(custos[0].custo_usd, Number(((10 * 0.10 + 10 * 0.50) / 1e6).toFixed(6)))
 })
 
@@ -81,6 +86,7 @@ Deno.test(`${FUNCAO}: luna falha (HTTP 400) → mini`, async () => {
   assertEquals(r.status, 200)
   assertEquals([r.corpo.ia_modelo, r.corpo.ia_reserva], ['gpt-5.4-mini', true])
   assertEquals(pedidos, ['gpt-6-luna', 'gpt-5.4-mini'])
+  assertEquals(esforcos, ['low', null]) // a reserva segue sem effort
   const mini = custos.find((c) => c.modelo === 'gpt-5.4-mini')
   assert(String(mini?.fallback_motivo).startsWith('gpt-6-luna: '), mini?.fallback_motivo)
 })
