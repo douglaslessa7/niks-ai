@@ -66,6 +66,7 @@ Armadilhas já pagas. Cada uma custou um bug.
 - `lib/productMatch.ts` é cópia de `_shared/scanCutout.ts`; `lib/pageImageScript.ts` acompanha o `preprocessorInjectJS` do `app.json`.
 - Tutorial: aplicar "já viu" do servidor e liberar o palco no mesmo efeito.
 - "salicyl" no texto não é ácido salicílico: ethylhexyl salicylate, homosalate e octisalate são filtros solares. Tire-os antes de procurar o ativo (`semSalicilatoDeFiltro` no motor, `texto_contraindicado` no banco). Betaine salicylate conta como BHA.
+- `aplicar_rotina` pelo servidor (sem JWT) num passo com produto contraindicado reescreve a linha, e a trava trata como escrita do sistema: tira o produto, mesmo que só o aviso tenha mudado. Para manter a escolha dela, escreva como ela (`request.jwt.claims` com `role` authenticated e o `sub` dela) ou não toque no passo.
 - No motor, a ordem das checagens de `corteDeSeguranca` é regra de segurança: gravidez e isotretinoína vêm antes do caso de remédio, senão o remédio sai com a orientação do dermatologista em vez do corte.
 
 ## Haptics
