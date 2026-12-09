@@ -25,6 +25,16 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
 ## Técnico
 
+- **Troca para o `gpt-6-luna` (09/dez/2026): publicada a 0%, falta subir para 10% (aguarda OK).** Migration `20261231200000_ia_modelos_config` aplicada e registrada em 09/dez. Publicadas em 09/dez, cada uma montada sobre o download do ar só com a troca de modelo:
+
+  | Função | Antes | Agora |
+  |---|---|---|
+  | `analisar-produto` | 53 | **54** |
+  | `analyze-skin` | 61 | 62 |
+  | `analyze-skin-app` | 28 | 29 |
+  | `analise-rapida` | 15 | 16 |
+
+  Conferido em cada uma: OPTIONS 200, sem login igual a antes, chamada real com a conta interna respondida pelo `gpt-5.4-mini` (a 0%, o mesmo de antes). Backup das versões anteriores: `~/Developer/niks-ai-backups/2026-12-09_luna/ar/`. **Quem for mexer no `analisar-produto` (filtro solar, nota estável) parte da v54**: o código dela está no PR da troca (`roteador.ts`, `index.ts`, `_shared/modelo-novo.ts`, `_shared/ia-custos.ts`). Se baixar do ar, o download já traz a v54.
 - Apagar `motor-teste` (era temporária).
 - Cupom aposentado: desligar a campanha no Superwall, as funções e a tela.
 - Refeição aposentada: remover `analyze-food`, `food-camera` e `food-report` quando nenhuma versão em uso chamar.

@@ -45,6 +45,9 @@ export type ScanResult = {
   skin_type_detected: string
   headline: string
   disclaimer: string
+  // Troca de modelo (dez/2026): quem respondeu e se caiu na reserva (só para o Mixpanel).
+  ia_modelo?: string
+  ia_reserva?: boolean
 
   // Campos de análise expandida (novo schema)
   skin_type_sebaceous?: 'seca' | 'oleosa' | 'mista' | 'normal'

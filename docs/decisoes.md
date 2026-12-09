@@ -57,6 +57,7 @@ Só a decisão que vale hoje, com a data e o motivo. Quando uma for revertida, t
 
 | Data | Decisão | Motivo |
 |---|---|---|
+| 09/dez/2026 | `gpt-6-luna` no scan (depois do Sonnet), nas análises de pele e na análise rápida, com `gpt-5.4-mini` de reserva e liberação gradual por `ia_modelos_config` (10% primeiro). Chat, motor da rotina, recomendação e identificação ficam como estão | Teste de 09/dez: qualidade igual ou melhor que o mini, custo ~7× menor. Tempo maior (p90: scan 17 s, rosto 26 s, rápida 6 s), por isso o tempo-limite com reserva |
 | 01/dez/2026 | Design só no Claude Design; Figma Make é histórico | Decisão do dono |
 | 01/dez/2026 | `motor-teste` era temporária: a apagar | Decisão do dono |
 | 01/dez/2026 | Oficial é o `newdesign3` do GitHub, na pasta `~/Developer/niks-ai`; uma sessão gera builds por vez; worktrees são temporárias | Builds de bases diferentes |

@@ -73,3 +73,8 @@ Todo clicável chama `haptics.*` de `lib/haptics.ts` na primeira linha. Nunca `e
 ## Android
 
 Tudo atrás de `Platform.OS === 'android'`. Teclado com `keyboardDidShow/Hide`, `paddingBottom = altura + insets.bottom`.
+
+## Servidor e IA
+
+- Tempo-limite com `AbortController` + `Promise.race`: rejeite a corrida ANTES de chamar `abort()`. Na ordem inversa, o erro do abort ganha e o tempo esgotado vira "erro" (`_shared/modelo-novo.ts`).
+- Detectar ácido salicílico por "salicyl" pega o filtro solar Ethylhexyl Salicylate (octisalato) e muda o veredito de gestante para "evitaria" (`conferir.ts`, `detectarAtivos`). Excluir os salicilatos de filtro.

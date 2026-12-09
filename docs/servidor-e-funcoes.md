@@ -10,11 +10,11 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 | Função | Versão | JWT | Repo × ar | O que faz |
 |---|---|---|---|---|
-| `analisar-produto` | 53 | não | difere | Analisa um produto escaneado |
-| `analise-rapida` | 15 | sim | igual | Análise leve antes da compra |
+| `analisar-produto` | 54 | não | difere | Analisa um produto escaneado |
+| `analise-rapida` | 16 | sim | igual | Análise leve antes da compra |
 | `analyze-food` | 44 | não | difere | Refeição (aposentada) |
-| `analyze-skin` | 61 | não | difere | Análise completa do onboarding, depois da compra |
-| `analyze-skin-app` | 28 | não | difere | Análise do scan dentro do app |
+| `analyze-skin` | 62 | não | difere | Análise completa do onboarding, depois da compra |
+| `analyze-skin-app` | 29 | não | difere | Análise do scan dentro do app |
 | `apple-notificacoes` | 3 | não | igual | Notificações da Apple: repassa ao Superwall e responde reembolso |
 | `approve-coach-protocol-change` | 37 | não | difere | Aprova ou recusa a mudança proposta no chat |
 | `assinatura` | 14 | não | difere | Vincula e confere a assinatura da conta |
@@ -64,13 +64,22 @@ Publicar uma dessas leva junto tudo o que o repo tem a mais nela. Confira o diff
 
 | Uso | Modelo | Reserva |
 |---|---|---|
-| Chat, análise de produto, SOS | `claude-sonnet-5-5` | `gpt-5.4-mini` |
+| Chat, SOS | `claude-sonnet-5-5` | `gpt-5.4-mini` |
+| Análise de produto | `claude-sonnet-5-5`, depois `gpt-6-luna`\* | `gpt-5.4-mini` |
 | Identificar produto no scan; busca de ingredientes | `claude-haiku-5-5` | nenhuma: o scan segue sem a lista |
 | Identificar produto no lote e de casa | `claude-haiku-5-5` | `gpt-5.4-mini` |
-| Análises de pele, rotina, recomendação, motor, memória do chat | `gpt-5.4-mini` | — |
+| Análises de pele (`analyze-skin`, `analyze-skin-app`, `analise-rapida`) | `gpt-6-luna`\* | `gpt-5.4-mini` |
+| Rotina, recomendação, motor, memória do chat | `gpt-5.4-mini` | — |
 | Refeição | `gemini-2.5-pro` (sem crédito) | — |
 | Moderação de foto | `omni-moderation-latest` | falhou = não publica |
 | Recorte de produto | BiRefNet no Replicate | fica a foto original |
+
+\* **Troca para o `gpt-6-luna` (publicada em 09/dez/2026 a 0%: `analisar-produto` v54, `analyze-skin` v62, `analyze-skin-app` v29, `analise-rapida` v16).** Só vale para quem cai no percentual de `ia_modelos_config`; o resto segue no `gpt-5.4-mini`, como antes. Código em `_shared/modelo-novo.ts`:
+- Quem entra: hash SHA-256 da chave mod 100 < `percentual`. A chave é o id da usuária (JWT); sem sessão, o IP do pedido (só em memória); sem nenhum dos dois, sorteio por chamada.
+- O luna tem 1 tentativa e o tempo-limite da tabela. Falhou, passou do tempo, JSON inválido ou relatório incompleto: cai no `gpt-5.4-mini` com as tentativas de sempre. No scan, o luna só entra quando o Claude não atende.
+- `ia_custos`: o luna que foi cortado ou deu erro grava uma linha com 0 tokens, `uso_estimado` e `fallback_motivo` = `abandonada: gpt-6-luna: timeout …`. A linha do mini que veio de reserva leva o motivo (`gpt-6-luna: timeout|json|erro …`).
+- A resposta das quatro funções leva `ia_modelo` e `ia_reserva`. O app manda os dois para o Mixpanel a partir da build que tiver esta mudança.
+- Leitura da tabela com erro = modelo novo desligado. Voltar tudo: `update ia_modelos_config set percentual = 0;` (vale em até 1 min).
 
 **Contas da Anthropic** (`anthropic_contas`): três, com limite de US$ 99 por ciclo cada (`limite_ciclo_usd`). Estado em 09/dez/2026:
 
@@ -112,6 +121,7 @@ Migration `20261231140000`, no ar. Vale para qualquer caminho que grave.
 | `chat_config` | Anthropic, Sonnet 5.5, esforço low, cache 1 h, 20 s até o primeiro texto |
 | `analise_produto_config` | Anthropic, Sonnet 5.5, esforço low, cache 1 h, 30 s |
 | `ia_config` | limite mensal US$ 199, `ciclo_termina_antes` |
+| `ia_modelos_config` | criada em 09/dez/2026 (migration `20261231200000`). `gpt-6-luna` a **0%** nas quatro funções; tempo-limite: scan 25 s, rosto 40 s, rápida 10 s. Subir: `update ia_modelos_config set percentual = 10;` Voltar: `… = 0` |
 | `ingredientes_config` | busca ligada, teto 100 por dia, tenta de novo em 90 dias |
 | `motor_config` | ativo, lote v2 `todas` |
 | `cartas_config` | regras em [fluxos-do-app.md](fluxos-do-app.md#regras-de-jogo); modo pontos ativo pela versão do app |

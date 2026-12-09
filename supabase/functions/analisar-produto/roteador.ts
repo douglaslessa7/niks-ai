@@ -1,6 +1,7 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@0.131.0'
 import { custoUsd, MODELO_OPENAI, USO_ZERO, type Uso } from '../_shared/ia-custos.ts'
 import { contasDisponiveis, marcarProblema, problemaDaConta } from '../_shared/anthropic-contas.ts'
+import { comReserva, lerConfigModelo, RespostaInvalida, sortear } from '../_shared/modelo-novo.ts'
 
 // Escolhe quem analisa o produto (out/2026) — mesmo esquema do niks-chat:
 //   1. `analise_produto_config.provedor = 'openai'` → gpt-5.4-mini (chave SÓ desta função, sem deploy);
@@ -199,8 +200,11 @@ async function chamarClaude(cfg: Config, apiKey: string, systemPrompt: string, t
 }
 
 // gpt-5.4-mini exatamente como antes da troca: família GPT-5 (max_completion_tokens, NUNCA
-// max_tokens), json_object, retry 3x em HTTP 500/503, sem stream.
-async function chamarOpenAI(systemPrompt: string, texto: string, imagens: Imagem[]): Promise<{ texto: string; uso: Uso }> {
+// max_tokens), json_object, retry 3x em HTTP 500/503, sem stream. O gpt-6-luna (dez/2026) vai
+// pelo mesmo caminho, só com outro `modelo` e o `signal` do tempo-limite.
+async function chamarOpenAI(
+  systemPrompt: string, texto: string, imagens: Imagem[], modelo: string = MODELO_OPENAI, signal?: AbortSignal,
+): Promise<{ texto: string; uso: Uso }> {
   const userContent: any[] = [{ type: 'text', text: texto }]
   for (const img of imagens) {
     userContent.push({
@@ -219,7 +223,7 @@ async function chamarOpenAI(systemPrompt: string, texto: string, imagens: Imagem
         'Authorization': `Bearer ${Deno.env.get('OPENAI_API_KEY')}`,
       },
       body: JSON.stringify({
-        model: MODELO_OPENAI,
+        model: modelo,
         max_completion_tokens: 4096,
         stream: false,
         response_format: { type: 'json_object' },
@@ -228,6 +232,7 @@ async function chamarOpenAI(systemPrompt: string, texto: string, imagens: Imagem
           { role: 'user', content: userContent },
         ],
       }),
+      signal,
     })
 
     data = await response.json()
@@ -262,9 +267,11 @@ type Chamada = {
 }
 
 /**
- * Analisa o produto: Claude primeiro (se a config e o teto deixarem), gpt-5.4-mini como
- * reserva. `result` = JSON da análise, ou null se as duas falharam (a função devolve 500,
- * como antes). `registrarCusto` grava uma linha por chamada em `ia_custos`.
+ * Analisa o produto: Claude primeiro (se a config e o teto deixarem); depois o modelo novo
+ * (gpt-6-luna, para o percentual de `ia_modelos_config`); por fim o gpt-5.4-mini de reserva.
+ * `result` = JSON da análise, ou null se todos falharam (a função devolve 500, como antes).
+ * `modelo` = quem respondeu; `reserva` = o modelo novo foi tentado e caiu no mini.
+ * `registrarCusto` grava uma linha por chamada em `ia_custos`.
  */
 export async function analisar(args: {
   supabase: Supabase
@@ -274,12 +281,14 @@ export async function analisar(args: {
   // Parte que muda a cada pedido; vai depois da marca de cache. Ausente = ''.
   textoExtra?: string
   imagens: Imagem[]
-}): Promise<{ result: any | null; registrarCusto: () => Promise<void> }> {
+}): Promise<{ result: any | null; modelo: string | null; reserva: boolean; registrarCusto: () => Promise<void> }> {
   const { supabase, userId, systemPrompt, texto, imagens } = args
   const textoExtra = args.textoExtra ?? ''
   const cfg = await lerConfig(supabase)
   const chamadas: Chamada[] = []
   let result: any = null
+  let modeloQueRespondeu: string | null = null
+  let reserva = false
 
   let motivo: string | null = null
   let contas: Awaited<ReturnType<typeof contasDisponiveis>>['contas'] = []
@@ -312,6 +321,7 @@ export async function analisar(args: {
       } catch (e) {
         throw new Error(`json_ilegivel: ${(e as Error)?.message ?? e}`)
       }
+      modeloQueRespondeu = cfg.modelo
       break
     } catch (e) {
       const msg = (e as Error)?.message ?? String(e)
@@ -337,21 +347,56 @@ export async function analisar(args: {
   }
 
   if (!result) {
-    const inicio = Date.now()
-    let uso: Uso = { ...USO_ZERO }
-    try {
-      const o = await chamarOpenAI(systemPrompt, texto + textoExtra, imagens)
-      uso = o.uso
-      result = extractJSON(o.texto) // como antes da troca: sem conferir o `status`
-    } catch (e) {
-      const usoErro = (e as { uso?: Uso })?.uso
-      if (usoErro) uso = usoErro
-      console.error('analisar-produto/roteador: gpt-5.4-mini também falhou', e)
-    }
-    chamadas.push({
-      provedor: 'openai', modelo: MODELO_OPENAI, esforco: null, conta: null,
-      uso: Promise.resolve(uso), duracaoMs: Promise.resolve(Date.now() - inicio), motivo,
+    // Dez/2026: sem Claude, o modelo novo (gpt-6-luna) para quem cai no percentual da config;
+    // falhou, passou do tempo-limite ou veio sem `status` conhecido → gpt-5.4-mini, como antes.
+    const novo = await sortear(await lerConfigModelo('analisar-produto'), `u:${userId}`)
+    let chamadaNova: Chamada | null = null
+    const desfecho = await comReserva<any>({
+      novo,
+      chamarNovo: (modelo, signal) => {
+        const inicio = Date.now()
+        const promessa = chamarOpenAI(systemPrompt, texto + textoExtra, imagens, modelo, signal)
+        chamadaNova = {
+          provedor: 'openai', modelo, esforco: null, conta: null,
+          // Cortada pelo tempo-limite: a API não informa o uso → linha com 0 e `uso_estimado`.
+          uso: promessa.then((o) => o.uso, (e) => (e as { uso?: Uso })?.uso ?? { ...USO_ZERO, estimado: true }),
+          duracaoMs: promessa.then(() => Date.now() - inicio, () => Date.now() - inicio),
+          motivo,
+        }
+        chamadas.push(chamadaNova)
+        return promessa.then((o) => {
+          try {
+            return lerResultado(o.texto)
+          } catch (e) {
+            throw new RespostaInvalida(String((e as Error)?.message ?? e))
+          }
+        })
+      },
+      aoAbandonar: (m) => { if (chamadaNova) chamadaNova.motivo = `abandonada: ${m}` },
+      chamarReserva: async (motivoNovo) => {
+        const inicio = Date.now()
+        let uso: Uso = { ...USO_ZERO }
+        let r: any = null
+        try {
+          const o = await chamarOpenAI(systemPrompt, texto + textoExtra, imagens)
+          uso = o.uso
+          r = extractJSON(o.texto) // como antes da troca: sem conferir o `status`
+        } catch (e) {
+          const usoErro = (e as { uso?: Uso })?.uso
+          if (usoErro) uso = usoErro
+          console.error('analisar-produto/roteador: gpt-5.4-mini também falhou', e)
+        }
+        chamadas.push({
+          provedor: 'openai', modelo: MODELO_OPENAI, esforco: null, conta: null,
+          uso: Promise.resolve(uso), duracaoMs: Promise.resolve(Date.now() - inicio),
+          motivo: [motivo, motivoNovo].filter(Boolean).join(' | ') || null,
+        })
+        return r
+      },
     })
+    result = desfecho.valor
+    reserva = desfecho.reserva
+    if (result) modeloQueRespondeu = desfecho.novo ? novo!.modelo : MODELO_OPENAI
   }
 
   const registrarCusto = async () => {
@@ -383,5 +428,5 @@ export async function analisar(args: {
     }
   }
 
-  return { result, registrarCusto }
+  return { result, modelo: modeloQueRespondeu, reserva, registrarCusto }
 }

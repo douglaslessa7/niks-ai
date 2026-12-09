@@ -145,7 +145,7 @@ export default function Loading() {
       try {
         setSelectedScan(null);
         setScanResult(data, skinImageUri ?? '');
-        track('scan_completed', { contexto: 'onboarding_completa', skin_score: data.skin_score, skin_type: data.skin_type_detected });
+        track('scan_completed', { contexto: 'onboarding_completa', skin_score: data.skin_score, skin_type: data.skin_type_detected, ia_modelo: data.ia_modelo ?? null, ia_reserva: data.ia_reserva ?? null });
         await finishProgress();
 
         try {

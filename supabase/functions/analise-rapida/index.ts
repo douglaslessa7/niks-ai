@@ -23,7 +23,8 @@
 // ═══════════════════════════════════════════════════════════════════════════
 import { limitePorIp } from '../_shared/limiteIp.ts'
 import { MOTIVOS_FOTO, PROBLEMAS, REGIOES, validar, type Problema } from '../_shared/analise-rapida.ts'
-import { registrarChatOpenAI } from '../_shared/ia-custos.ts'
+import { registrarChatOpenAI, registrarIa, USO_ZERO } from '../_shared/ia-custos.ts'
+import { chaveDoPedido, comReserva, lerConfigModelo, RespostaInvalida, sortear } from '../_shared/modelo-novo.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -108,20 +109,26 @@ Deno.serve(async (req) => {
     const pedidos = PROBLEMAS
 
     const openaiKey = Deno.env.get('OPENAI_API_KEY')
+
+    // Troca de modelo (dez/2026): o laço de sempre virou `rodar(modelo, tentativas)`. O modelo
+    // novo (gpt-6-luna, para o percentual de `ia_modelos_config`) tem 1 tentativa e o tempo-limite
+    // da config; falhou, passou do tempo ou resposta fora do formato → gpt-5.4-mini, 2 tentativas.
+    const rodar = async (modelo: string, tentativas: number, signal?: AbortSignal, fallbackMotivo: string | null = null) => {
     let ultimoErro = ''
 
     // 2 tentativas: nova só em erro do servidor, tempo esgotado ou resposta fora do formato.
-    for (let tentativa = 1; tentativa <= 2; tentativa++) {
+    for (let tentativa = 1; tentativa <= tentativas; tentativa++) {
       const inicio = Date.now()
       const controller = new AbortController()
       const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+      signal?.addEventListener('abort', () => controller.abort())
       try {
         const response = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiKey}` },
           signal: controller.signal,
           body: JSON.stringify({
-            model: 'gpt-5.4-mini',
+            model: modelo,
             // Família GPT-5: sempre `max_completion_tokens` (nunca `max_tokens`), e o teto
             // inclui o raciocínio — teto curto devolve resposta vazia (README). A resposta
             // tem ~100 tokens; cobra-se só o que sai.
@@ -141,7 +148,7 @@ Deno.serve(async (req) => {
         })
         const data = await response.json().catch(() => ({}))
         // Custo em `ia_custos`, em segundo plano (não atrasa a resposta).
-        registrarChatOpenAI('analise-rapida', 'gpt-5.4-mini', data, { auth: req.headers.get('authorization'), duracaoMs: Date.now() - inicio })
+        registrarChatOpenAI('analise-rapida', modelo, data, { auth: req.headers.get('authorization'), duracaoMs: Date.now() - inicio, fallbackMotivo })
         const choice = data?.choices?.[0]
         console.log(`[analise-rapida] tentativa ${tentativa} · HTTP ${response.status} · ${Date.now() - inicio} ms · pedidos=${pedidos.length} · finish_reason=${choice?.finish_reason ?? '-'} · usage=${JSON.stringify(data?.usage ?? {})}`)
         if (!response.ok || !choice) {
@@ -153,7 +160,7 @@ Deno.serve(async (req) => {
         let parsed: unknown = null
         try { parsed = JSON.parse(choice.message?.content ?? '') } catch { parsed = null }
         const resultado = validar(parsed, pedidos)
-        if (resultado) return json(resultado)
+        if (resultado) return { resultado, ultimoErro }
         ultimoErro = `resposta fora do formato: ${String(choice.message?.content ?? '').slice(0, 200)}`
       } catch (e) {
         ultimoErro = (e as Error)?.name === 'AbortError' ? `tempo esgotado (${TIMEOUT_MS} ms)` : String(e)
@@ -161,6 +168,36 @@ Deno.serve(async (req) => {
         clearTimeout(timer)
       }
       console.error(`[analise-rapida] tentativa ${tentativa}: ${ultimoErro}`)
+      if (signal?.aborted) break
+    }
+    return { resultado: null, ultimoErro }
+    }
+
+    const novo = await sortear(await lerConfigModelo('analise-rapida'), await chaveDoPedido(req))
+    const desfecho = await comReserva({
+      novo,
+      chamarNovo: async (modelo, signal) => {
+        const r = await rodar(modelo, 1, signal)
+        if (!r.resultado) throw new RespostaInvalida(r.ultimoErro || 'sem resultado')
+        return r
+      },
+      // Cortada pelo tempo-limite: a API não informou o uso → linha com 0 e `uso_estimado`.
+      aoAbandonar: (m) => {
+        if (!/: (timeout|erro)/.test(m)) return
+        registrarIa({
+          funcao: 'analise-rapida', provedor: 'openai', modelo: novo!.modelo, auth: req.headers.get('authorization'),
+          uso: { ...USO_ZERO, estimado: true }, fallbackMotivo: `abandonada: ${m}`,
+        })
+      },
+      chamarReserva: (m) => rodar('gpt-5.4-mini', 2, undefined, m),
+    })
+    if (desfecho.valor.resultado) {
+      // Quem respondeu, para o Mixpanel (o app ignora campos a mais).
+      return json({
+        ...desfecho.valor.resultado,
+        ia_modelo: desfecho.novo ? novo!.modelo : 'gpt-5.4-mini',
+        ia_reserva: desfecho.reserva,
+      })
     }
 
     return json({ error: 'Erro ao analisar a foto' }, 502)

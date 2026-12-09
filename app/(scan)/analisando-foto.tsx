@@ -95,6 +95,8 @@ export default function AnalisandoFoto() {
         idade_pele: result.idade_pele,
         problema: escolhido?.problema ?? null,
         intensidade: escolhido?.intensidade ?? null,
+        ia_modelo: result.ia_modelo ?? null,
+        ia_reserva: result.ia_reserva ?? null,
       });
       await finish();
       track('onboarding_step_completed', obStep(OB_STEPS.analisando, 'Analisando Foto'));

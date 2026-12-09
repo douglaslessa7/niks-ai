@@ -15,7 +15,8 @@
 // multi-foto (13b)".
 // ═══════════════════════════════════════════════════════════════════════════
 import { travaSeHouverSessao } from '../_shared/assinatura.ts'
-import { registrarChatOpenAI } from '../_shared/ia-custos.ts'
+import { registrarChatOpenAI, registrarIa, USO_ZERO } from '../_shared/ia-custos.ts'
+import { chaveDoPedido, comReserva, lerConfigModelo, RespostaInvalida, sortear } from '../_shared/modelo-novo.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -838,11 +839,15 @@ Use esta imagem para mandíbula, região pré-auricular, lateral e asa do nariz,
     const missingKeys = (r: any): string[] =>
       REQUIRED_KEYS.filter((k) => r?.[k] === undefined || r?.[k] === null)
 
+    // Troca de modelo (dez/2026): o laço de sempre virou `rodar(modelo, tentativas)`. O modelo novo
+    // (gpt-6-luna, para o percentual de `ia_modelos_config`) tem 1 tentativa e tempo-limite; falhou,
+    // passou do tempo, JSON inválido ou relatório incompleto → gpt-5.4-mini com as 3 de antes.
+    const rodar = async (modelo: string, tentativas: number, signal?: AbortSignal, fallbackMotivo: string | null = null) => {
     let result: any = null          // melhor resposta obtida até aqui
     let bestMissing: string[] = REQUIRED_KEYS
     let lastError = ''
 
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    for (let attempt = 1; attempt <= tentativas; attempt++) {
       const t0 = Date.now()
       const response = await fetch(openaiUrl, {
         method: 'POST',
@@ -851,7 +856,7 @@ Use esta imagem para mandíbula, região pré-auricular, lateral e asa do nariz,
           'Authorization': `Bearer ${openaiKey}`,
         },
         body: JSON.stringify({
-          model: 'gpt-5.4-mini',
+          model: modelo,
           // ⚠️ NÃO baixar. Teto de tokens de SAÍDA; nos modelos de raciocínio ele
           // inclui os tokens de raciocínio. Com 4096, ~3% das análises voltavam
           // CORTADAS no meio do JSON (paravam em `acne` e todo o resto do relatório
@@ -872,16 +877,17 @@ Use esta imagem para mandíbula, região pré-auricular, lateral e asa do nariz,
             },
           ],
         }),
+        signal,
       })
 
       const data = await response.json()
       // Custo em `ia_custos`, em segundo plano (não atrasa a resposta).
-      registrarChatOpenAI('analyze-skin-app', 'gpt-5.4-mini', data, { auth: req.headers.get('authorization'), duracaoMs: Date.now() - t0 })
+      registrarChatOpenAI('analyze-skin-app', modelo, data, { auth: req.headers.get('authorization'), duracaoMs: Date.now() - t0, fallbackMotivo })
 
       const isUnavailable = !response.ok && (response.status === 503 || response.status === 500)
       if (isUnavailable) {
         lastError = `HTTP ${response.status}: ${JSON.stringify(data)}`
-        if (attempt < 3) {
+        if (attempt < tentativas) {
           await new Promise(resolve => setTimeout(resolve, 3000))
           continue
         }
@@ -892,7 +898,7 @@ Use esta imagem para mandíbula, região pré-auricular, lateral e asa do nariz,
       if (!choice) {
         lastError = `sem choices: ${JSON.stringify(data)}`
         console.error(`[analyze-skin-app] tentativa ${attempt}: ${lastError}`)
-        if (attempt < 3) continue
+        if (attempt < tentativas) continue
         break
       }
 
@@ -903,7 +909,7 @@ Use esta imagem para mandíbula, região pré-auricular, lateral e asa do nariz,
       if (choice.finish_reason === 'length') {
         lastError = 'resposta truncada (finish_reason=length)'
         console.error(`[analyze-skin-app] tentativa ${attempt}: ${lastError}`)
-        if (attempt < 3) continue
+        if (attempt < tentativas) continue
         break
       }
 
@@ -913,7 +919,7 @@ Use esta imagem para mandíbula, região pré-auricular, lateral e asa do nariz,
       } catch (_e) {
         lastError = 'JSON inválido na resposta do modelo'
         console.error(`[analyze-skin-app] tentativa ${attempt}: ${lastError}`)
-        if (attempt < 3) continue
+        if (attempt < tentativas) continue
         break
       }
 
@@ -928,6 +934,29 @@ Use esta imagem para mandíbula, região pré-auricular, lateral e asa do nariz,
       console.error(`[analyze-skin-app] tentativa ${attempt}: ${lastError}`)
       // Retenta: relatório incompleto na tela é pior que uma chamada a mais.
     }
+    return { result, bestMissing, lastError }
+    }
+
+    const novo = await sortear(await lerConfigModelo('analyze-skin-app'), await chaveDoPedido(req))
+    const desfecho = await comReserva({
+      novo,
+      chamarNovo: async (modelo, signal) => {
+        const r = await rodar(modelo, 1, signal)
+        if (!r.result || r.bestMissing.length > 0) throw new RespostaInvalida(r.lastError || 'sem resultado')
+        return r
+      },
+      // Cortada pelo tempo-limite ou erro sem resposta: a API não informou o uso → linha com 0
+      // e `uso_estimado`, só para contar. (JSON inválido já foi registrado com o uso real.)
+      aoAbandonar: (m) => {
+        if (!/: (timeout|erro)/.test(m)) return
+        registrarIa({
+          funcao: 'analyze-skin-app', provedor: 'openai', modelo: novo!.modelo, auth: req.headers.get('authorization'),
+          uso: { ...USO_ZERO, estimado: true }, fallbackMotivo: `abandonada: ${m}`,
+        })
+      },
+      chamarReserva: (m) => rodar('gpt-5.4-mini', 3, undefined, m),
+    })
+    const { result, bestMissing, lastError } = desfecho.valor
 
     if (!result) {
       console.error(`[analyze-skin-app] falhou nas 3 tentativas. Último erro: ${lastError}`)
@@ -968,6 +997,10 @@ Use esta imagem para mandíbula, região pré-auricular, lateral e asa do nariz,
     if (idioma === 'en') result.disclaimer = DISCLAIMER_EN
     if (!result.pontos_fortes) result.pontos_fortes = []
     if (!result.pontos_fracos) result.pontos_fracos = []
+
+    // Troca de modelo (dez/2026): quem respondeu, para o app mandar no `scan_completed`.
+    result.ia_modelo = desfecho.novo ? novo!.modelo : 'gpt-5.4-mini'
+    result.ia_reserva = desfecho.reserva
 
     return new Response(JSON.stringify(result), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
