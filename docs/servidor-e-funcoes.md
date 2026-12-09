@@ -10,7 +10,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 | Função | Versão | JWT | Repo × ar | O que faz |
 |---|---|---|---|---|
-| `analisar-produto` | 54 | não | difere | Analisa um produto escaneado |
+| `analisar-produto` | 55 | não | difere | Analisa um produto escaneado |
 | `analise-rapida` | 16 | sim | igual | Análise leve antes da compra |
 | `analyze-food` | 44 | não | difere | Refeição (aposentada) |
 | `analyze-skin` | 62 | não | difere | Análise completa do onboarding, depois da compra |
@@ -90,7 +90,9 @@ Publicar uma dessas leva junto tudo o que o repo tem a mais nela. Confira o diff
 | 2 | `ANTHROPIC_API_KEY_2` | 30 | sem crédito desde 01/dez |
 | 3 | `ANTHROPIC_API_KEY_3` | 24 | parada desde 06/dez: atingiu o limite do ciclo |
 
-**Desde 07/dez/2026 nenhuma conta atende.** Chat, análise de produto e SOS rodam 100% no `gpt-5.4-mini`. A identificação do scan e a busca de ingredientes não têm reserva no ar: nenhum scan recebe lista de ingredientes desde então.
+**Desde 07/dez/2026 nenhuma conta atende.** Chat, análise de produto e SOS rodam 100% no `gpt-5.4-mini`. A identificação do scan ficou sem resposta de 07 a 09/dez (nenhum scan recebeu lista de ingredientes). Desde a v55 do `analisar-produto` (09/dez/2026 18:48 UTC) ela tem reserva: Haiku → `gpt-6-luna` (percentual da linha `analisar-produto-identificar` em `ia_modelos_config`) → `gpt-5.4-mini`. O luna e o mini dividem o tempo-limite da linha (8 s); com menos de 1 s sobrando, o mini não é chamado e o scan segue sem identificar. Cada tentativa grava em `ia_custos` com a função `analisar-produto-identificar`.
+
+**Scan (v55), o que mais mudou.** Nota estável: mesmo produto (`produto_chave`, marca + nome) com o mesmo perfil (`perfil_hash`) nos últimos 90 dias devolve a análise guardada, sem IA (`cache_de` aponta o scan de origem; `novaAnalise: true` pede uma nova). O `resultado` gravado leva `tempo_ms` (da identificação até gravar) e `ident_modelo` (quem identificou; null = ninguém). A conferência usa o mesmo salicilato de filtro solar e a mesma regra de remédio de receita do lote (`_shared/motor/remedio.ts`): com gravidez (retinoide, peróxido, hidroquinona) ou isotretinoína (retinoide, peróxido), evitaria; sem contraindicação, nunca "pode usar" (ressalva `medicamento`).
 
 Ordem em `ia_config.criterio_contas` = `ciclo_termina_antes`: gasta primeiro a que vence antes. Sem crédito ou com chave inválida, a mesma pergunta vai à próxima; sem nenhuma, vai para o gpt. Leituras ficam 60 s em memória. Depois de recarregar: `update anthropic_contas set sem_credito_em = null where id = <n>;`
 
@@ -123,6 +125,7 @@ Migration `20261231140000`, no ar. Vale para qualquer caminho que grave.
 | `analise_produto_config` | Anthropic, Sonnet 5.5, esforço low, cache 1 h, 30 s |
 | `ia_config` | limite mensal US$ 199, `ciclo_termina_antes` |
 | `ia_modelos_config` | criada em 09/dez/2026 (migration `20261231200000`). `gpt-6-luna` a **0%** nas quatro funções; tempo-limite: scan 25 s, rosto 40 s, rápida 10 s. Subir: `update ia_modelos_config set percentual = 10;` Voltar: `… = 0` |
+| `ia_modelos_config` · identificação do scan | linha `analisar-produto-identificar` (migration `20261231220000`): `gpt-6-luna` a **100%** desde 09/dez/2026 18:51 UTC, tempo-limite 8 s. Voltar: `update ia_modelos_config set percentual = 0 where funcao = 'analisar-produto-identificar';` |
 | `ingredientes_config` | busca ligada, teto 100 por dia, tenta de novo em 90 dias |
 | `motor_config` | ativo, lote v2 `todas` |
 | `cartas_config` | regras em [fluxos-do-app.md](fluxos-do-app.md#regras-de-jogo); modo pontos ativo pela versão do app |
@@ -152,6 +155,7 @@ Os antigos `morning-routine` e `night-routine` não existem mais; os lembretes s
 
 ## Banco e Storage
 
+- `20261231210000` (colunas `produto_chave`, `perfil_hash`, `cache_de` e índice `product_scans_cache_idx` em `product_scans`) e `20261231220000` (linha `analisar-produto-identificar` em `ia_modelos_config`): aplicadas e registradas em 09/dez/2026.
 - `20261231180000` (salicilato de filtro solar não conta como salicílico em `texto_contraindicado`) e `20261231190000` (origem `seguranca` em `rotina_versoes`): aplicadas e registradas em 09/dez/2026.
 - 111 migrations. Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) está no repo e no banco, mas não no registro de migrations: registrar com `migration repair`, sem reaplicar.
 - RLS ligada em todas as tabelas de `public`.
