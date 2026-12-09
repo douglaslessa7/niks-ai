@@ -87,6 +87,7 @@ Tudo atrás de `Platform.OS === 'android'`. Teclado com `keyboardDidShow/Hide`, 
 ## Servidor e IA
 
 - Busca de ingredientes: linha que fica em "buscando" quando a IA falha nunca era buscada de novo, porque o scan e o lote só buscam produto sem linha e `reservar_busca` só repetia "não encontrado". Sem a Anthropic (07 a 09/dez/2026) foram 290 linhas presas, e as tentativas sem IA ainda comiam o teto do dia.
+- A conferência do scan só via os ativos que a IA escreveu em `ativos_detectados`, nunca a lista: salicílico ou retinoide em baixa concentração passava para gestante quando a IA não o listava. Desde a v59 a lista conferida entra nos bloqueios. Ao ler uma lista, ácido lático/glicólico no fim (depois do conservante ou espessante) é ajuste de pH, não esfoliante; e kójico dipalmitato é derivado, não o ácido kójico.
 - Busca web da OpenAI: `max_tool_calls: 2` não impede uma 3ª busca interna (1 em 4 pedidos no piloto de 09/dez/2026). O custo por pedido varia de 1 a 3 buscas (US$ 0,01 cada) mais as páginas como tokens de entrada.
 - Tempo-limite com `AbortController` + `Promise.race`: rejeite a corrida ANTES de chamar `abort()`. Na ordem inversa, o erro do abort ganha e o tempo esgotado vira "erro" (`_shared/modelo-novo.ts`).
 - Detectar ácido salicílico por "salicyl" pega o filtro solar Ethylhexyl Salicylate (octisalato) e muda o veredito de gestante para "evitaria" (`conferir.ts`, `detectarAtivos`). Excluir os salicilatos de filtro.

@@ -4,6 +4,9 @@ import { ANALISAR_PRODUTO_SYSTEM_PROMPT, buildContextPack } from './prompt.ts'
 import { ensureScanCutout } from '../_shared/scanCutout.ts'
 import { analisar } from './roteador.ts'
 import { conferirResultado } from './conferir.ts'
+import { aplicarRegua, notaDoScan } from './regua.ts'
+import { usaRegua } from '../_shared/motor/regua-config.ts'
+import { estanteTenho, usaSemReacaoNaEstante } from '../_shared/motor/regua-dados.ts'
 import { INSTRUCAO_EN, idiomaDoCorpo } from './idioma.ts'
 import { buscarNoCache, pediuAnaliseNova, perfilHash, produtoChave } from './cache.ts'
 import { aplicarOrigem, blocoDaLista, buscarEmSegundoPlano, gravar, identificar, procurarNaTabela, transcreverRotulo } from './ingredientes.ts'
@@ -322,11 +325,30 @@ Deno.serve(async (req) => {
         // roda de novo (determinística: mesma nota; e pega regra de segurança nova).
         const origem = guardado ? [] : aplicarOrigem(result, achada, ident, idioma)
         if (origem.length) console.log('analisar-produto: INGREDIENTES_ORIGEM', userId, origem.join(' | '))
-        const conf = conferirResultado(result, context, idioma)
+        // Lista inteira (09/dez/2026): a lista vai para a conferência só quando a IA confirmou que é este produto.
+        const inciConferida = achada && result?.ingredientes_fonte ? (achada.linha.inci ?? null) : null
+        const conf = conferirResultado(result, context, idioma, inciConferida)
         if (conf.mudancas.length) console.log('analisar-produto: CONFERENCIA', userId, conf.mudancas.join(' | '))
         result = conf.result
       } catch (e) {
         console.error('analisar-produto: CONFERENCIA_FALHOU', e) // a análise segue como a IA mandou
+      }
+      // Régua da nota (dez/2026), só para quem cai na chave `nota_regua_config` (começa em 0%):
+      // veredito, nota e ressalvas por critérios fixos. A lista entra só se a IA confirmou que a
+      // foto é do mesmo produto (`ingredientes_fonte`); sem lista, a nota sai "estimada".
+      if (result?.status === 'ok' && await usaRegua(userId)) {
+        try {
+          const lista = achada && result.ingredientes_fonte && Array.isArray(achada.linha.inci) ? { inci: achada.linha.inci, nome: achada.linha.nome } : null
+          const estante = await estanteTenho(supabase, userId)
+          const memorias = (context.memories ?? []) as any[]
+          const h = { usaSemReacao: usaSemReacaoNaEstante(estante, memorias, { marca: result?.produto?.marca ?? ident?.marca, nome: result?.produto?.nome ?? ident?.nome }) }
+          const r = notaDoScan(result, context, lista, h, idioma)
+          const ap = aplicarRegua(result, r, idioma)
+          console.log('analisar-produto: REGUA', userId, JSON.stringify({ nota: r.nota, veredito: r.veredito, estimada: r.estimada, motivos: r.motivos.map((m) => m.codigo), bloqueio: r.bloqueio?.motivo ?? null, protecao: r.protecao, mudancas: ap.mudancas }))
+          result = ap.result
+        } catch (e) {
+          console.error('analisar-produto: REGUA_FALHOU', e) // segue com a nota da conferência
+        }
       }
     }
 

@@ -25,7 +25,7 @@ const FAIXA: Record<string, [number, number]> = {
   evitaria: [0, 35], com_ressalva: [40, 70], pode_usar: [75, 100],
 }
 
-const MOTIVO_SEGURANCA: Partial<Record<Motivo, (ativo: string) => string>> = {
+export const MOTIVO_SEGURANCA: Partial<Record<Motivo, (ativo: string) => string>> = {
   gravidez: (a) => `Com gestação, amamentação ou tentativa de engravidar, eu evitaria: ele tem ${a}. Confirme com seu obstetra antes de usar.`,
   isotretinoina: (a) => `Durante o tratamento com isotretinoína eu evitaria: ele tem ${a}, que irrita a pele sensibilizada pelo remédio. Combine com seu dermatologista.`,
   alergia: (a) => `Você já teve reação a ${a}, que está neste produto. Eu evitaria.`,
@@ -35,14 +35,14 @@ const MOTIVO_SEGURANCA: Partial<Record<Motivo, (ativo: string) => string>> = {
 }
 
 // Inglês (etapa 3 da tradução): os mesmos textos, só quando o app pede `idioma: 'en'`.
-const MOTIVO_SEGURANCA_EN: Partial<Record<Motivo, (ativo: string) => string>> = {
+export const MOTIVO_SEGURANCA_EN: Partial<Record<Motivo, (ativo: string) => string>> = {
   gravidez: (a) => `If you're pregnant, breastfeeding or trying to conceive, I'd skip this one: it has ${a}. Check with your OB-GYN before using it.`,
   isotretinoina: (a) => `While you're on isotretinoin, I'd skip this one: it has ${a}, which irritates skin that's already sensitized by the medication. Talk to your dermatologist first.`,
   alergia: (a) => `You've had a reaction to ${a} before, and it's in this product. I'd skip it.`,
   barreira: (a) => `Your skin barrier is compromised right now, and ${a} could irritate it more. I'd skip it until it recovers.`,
   rosacea: (a) => `Your scan showed redness and sensitivity, and ${a} tends to irritate. I'd skip it for now.`,
 }
-const NOME_CURTO_EN: Record<AtivoId, string> = {
+export const NOME_CURTO_EN: Record<AtivoId, string> = {
   salicilico: 'salicylic acid', aha: 'glycolic acid', pha: 'PHA', retinoide: 'retinol',
   peroxido: 'benzoyl peroxide', azelaico: 'azelaic acid', niacinamida: 'niacinamide',
   vitc_pura: 'vitamin C', vitc_derivado: 'vitamin C', tranexamico: 'tranexamic acid',
@@ -59,7 +59,7 @@ type PassoRotina = { periodo: 'am' | 'pm'; passo: Passo; ativos: AtivoId[]; dias
 const ehTratamento = (a: AtivoId) => ATIVOS[a].lugar !== 'hidratante'
 // Nome curto do ativo para a usuária (o `nome` do motor é técnico: "retinoide (retinol, retinal
 // ou adapaleno)"). De preferência como está escrito no produto ("Retinol 0,5%" → "retinol 0,5%").
-const NOME_CURTO: Record<AtivoId, string> = {
+export const NOME_CURTO: Record<AtivoId, string> = {
   salicilico: 'ácido salicílico', aha: 'ácido glicólico', pha: 'PHA', retinoide: 'retinol',
   peroxido: 'peróxido de benzoíla', azelaico: 'ácido azelaico', niacinamida: 'niacinamida',
   vitc_pura: 'vitamina C', vitc_derivado: 'vitamina C', tranexamico: 'ácido tranexâmico',
@@ -84,7 +84,20 @@ const diasTexto = (xs: string[]) => (en ? xs.map((x) => DIA_EN[x] ?? x) : xs)
 
 export type Conferencia = { result: any; mudancas: string[] }
 
-export function conferirResultado(resultIn: any, ctx: ProductContext, idioma: 'pt' | 'en' = 'pt'): Conferencia {
+// Lista inteira (09/dez/2026): com a lista de ingredientes conferida (a IA confirmou que é o mesmo
+// produto), gestação, isotretinoína e reação olham TODOS os ingredientes, não só os ativos que a
+// IA listou. Ácido lático/glicólico/málico/tartárico depois da linha de ~1% (conservante,
+// fragrância, espessante, quelante) é ajuste de pH, não esfoliante: não conta.
+const LINHA_1PCT = /^(phenoxyethanol|fenoxietanol|methylparaben|propylparaben|sodium benzoate|benzoato de sodio|potassium sorbate|sorbato de potassio|ethylhexylglycerin|chlorphenesin|benzyl alcohol|caprylyl glycol|xanthan gum|goma xantana|carbomer|disodium edta|edta dissodico|tetrasodium edta|trisodium ethylenediamine disuccinate|hydroxyethylcellulose|sodium hydroxide|hidroxido de sodio|tromethamine|triethanolamine|parfum|fragrance|perfume|fragrancia)\b/
+const ACIDO_DE_PH = /^((lactic|glycolic|malic|tartaric) acid|acido (latico|lactico|glicolico|malico|tartarico))$/
+export function listaSemAcidoDePh(inci: string[]): string[] {
+  const itens = inci.map((i) => String(i ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()).filter(Boolean)
+  const corte = itens.findIndex((i) => LINHA_1PCT.test(i))
+  return itens.filter((i, k) => !(corte >= 0 && k >= corte && ACIDO_DE_PH.test(i)))
+}
+export const ativosDaLista = (inci: string[]): AtivoId[] => detectarAtivos(...listaSemAcidoDePh(inci))
+
+export function conferirResultado(resultIn: any, ctx: ProductContext, idioma: 'pt' | 'en' = 'pt', inci: string[] | null = null): Conferencia {
   en = idioma === 'en'
   const mudancas: string[] = []
   if (!resultIn || resultIn.status !== 'ok') return { result: resultIn, mudancas }
@@ -95,6 +108,9 @@ export function conferirResultado(resultIn: any, ctx: ProductContext, idioma: 'p
     String(produto.nome ?? ''),
   )
   escritosProduto = Array.isArray(produto.ativos_detectados) ? produto.ativos_detectados.map(String) : []
+  const listaInci = Array.isArray(inci) ? listaSemAcidoDePh(inci.map(String)) : []
+  const daLista = listaInci.length ? detectarAtivos(...listaInci).filter((a) => !ativosProduto.includes(a)) : []
+  const ativosSeguranca = [...ativosProduto, ...daLista]
   const scan = (ctx.lastScan as any)?.full_result ?? null
   const perfil = perfilMotor(scan, ctx.profile ?? {}, (ctx.memories ?? []) as any)
 
@@ -102,9 +118,11 @@ export function conferirResultado(resultIn: any, ctx: ProductContext, idioma: 'p
   // Isotretinoína: o veredito só cai pelos ativos FORTES (niacinamida, PHA e afins seguem
   // possíveis na pele); na rotina, o motor não deixa entrar nenhum ativo de tratamento.
   const bloqueios: { ativo: AtivoId; motivo: Motivo; nome?: string }[] = []
-  for (const a of ativosProduto) {
+  for (const a of ativosSeguranca) {
     const m = bloqueioDeSeguranca(a, perfil, () => true)
     if (!m || m === 'sem_produto') continue
+    // Ativo que só a lista mostrou: vale para gestação e isotretinoína (barreira e rosácea seguem pela IA).
+    if (daLista.includes(a) && m !== 'gravidez' && m !== 'isotretinoina') continue
     if (m === 'isotretinoina' && !ATIVOS[a].forte) continue
     if (m === 'alergia') continue // reação: por ingrediente, logo abaixo (reacoes.ts)
     bloqueios.push({ ativo: a, motivo: m })
@@ -125,13 +143,14 @@ export function conferirResultado(resultIn: any, ctx: ProductContext, idioma: 'p
   }
   // Reação declarada (23/nov/2026): vale para o ingrediente que ela marcou (reacoes.ts).
   const reacao = avaliarProduto({
-    ativos: ativosProduto,
-    texto: [String(produto.nome ?? ''), ...escritosProduto, ...(Array.isArray(produto.ingredientes) ? produto.ingredientes.map(String) : [])].join(' '),
+    ativos: ativosSeguranca,
+    texto: [String(produto.nome ?? ''), ...escritosProduto, ...(Array.isArray(produto.ingredientes) ? produto.ingredientes.map(String) : []), ...listaInci].join(' '),
   }, lerReacoes((ctx.profile as any)?.allergy_description))
   if (reacao) mudancas.push(`reacao:${reacao.tipo}:${reacao.porque}:${reacao.reacao.ingrediente ?? 'familia'}`)
   if (!bloqueios.length && reacao?.tipo === 'bloqueia') bloqueios.push({ ativo: ativosProduto[0] ?? 'aha', motivo: 'alergia' })
   if (bloqueios.length) {
     const { ativo, motivo, nome } = bloqueios[0]
+    if (daLista.includes(ativo) && !nome) mudancas.push(`lista:${motivo}:${ativo}`)
     const texto = motivo === 'alergia' && reacao?.tipo === 'bloqueia'
       ? textoReacao(reacao, en)
       : (en ? MOTIVO_SEGURANCA_EN : MOTIVO_SEGURANCA)[motivo]?.(nome ?? nomeAtivo(ativo))

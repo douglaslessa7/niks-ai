@@ -9,6 +9,8 @@ import { carregarCatalogo, filtrosDaPele, temProdutoPara } from './catalogo.ts'
 import { ativosDoPasso, comAvisos, planoEfetivo, type Passo } from './conferencia.ts'
 import { chamarIA, gerarRotinaV2, memoriasAtivas } from './gerar.ts'
 import { perfilMotor } from './perfil.ts'
+import { usaRegua } from './regua-config.ts'
+import { estanteTenho, listasDoCatalogo, notasDoCatalogo } from './regua-dados.ts'
 import { manterEstaveis, registroDaTroca, type PassoRecomendado } from './estabilidade.ts'
 import { montarPlano } from './plano.ts'
 import { ativoLegivelEn, PEDIDO_COPIES_EN, SEM_PRODUTO_EN, type Idioma } from './ingles.ts'
@@ -230,6 +232,19 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
   const filtros = filtrosDaPele(perfil, onboarding, scan, plano)
   filtros.fortesPermitidos = [...efetivo].filter((a) => ATIVOS[a].forte)
   filtros.ativosDoPlano = [...efetivo]
+
+  // Régua da nota (dez/2026, só com a chave `nota_regua_config`): a MESMA nota do scan decide
+  // quem entra (≥ 75) e a ordem. Falhou → segue sem a régua.
+  if (uid && !op.simular && await usaRegua(uid)) {
+    try {
+      const [listas, estante] = await Promise.all([listasDoCatalogo(db, catalogo.map((p) => p.id)), estanteTenho(db, uid)])
+      const notas = notasDoCatalogo(catalogo, listas, { onboarding: u, scan, memorias }, estante)
+      filtros.notaRegua = new Map([...notas].map(([id, r]) => [id, r.nota]))
+      log('REGUA', { produtos: notas.size, comLista: listas.size, aptos: [...notas.values()].filter((r) => r.nota >= 75).length })
+    } catch (e) {
+      log('REGUA_FALHOU', { erro: String((e as Error)?.message ?? e) })
+    }
+  }
 
   const passos = passosComAtivo(rotina, efetivo)
 
