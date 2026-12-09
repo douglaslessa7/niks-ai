@@ -83,3 +83,7 @@ Tudo atrás de `Platform.OS === 'android'`. Teclado com `keyboardDidShow/Hide`, 
 ## Operação e scripts
 
 - `supabase db query` pode devolver um JSON de erro da API (502 do Cloudflare) em vez das linhas. Script que age sozinho (vigia, rollback) tem de exigir a chave esperada na resposta e tratar o resto como leitura que falhou; senão o erro vira disparo (09/dez/2026: a lista do gravador único foi esvaziada por isso).
+## Servidor e IA
+
+- Tempo-limite com `AbortController` + `Promise.race`: rejeite a corrida ANTES de chamar `abort()`. Na ordem inversa, o erro do abort ganha e o tempo esgotado vira "erro" (`_shared/modelo-novo.ts`).
+- Detectar ácido salicílico por "salicyl" pega o filtro solar Ethylhexyl Salicylate (octisalato) e muda o veredito de gestante para "evitaria" (`conferir.ts`, `detectarAtivos`). Excluir os salicilatos de filtro.

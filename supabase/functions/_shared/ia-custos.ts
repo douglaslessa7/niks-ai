@@ -16,6 +16,8 @@ export const MODELO_OPENAI = 'gpt-5.4-mini'
 const PRECOS: Record<string, { input: number; output: number; cacheWrite: number; cacheWrite1h: number; cacheRead: number }> = {
   'claude-sonnet-5-5': { input: 2, output: 10, cacheWrite: 2.5, cacheWrite1h: 4, cacheRead: 0.10 },
   [MODELO_OPENAI]: { input: 0.75, output: 4.5, cacheWrite: 0, cacheWrite1h: 0, cacheRead: 0 },
+  // gpt-6-luna (pricing OpenAI, dez/2026): o raciocínio é cobrado como saída.
+  'gpt-6-luna': { input: 0.10, output: 0.50, cacheWrite: 0, cacheWrite1h: 0, cacheRead: 0 },
   // Gemini API, prompts até 200k tokens; o raciocínio é cobrado como saída (pricing, nov/2026).
   'gemini-2.5-pro': { input: 1.25, output: 10, cacheWrite: 0, cacheWrite1h: 0, cacheRead: 0 },
 }
@@ -57,6 +59,8 @@ export type RegistroIa = {
   duracaoMs?: number
   esforco?: string
   parte?: 'interno'
+  /** Troca de modelo (dez/2026): por que esta chamada caiu na reserva, ou por que foi abandonada. */
+  fallbackMotivo?: string | null
 }
 
 export function registrarIa(r: RegistroIa): void {
@@ -95,6 +99,7 @@ async function gravarRegistro(r: RegistroIa): Promise<void> {
       custo_usd: Number((Number.isFinite(custo) ? custo : 0).toFixed(6)),
       duracao_ms: r.duracaoMs != null && Number.isFinite(r.duracaoMs) ? Math.round(r.duracaoMs) : null,
       uso_estimado: !!u.estimado,
+      fallback_motivo: r.fallbackMotivo ?? null,
       ...(r.parte ? { parte: r.parte } : {}),
     }),
     signal: AbortSignal.timeout(15_000),
@@ -102,7 +107,7 @@ async function gravarRegistro(r: RegistroIa): Promise<void> {
   if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text().catch(() => '')).slice(0, 200)}`)
 }
 
-type Quem = { userId?: string | null; auth?: string | null; duracaoMs?: number; esforco?: string }
+type Quem = { userId?: string | null; auth?: string | null; duracaoMs?: number; esforco?: string; fallbackMotivo?: string | null }
 
 /**
  * Chat Completions da OpenAI. Mesma convenção dos roteadores: `cached_tokens` fica dentro

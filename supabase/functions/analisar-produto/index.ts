@@ -262,6 +262,12 @@ Deno.serve(async (req) => {
       result = structuredClone(fixo.resultado)
     }
 
+    // Troca de modelo (dez/2026): quem respondeu, para o app mandar no `product_scan_completed`.
+    if (result && typeof result === 'object') {
+      result.ia_modelo = analise.modelo
+      result.ia_reserva = analise.reserva
+    }
+
     if (!result) {
       return new Response(
         JSON.stringify({ error: 'Erro interno ao analisar o produto' }),

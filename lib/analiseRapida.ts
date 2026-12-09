@@ -19,7 +19,11 @@ export type RegiaoId = 'testa' | 'nariz_zona_t' | 'bochechas' | 'queixo_mandibul
 export type ItemProblema = { problema: ProblemaId; intensidade: 0 | 1 | 2 | 3; regiao: RegiaoId | null };
 /** Por que a foto não serviu (`analise-rapida`, 01/dez/2026). Servidor antigo: ausente. */
 export type MotivoFoto = 'sem_rosto' | 'borrada' | 'escura' | 'cortada' | 'coberta' | 'outro';
-export type AnaliseRapida = { foto_valida: boolean; idade_pele: number | null; problemas: ItemProblema[]; motivo_foto?: MotivoFoto };
+export type AnaliseRapida = {
+  foto_valida: boolean; idade_pele: number | null; problemas: ItemProblema[]; motivo_foto?: MotivoFoto;
+  // Troca de modelo (dez/2026): quem respondeu (só para o Mixpanel).
+  ia_modelo?: string; ia_reserva?: boolean;
+};
 
 /** Opção de "O que mais te incomoda" (valor gravado em `onboarding.concerns`) → problema.
  *  "Outro" fica de fora: não tem como virar carta. */

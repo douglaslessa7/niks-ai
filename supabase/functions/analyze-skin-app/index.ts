@@ -15,7 +15,8 @@
 // multi-foto (13b)".
 // ═══════════════════════════════════════════════════════════════════════════
 import { travaSeHouverSessao } from '../_shared/assinatura.ts'
-import { registrarChatOpenAI } from '../_shared/ia-custos.ts'
+import { registrarChatOpenAI, registrarIa, USO_ZERO } from '../_shared/ia-custos.ts'
+import { chaveDoPedido, comReserva, lerConfigModelo, RespostaInvalida, sortear } from '../_shared/modelo-novo.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -239,6 +240,42 @@ Use as FOTOS LATERAIS: a luz rasante evidencia RELEVO. Cicatrizes atróficas (ic
 As fotos laterais dão cobertura real de "queixo_mandibula" e da porção lateral de "bochechas" — regiões que uma foto frontal quase não mostra. Se você identificou algo ali nas laterais, GERE o insight; não deixe de gerar por insegurança de foto frontal.
 `
 
+    // Tipo de pele (dez/2026): quem declarou Oleosa, Mista, Normal ou Seca recebe critérios em passos,
+    // e o declarado decide quando a foto é ambígua (teste offline: o tipo trocava entre análises em
+    // 30% das selfies; com este texto, 0%). Sem tipo declarado ou "Não sei", o texto é o de antes.
+    const tipoDeclarado = ['Oleosa', 'Mista', 'Normal', 'Seca'].includes(skinProfile?.skin_type)
+    const TIPO_CONTEXTO = tipoDeclarado ? `
+- EXCEÇÃO — tipo de pele (skin_type_sebaceous): a foto de uma selfie mostra mal a oleosidade (pele recém-lavada, maquiagem, luz). Siga a regra do campo skin_type_sebaceous na ETAPA 3: foto ambígua → vale o tipo declarado.
+
+Exemplo: usuária declara "pele seca" mas a foto mostra, nítido e sem flash, brilho difuso em toda a zona T e nas bochechas → registre skin_type_sebaceous como "oleosa" com nota: "Usuária declara pele seca, mas imagem mostra oleosidade na zona T — provável pele oleosa desidratada, condição onde a pessoa percebe ressecamento mas há produção sebácea ativa". Se o brilho for sutil, parcial ou duvidoso, fica "seca".` : `
+Exemplo crítico: usuária declara "pele seca" mas a foto mostra brilho difuso na zona T → registre skin_type_sebaceous como "mista" ou "oleosa" com nota: "Usuária declara pele seca, mas imagem mostra oleosidade na zona T — provável pele oleosa desidratada, condição onde a pessoa percebe ressecamento mas há produção sebácea ativa". Nunca priorize o declarado sobre o visível.`
+    const TIPO_CRITERIOS = tipoDeclarado ? `Decida em 3 passos, nesta ordem. Não decida pela impressão geral.
+
+Passo 1 — Olhe cada região (testa, nariz, queixo, bochechas) e anote:
+- BRILHO: reflexo difuso que acompanha o relevo da pele. NÃO conta: ponto de luz isolado de flash ou lâmpada, reflexo só na ponta do nariz, brilho de maquiagem, iluminador ou hidratante.
+- POROS: aberturas visíveis na distância da selfie.
+- DESCAMAÇÃO: pelinhas, superfície áspera ou repuxada.
+- AVALIÁVEL: a região está nítida, sem maquiagem, sem flash duro, sem sombra forte?
+
+Passo 2 — Classifique pelo que anotou:
+- "oleosa": brilho difuso em testa, nariz E queixo E também nas bochechas; ou brilho moderado/intenso na zona T com poros visíveis nas bochechas.
+- "mista": brilho ou poros em pelo menos 2 regiões da zona T (testa, nariz, queixo), bochechas sem brilho.
+- "seca": nenhum brilho em região nenhuma E descamação visível em pelo menos uma região. Pele só fosca, sem descamação, NÃO basta para "seca".
+- "normal": nenhum dos padrões acima com nitidez. Brilho leve só no nariz é normal e não faz "mista".
+
+Passo 3 — Use o tipo declarado (linha "Tipo de pele declarado"):
+- A foto é AMBÍGUA quando: o passo 2 ficou entre dois tipos vizinhos (oleosa↔mista, mista↔normal, normal↔seca); ou a zona T não é avaliável; ou o único sinal é sutil.
+- Declarou Oleosa, Mista, Normal ou Seca e a foto é ambígua ou compatível → use o declarado.
+- Foto FOSCA, sem brilho, NÃO contradiz "Oleosa" nem "Mista" (a pessoa pode ter lavado o rosto ou usado pó) → mantenha o declarado.
+- Só contrarie o declarado quando o padrão de outro tipo estiver NÍTIDO e a região for avaliável. Nesse caso, escreva a discrepância no insight.
+- Sem tipo declarado, ou "Não sei": use o passo 2. Se ficou entre dois vizinhos, escolha o mais perto de "normal" (oleosa↔mista → "mista"; mista↔normal → "normal"; normal↔seca → "normal").
+O brilho_sebaceo descreve só o que aparece na foto e pode ser "nenhum" numa pele declarada oleosa.
+` : `- "oleosa": brilho difuso e uniforme na zona T (testa + nariz + queixo), poros dilatados, aspecto lustroso. BRILHO REAL é reflexo difuso por toda a zona T — não um ponto de luz isolado de flash.
+- "seca": pele opaca, fosca, possível descamação fina, sem nenhum brilho
+- "mista": brilho concentrado na zona T, bochechas normais ou levemente secas/opacas
+- "normal": aparência equilibrada, sem brilho excessivo nem opacidade
+Se o declarado contradiz o visível, confie no visível e registre a discrepância no insight.`
+
     const systemPrompt = `Você é um sistema especializado em análise visual de pele com conhecimento clínico equivalente a um dermatologista experiente. Sua função é analisar fotografias faciais e extrair uma ficha clínica estruturada com máxima precisão visual.
 
 PRINCÍPIO FUNDAMENTAL: Você analisa APENAS o que consegue ver na imagem. Nunca invente, nunca extrapole além do visível. Quando houver dúvida real, declare confiança baixa naquele campo específico — isso é mais útil do que uma resposta falsa e confiante.
@@ -250,9 +287,7 @@ ${pick(BLOCO_IMAGENS, BLOCO_IMAGENS_T)}
 O contexto declarado (tipo de pele, preocupações, idade, etc.) deve ser usado da seguinte forma:
 
 - Se o contexto CONFIRMA o que você vê na imagem → use para aumentar a confiança naquele campo
-- Se o contexto CONTRADIZ o que você vê na imagem → confie na imagem, não no contexto, e registre a discrepância no insight do campo relevante
-
-Exemplo crítico: usuária declara "pele seca" mas a foto mostra brilho difuso na zona T → registre skin_type_sebaceous como "mista" ou "oleosa" com nota: "Usuária declara pele seca, mas imagem mostra oleosidade na zona T — provável pele oleosa desidratada, condição onde a pessoa percebe ressecamento mas há produção sebácea ativa". Nunca priorize o declarado sobre o visível.
+- Se o contexto CONTRADIZ o que você vê na imagem → confie na imagem, não no contexto, e registre a discrepância no insight do campo relevante${TIPO_CONTEXTO}
 
 ---
 
@@ -360,11 +395,7 @@ Estime pela tonalidade basal nas regiões não-lesionais (mandíbula lateral, pe
 Atenção: luz artificial distorce. Se inseguro entre dois fotótipos adjacentes, declare o mais escuro e inclua em campos_incertos. Em peles escuras (V-VI), eritema pode aparecer como violáceo ou marrom escuro — não como vermelho.
 
 **TIPO SEBÁCEO — skin_type_sebaceous**
-- "oleosa": brilho difuso e uniforme na zona T (testa + nariz + queixo), poros dilatados, aspecto lustroso. BRILHO REAL é reflexo difuso por toda a zona T — não um ponto de luz isolado de flash.
-- "seca": pele opaca, fosca, possível descamação fina, sem nenhum brilho
-- "mista": brilho concentrado na zona T, bochechas normais ou levemente secas/opacas
-- "normal": aparência equilibrada, sem brilho excessivo nem opacidade
-Se o declarado contradiz o visível, confie no visível e registre a discrepância no insight.
+${TIPO_CRITERIOS}
 
 **HIDRATAÇÃO — skin_hydration**
 - "desidratada": linhas finas SUPERFICIAIS trianguladas visíveis (diferentes de rugas — são rasas, trianguladas, em rede fina), aspecto de pele tensa ou "papel celofane levemente amassado"
@@ -838,11 +869,15 @@ Use esta imagem para mandíbula, região pré-auricular, lateral e asa do nariz,
     const missingKeys = (r: any): string[] =>
       REQUIRED_KEYS.filter((k) => r?.[k] === undefined || r?.[k] === null)
 
+    // Troca de modelo (dez/2026): o laço de sempre virou `rodar(modelo, tentativas)`. O modelo novo
+    // (gpt-6-luna, para o percentual de `ia_modelos_config`) tem 1 tentativa e tempo-limite; falhou,
+    // passou do tempo, JSON inválido ou relatório incompleto → gpt-5.4-mini com as 3 de antes.
+    const rodar = async (modelo: string, tentativas: number, signal?: AbortSignal, fallbackMotivo: string | null = null, esforco: string | null = null) => {
     let result: any = null          // melhor resposta obtida até aqui
     let bestMissing: string[] = REQUIRED_KEYS
     let lastError = ''
 
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    for (let attempt = 1; attempt <= tentativas; attempt++) {
       const t0 = Date.now()
       const response = await fetch(openaiUrl, {
         method: 'POST',
@@ -851,7 +886,9 @@ Use esta imagem para mandíbula, região pré-auricular, lateral e asa do nariz,
           'Authorization': `Bearer ${openaiKey}`,
         },
         body: JSON.stringify({
-          model: 'gpt-5.4-mini',
+          model: modelo,
+          // Effort do modelo novo pela config (`ia_modelos_config.esforco`); vazio = padrão do modelo.
+          ...(esforco ? { reasoning_effort: esforco } : {}),
           // ⚠️ NÃO baixar. Teto de tokens de SAÍDA; nos modelos de raciocínio ele
           // inclui os tokens de raciocínio. Com 4096, ~3% das análises voltavam
           // CORTADAS no meio do JSON (paravam em `acne` e todo o resto do relatório
@@ -872,16 +909,17 @@ Use esta imagem para mandíbula, região pré-auricular, lateral e asa do nariz,
             },
           ],
         }),
+        signal,
       })
 
       const data = await response.json()
       // Custo em `ia_custos`, em segundo plano (não atrasa a resposta).
-      registrarChatOpenAI('analyze-skin-app', 'gpt-5.4-mini', data, { auth: req.headers.get('authorization'), duracaoMs: Date.now() - t0 })
+      registrarChatOpenAI('analyze-skin-app', modelo, data, { auth: req.headers.get('authorization'), duracaoMs: Date.now() - t0, fallbackMotivo, ...(esforco ? { esforco } : {}) })
 
       const isUnavailable = !response.ok && (response.status === 503 || response.status === 500)
       if (isUnavailable) {
         lastError = `HTTP ${response.status}: ${JSON.stringify(data)}`
-        if (attempt < 3) {
+        if (attempt < tentativas) {
           await new Promise(resolve => setTimeout(resolve, 3000))
           continue
         }
@@ -892,7 +930,7 @@ Use esta imagem para mandíbula, região pré-auricular, lateral e asa do nariz,
       if (!choice) {
         lastError = `sem choices: ${JSON.stringify(data)}`
         console.error(`[analyze-skin-app] tentativa ${attempt}: ${lastError}`)
-        if (attempt < 3) continue
+        if (attempt < tentativas) continue
         break
       }
 
@@ -903,7 +941,7 @@ Use esta imagem para mandíbula, região pré-auricular, lateral e asa do nariz,
       if (choice.finish_reason === 'length') {
         lastError = 'resposta truncada (finish_reason=length)'
         console.error(`[analyze-skin-app] tentativa ${attempt}: ${lastError}`)
-        if (attempt < 3) continue
+        if (attempt < tentativas) continue
         break
       }
 
@@ -913,7 +951,7 @@ Use esta imagem para mandíbula, região pré-auricular, lateral e asa do nariz,
       } catch (_e) {
         lastError = 'JSON inválido na resposta do modelo'
         console.error(`[analyze-skin-app] tentativa ${attempt}: ${lastError}`)
-        if (attempt < 3) continue
+        if (attempt < tentativas) continue
         break
       }
 
@@ -928,6 +966,29 @@ Use esta imagem para mandíbula, região pré-auricular, lateral e asa do nariz,
       console.error(`[analyze-skin-app] tentativa ${attempt}: ${lastError}`)
       // Retenta: relatório incompleto na tela é pior que uma chamada a mais.
     }
+    return { result, bestMissing, lastError }
+    }
+
+    const novo = await sortear(await lerConfigModelo('analyze-skin-app'), await chaveDoPedido(req))
+    const desfecho = await comReserva({
+      novo,
+      chamarNovo: async (modelo, signal) => {
+        const r = await rodar(modelo, 1, signal, null, novo?.esforco ?? null)
+        if (!r.result || r.bestMissing.length > 0) throw new RespostaInvalida(r.lastError || 'sem resultado')
+        return r
+      },
+      // Cortada pelo tempo-limite ou erro sem resposta: a API não informou o uso → linha com 0
+      // e `uso_estimado`, só para contar. (JSON inválido já foi registrado com o uso real.)
+      aoAbandonar: (m) => {
+        if (!/: (timeout|erro)/.test(m)) return
+        registrarIa({
+          funcao: 'analyze-skin-app', provedor: 'openai', modelo: novo!.modelo, auth: req.headers.get('authorization'),
+          uso: { ...USO_ZERO, estimado: true }, fallbackMotivo: `abandonada: ${m}`,
+        })
+      },
+      chamarReserva: (m) => rodar('gpt-5.4-mini', 3, undefined, m),
+    })
+    const { result, bestMissing, lastError } = desfecho.valor
 
     if (!result) {
       console.error(`[analyze-skin-app] falhou nas 3 tentativas. Último erro: ${lastError}`)
@@ -968,6 +1029,10 @@ Use esta imagem para mandíbula, região pré-auricular, lateral e asa do nariz,
     if (idioma === 'en') result.disclaimer = DISCLAIMER_EN
     if (!result.pontos_fortes) result.pontos_fortes = []
     if (!result.pontos_fracos) result.pontos_fracos = []
+
+    // Troca de modelo (dez/2026): quem respondeu, para o app mandar no `scan_completed`.
+    result.ia_modelo = desfecho.novo ? novo!.modelo : 'gpt-5.4-mini'
+    result.ia_reserva = desfecho.reserva
 
     return new Response(JSON.stringify(result), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

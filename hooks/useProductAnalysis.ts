@@ -140,6 +140,9 @@ export function useProductAnalysis({
           status: data?.status ?? null,
           compatibilidade: typeof data?.compatibilidade === 'number' ? data.compatibilidade : null,
           veredito: data?.veredito ?? null,
+          // Troca de modelo (dez/2026): quem respondeu e se caiu na reserva.
+          ia_modelo: data?.ia_modelo ?? null,
+          ia_reserva: typeof data?.ia_reserva === 'boolean' ? data.ia_reserva : null,
         });
 
         if (navigateOnSuccess) {
