@@ -26,6 +26,39 @@ function resumo(p: DecisaoPasso['principal']): ProdutoCatalogoResumo | null {
 }
 
 /** `resultado` do lote. `total` = quantos produtos ela fotografou (os não identificados não têm ficha). */
+/** Sem a lista de ingredientes, produto com ativo forte não entra (`fichasDaEstante`). Texto a aprovar. */
+export const FORTE_SEM_LISTA = {
+  pt: 'Não achamos a lista de ingredientes deste produto para conferir o ativo forte dele.',
+  en: "We couldn't find this product's ingredient list to check its strong active.",
+}
+
+/**
+ * Itens da estante que o motor deixou de fora por segurança, com o motivo e o nível do aviso.
+ * O banco põe o motivo no passo DELA que usa o produto (o passo fica, com o aviso).
+ */
+export function foraDaColecao(
+  r: ResultadoCasa, colecaoDe: (indice: number) => string | null, forteSemLista: string[] = [],
+  /** Inglês: a tradução dos motivos (`en.ts` da função). */
+  traduzir?: (t: string) => string | null,
+): { colecao_item_id: string; tipo: string; texto: string; nivel: 'leve' | 'forte' }[] {
+  const out: { colecao_item_id: string; tipo: string; texto: string; nivel: 'leve' | 'forte' }[] = []
+  for (const x of r.fora) {
+    if (!ehCorteDeSeguranca(x.motivo)) continue
+    const id = x.ficha.colecaoId ?? colecaoDe(x.ficha.indice)
+    if (!id) continue
+    out.push({
+      colecao_item_id: id, tipo: x.motivo.tipo, texto: traduzir ? (traduzir(x.motivo.texto) ?? x.motivo.texto) : x.motivo.texto,
+      nivel: FORTE_AVISO.includes(x.motivo.tipo) ? 'forte' : 'leve',
+    })
+  }
+  for (const id of forteSemLista) {
+    if (!out.some((o) => o.colecao_item_id === id)) {
+      out.push({ colecao_item_id: id, tipo: 'forte_sem_lista', texto: traduzir ? FORTE_SEM_LISTA.en : FORTE_SEM_LISTA.pt, nivel: 'leve' })
+    }
+  }
+  return out
+}
+
 export function resultadoDoLote(r: ResultadoCasa, fichas: FichaCasa[], total: number) {
   const porIndice = new Map(fichas.map((f) => [f.indice, f]))
   const foraPorIndice = new Map(r.fora.map((x) => [x.ficha.indice, x.motivo]))
