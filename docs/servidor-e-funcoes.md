@@ -120,6 +120,7 @@ Migration `20261231170000_rotina_gravador_unico`, aplicada em 09/dez/2026 às 16
   1. instantânea: `update rotina_config set gravador = 'desligado' where id = 1`;
   2. completa: `supabase/rollback/20261231170000_rotina_gravador_unico_volta.sql` (as quatro funções de antes, sem o gatilho de edição; tabelas e linhas ficam, sem uso). Leva milissegundos, mais a espera do lock do `drop trigger` (`lock_timeout` de 5 s).
 - **Tempo da migration:** cerca de 5 s no PGlite com volume de produção (2.800 contas). O que mais pesa é a v0.
+- **Monitor diário:** `supabase db query --linked -f scripts/monitor/gravador-unico.sql` compara o grupo da chave com o resto nas últimas 24 h (trocas, lotes, erros, chat, passo em dobro e trava). O "passo em dobro" é aproximado: o resto fica perto de 24% (09/dez), então vale a comparação, não o número.
 
 - `aplicar_rotina(uid, passos, origem, base_revisao, base_em, se_mudou, resumo)` é a única que troca a rotina de uma vez:
   - uma transação, travando `users`, os passos e `rotina_estado`, nessa ordem;
