@@ -9,6 +9,7 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@0.131.0'
 import { contasDisponiveis, marcarProblema, problemaDaConta } from '../_shared/anthropic-contas.ts'
 import { chaveProduto, conferirLista, escolherLinha, origemLegivel, tipoDaFonte, type LinhaTabela } from '../_shared/ingredientes.ts'
+import { buscarComReserva, chamarBuscaOpenAI, custoBusca, exigirJsonBusca, type RespostaBusca } from './busca_reserva.ts'
 import { lerConfigModelo } from '../_shared/modelo-novo.ts'
 import { identificarReserva, lerIdentOpenAI, MINI_IDENT } from './identificar_reserva.ts'
 
@@ -49,7 +50,7 @@ const SCHEMA_TRANSC = {
     lista_completa: { type: 'boolean' },
   },
 }
-const BUSCA = `Você encontra a lista COMPLETA de ingredientes (INCI) de um produto de skincare vendido no Brasil.
+export const BUSCA = `Você encontra a lista COMPLETA de ingredientes (INCI) de um produto de skincare vendido no Brasil.
 - Faça 1 busca. Depois LEIA (web_fetch) a página mais confiável dos resultados e copie a lista de lá; os trechos da busca não bastam. Leia no máximo 2 páginas.
 - Ordem de preferência: site oficial da marca no Brasil; site oficial global; bases de INCI (incidecoder.com, skinsort.com, cosdna.com). Loja só se não houver outra.
 - Só aceite a lista do MESMO produto: mesmo nome, mesma variação (FPS, cor, %). Produto parecido ou outro da linha → encontrado = false.
@@ -210,11 +211,13 @@ export async function procurarNaTabela(supabase: Supabase, marca: string | null,
   const k = chaveProduto(marca, nome)
   if (!marca || !nome || !k.marca_norm || !k.nome_norm) return { achada: null, temLinha: true, ...k }
   const { data, error } = await supabase.from('produtos_ingredientes')
-    .select('chave, marca, nome, nome_norm, nomes_alternativos, inci, fonte, fonte_url, confianca, status, versao_na_fonte, nome_na_fonte:conferencias->>nome_na_fonte')
+    .select('chave, marca, nome, nome_norm, nomes_alternativos, inci, fonte, fonte_url, confianca, status, versao_na_fonte, buscado_em, nome_na_fonte:conferencias->>nome_na_fonte')
     .eq('marca_norm', k.marca_norm).limit(400)
   if (error) { console.error('ingredientes: tabela', error.message); return { achada: null, temLinha: true, ...k } }
   const linhas = (data ?? []) as LinhaTabela[]
-  const temLinha = linhas.some((l) => l.chave === k.chave)
+  // Linha "buscando" liberada (busca sem IA) ou parada há mais de 1 h volta para a fila (09/dez/2026).
+  const parada = (l: any) => l.status === 'buscando' && (!l.buscado_em || Date.parse(l.buscado_em) < Date.now() - 3_600_000)
+  const temLinha = linhas.some((l) => l.chave === k.chave && !parada(l))
   const ok = linhas.filter((l) => l.status === 'ok' && Array.isArray(l.inci) && l.inci.length >= 5)
   const e = escolherLinha(nome, ok, k.chave)
   return { achada: e ? { ...e, chave: k.chave } : null, temLinha, ...k }
@@ -297,11 +300,15 @@ export async function buscarNaInternet(supabase: Supabase, userId: string, marca
       system: BUSCA, messages: [{ role: 'user', content: `Produto: ${marca} — ${nome}` }],
     } as any) as any,
   }))
-  if (!r.ok) return null
+  if (!r.ok) return buscarPelaReserva(supabase, userId, marca, nome, funcaoCusto, `haiku: ${r.motivo}`)
   const { c, msg } = r.valor
   await registrar(supabase, funcaoCusto, userId, HAIKU, msg.usage, Date.now() - t0, c.conta)
   const urlsLidas = (msg.content ?? []).filter((b: any) => b.type === 'web_fetch_tool_result' && b.content?.type === 'web_fetch_result').map((b: any) => b.content.url)
-  const s = jsonDe(textoDe(msg))
+  return resultadoDaBusca(marca, nome, jsonDe(textoDe(msg)), urlsLidas, t0)
+}
+
+/** Resposta da busca (Haiku ou reserva) → o que vai para a tabela, com a conferência do código. */
+export function resultadoDaBusca(marca: string, nome: string, s: any, urlsLidas: string[], t0: number) {
   if (!s?.encontrado || !Array.isArray(s.inci) || !s.inci.length) return { inci: null, fonte: null, fonte_url: null, passou: false, conferencias: { observacao: s?.observacao ?? null }, ms: Date.now() - t0 }
   const { passou, conferencias } = conferirLista({ marca, nome, ...s }, urlsLidas, [])
   return {
@@ -309,6 +316,53 @@ export async function buscarNaInternet(supabase: Supabase, userId: string, marca
     concentracoes: s.concentracoes ?? [], passou, conferencias: { ...conferencias, passou, nome_na_fonte: s.nome_na_fonte ?? null, observacao: s.observacao ?? null },
     ms: Date.now() - t0,
   }
+}
+
+/**
+ * Reserva da busca (09/dez/2026): luna → mini com a busca web da OpenAI, pela linha `ingredientes-busca`
+ * de `ia_modelos_config` e dentro do teto em dólar do dia (`reserva_busca_liberada`).
+ * 'sem_ia' = nenhuma IA chamada (fora do percentual, teto, sem chave): a reserva do dia é devolvida.
+ * null = a IA foi chamada e falhou: conta no teto e a linha volta para a fila em 1 h.
+ */
+async function buscarPelaReserva(supabase: Supabase, userId: string, marca: string, nome: string, funcaoCusto: string, motivoHaiku: string) {
+  const chaveApi = Deno.env.get('OPENAI_API_KEY')
+  const cfg = await lerConfigModelo('ingredientes-busca')
+  if (!cfg || !chaveApi) return 'sem_ia' as const
+  const { data: liberada, error } = await supabase.rpc('reserva_busca_liberada')
+  if (error || liberada !== true) return 'sem_ia' as const
+  const t0 = Date.now()
+  try {
+    const v = await buscarComReserva(cfg, `p:${chaveProduto(marca, nome).chave}`, async (modelo, signal, motivo) => {
+      let resp: RespostaBusca | null = null
+      try {
+        resp = await chamarBuscaOpenAI(modelo, BUSCA, `Produto: ${marca} — ${nome}`, signal, chaveApi)
+        return { r: resp, s: exigirJsonBusca(resp) }
+      } catch (e) {
+        resp = resp ?? (e as { resposta?: RespostaBusca })?.resposta ?? null
+        throw e
+      } finally {
+        // Sem await: o custo nunca atrasa (CLAUDE.md, regra 10).
+        EdgeRuntime.waitUntil(registrarBusca(supabase, funcaoCusto, userId, modelo, resp, Date.now() - t0, [motivoHaiku, motivo].filter(Boolean).join(' | ') || null))
+      }
+    })
+    if (!v) return 'sem_ia' as const
+    const res = resultadoDaBusca(marca, nome, v.s, v.r.urls, t0)
+    return { ...res, conferencias: { ...res.conferencias, busca_modelo: v.r.modelo } }
+  } catch (e) {
+    console.error('ingredientes: busca (reserva)', (e as Error)?.message ?? e)
+    return null
+  }
+}
+
+async function registrarBusca(supabase: Supabase, funcao: string, userId: string, modelo: string, r: RespostaBusca | null, ms: number, motivo: string | null) {
+  try {
+    await supabase.from('ia_custos').insert({
+      funcao, user_id: userId, provedor: 'openai', modelo, esforco: null,
+      input_tokens: r?.uso?.input ?? 0, cache_write_tokens: 0, cache_read_tokens: 0, output_tokens: r?.uso?.output ?? 0,
+      custo_usd: Number(custoBusca(modelo, r?.uso ?? null, r?.chamadas ?? 0).toFixed(6)), duracao_ms: ms,
+      fallback_motivo: motivo, uso_estimado: r?.uso == null,
+    })
+  } catch (e) { console.error('ingredientes: custo (busca reserva)', e) }
 }
 
 /** Grava na tabela (service role). Linha da busca que não passou fica 'revisar'. */
@@ -330,6 +384,10 @@ export async function buscarEmSegundoPlano(supabase: Supabase, userId: string, m
   const { data: pode, error } = await supabase.rpc('reservar_busca', { p_chave: k.chave, p_marca: marca, p_nome: nome, p_marca_norm: k.marca_norm, p_nome_norm: k.nome_norm })
   if (error || !pode) return { reservou: false }
   const r = await buscarNaInternet(supabase, userId, marca, nome, funcaoCusto)
+  if (r === 'sem_ia') {
+    await supabase.rpc('liberar_busca', { p_chave: k.chave })
+    return { reservou: true, gravou: null }
+  }
   if (!r) return { reservou: true, gravou: null }
   const gravou = await gravar(supabase, marca, nome, { ...r, confianca: r.inci ? 'media' : null, revisar: !r.passou })
   return { reservou: true, gravou }
