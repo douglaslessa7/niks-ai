@@ -160,7 +160,8 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 - `analyze-skin` sem teto na chamada da OpenAI.
 - "Próximas conquistas" mostra progresso zero para todas em produção.
 - Horário noturno entre 00:00 e 03:59 quebra o herói da Home (a roda do Perfil deixa escolher).
-- Perfil sem Termos e sem "Restaurar compra", que uma mensagem de erro manda usar.
+- Perfil sem "Restaurar compra", que uma mensagem de erro manda usar. (Termos e Política entram no Perfil pela branch `feat/perfil-ajuda-legal`.)
+- Link da Política de Privacidade cadastrado no App Store Connect: não está no repo. O do app (`lib/linksLegais.ts`) está publicado (conferido em 09/dez/2026). Uma usuária disse que o link estava fora do ar: conferir o do App Store Connect. CONFIRMAR COM FELIPE.
 - "Agora não" na pergunta da assinatura só vibra.
 - Em `loading-rotina`, os botões "Tentar de novo" e "Entrar no app" são código morto.
 - `grupo.tsx` usa `ActionSheetIOS` sem alternativa no Android.

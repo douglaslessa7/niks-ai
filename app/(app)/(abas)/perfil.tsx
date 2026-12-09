@@ -10,8 +10,9 @@ import { useAbaVista } from '../../../lib/mixpanel/useScreenTracking';
 //     (→ set-name).
 //   • Seções: Mudar o horário da minha rotina (os 2 cartões do Alarme —
 //     components/rotina/HorariosRotina; aqui enquanto o card do Alarme está ocultado
-//     na home) · Assinatura · Sua conta (e-mail, notificações) · Suporte.
-//   • Sair da conta (pílula) + "Apagar minha conta" (link) + versão.
+//     na home) · Assinatura (gerenciar, como pedir reembolso) · Sua conta (e-mail,
+//     notificações) · Suporte (ajuda e suporte, avaliar) · Termos e privacidade.
+//   • Sair da conta (pílula) + "Excluir minha conta e meus dados" (link) + versão.
 // Vermelho #D4183D continua como cor SEMÂNTICA de ação destrutiva.
 // ─────────────────────────────────────────────────────────────────────────────
 import Sensivel from '../../../components/Sensivel';
@@ -41,12 +42,16 @@ import {
   Star,
   LogOut,
   Mail,
-  MessageCircle,
   Pencil,
   Sparkles,
+  LifeBuoy,
+  ReceiptText,
+  ShieldCheck,
+  FileText,
 } from 'lucide-react-native';
 import * as Notifications from 'expo-notifications';
 import { requestAppReview, manageSubscriptionsUrl } from '../../../lib/storeReview';
+import { PRIVACY_URL, TERMOS_URL } from '../../../lib/linksLegais';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../hooks/useAuth';
 import { useAppStore } from '../../../store/onboarding';
@@ -70,6 +75,7 @@ const PINK = '#FF5EA8';
 const PINK_TEXT = '#E8468F';
 const PINK_DEEP = '#C0206A';
 const LINE = 'rgba(192,32,106,0.10)';
+const REEMBOLSO_URL = 'https://reportaproblem.apple.com';
 const DANGER = '#D4183D'; // vermelho semântico (apagar/sair)
 const AVATAR = 96;
 
@@ -214,10 +220,24 @@ export default function Perfil() {
     }
   };
 
+  // Reembolso é com a Apple (a compra é pela App Store): explica e abre a página dela.
+  // Textos PROPOSTO (09/dez/2026), aguardam OK do Felipe.
+  const handleReembolso = () => {
+    haptics.tap();
+    Alert.alert(
+      t('Como pedir reembolso'),
+      t('A assinatura é cobrada pela Apple, então o reembolso é pedido direto a ela. Na página da Apple, entre com o seu Apple ID, escolha a opção de pedir reembolso e selecione a assinatura do NIKS.'),
+      [
+        { text: t('Fechar'), style: 'cancel' },
+        { text: t('Abrir página da Apple'), onPress: () => { void Linking.openURL(REEMBOLSO_URL); } },
+      ],
+    );
+  };
+
   const handleDeleteAccount = () => {
     haptics.warning();
     Alert.alert(
-      t('Apagar minha conta'),
+      t('Excluir minha conta e meus dados'),
       // 1.64 (2): apagar a conta não cancela a assinatura da Apple (14 assinaturas ficaram
       // pagas sem conta, 24/nov/2026). Só texto: o cancelamento é dela, nos Ajustes.
       t('Você tem certeza que deseja apagar a sua conta? Essa ação é irreversível.\n\nApagar a conta não cancela a sua assinatura da Apple. Para parar a cobrança, cancele em Ajustes do iPhone › seu nome › Assinaturas › NIKS.'),
@@ -268,7 +288,7 @@ export default function Perfil() {
   const handleSupport = () => {
     haptics.tap();
     Alert.alert(
-      t('Fale conosco'),
+      t('Ajuda e suporte'),
       t('Mande a sua pergunta ou feedback para o nosso e-mail support@niksaiapp.com'),
       [
         { text: t('Fechar'), style: 'cancel' },
@@ -380,6 +400,13 @@ export default function Perfil() {
             label={t('Gerenciar assinatura')}
             sub={t('Detalhes do seu plano Premium')}
             onPress={() => { haptics.tap(); Linking.openURL(manageSubscriptionsUrl()); }}
+            line
+          />
+          <Row
+            icon={<ReceiptText {...ICON} />}
+            label={t('Como pedir reembolso')}
+            sub={t('O reembolso é feito pela Apple')}
+            onPress={handleReembolso}
           />
         </Glass>
           </>
@@ -402,11 +429,27 @@ export default function Perfil() {
         {/* ── Suporte ─────────────────────────────────────────────────────── */}
         <Text style={styles.sectionTitle}>{t('Suporte')}</Text>
         <Glass style={styles.card}>
-          <Row icon={<MessageCircle {...ICON} />} label={t('Fale conosco')} onPress={handleSupport} line />
+          <Row icon={<LifeBuoy {...ICON} />} label={t('Ajuda e suporte')} sub="support@niksaiapp.com" onPress={handleSupport} line />
           <Row
             icon={<Star {...ICON} />}
             label={t('Avaliar o app')}
             onPress={() => { haptics.tap(); requestAppReview(); }}
+          />
+        </Glass>
+
+        {/* ── Termos e privacidade (links únicos em lib/linksLegais) ─────────── */}
+        <Text style={styles.sectionTitle}>{t('Termos e privacidade')}</Text>
+        <Glass style={styles.card}>
+          <Row
+            icon={<ShieldCheck {...ICON} />}
+            label={t('Política de Privacidade')}
+            onPress={() => { haptics.tap(); void Linking.openURL(PRIVACY_URL); }}
+            line
+          />
+          <Row
+            icon={<FileText {...ICON} />}
+            label={t('Termos de Uso')}
+            onPress={() => { haptics.tap(); void Linking.openURL(TERMOS_URL); }}
           />
         </Glass>
 
@@ -471,7 +514,7 @@ export default function Perfil() {
             <Text style={styles.signOutText}>{t('Sair da conta')}</Text>
           </TouchableOpacity>
           <TouchableOpacity activeOpacity={0.6} onPress={handleDeleteAccount} style={styles.deleteBtn}>
-            <Text style={styles.deleteText}>{t('Apagar minha conta')}</Text>
+            <Text style={styles.deleteText}>{t('Excluir minha conta e meus dados')}</Text>
           </TouchableOpacity>
           <Text style={styles.version}>NIKS v{appVersion}</Text>
         </View>
