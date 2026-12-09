@@ -11,7 +11,8 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
 - Alarme volta em breve.
 - Chat de suporte no app ([servidor](servidor-e-funcoes.md#suporte-planejado)).
-- Rotina a partir da estante: [plano](plano-rotina-estante.md), aprovado em 09/dez/2026. Etapa 0 no PR do `fix/consolidar-ar` e etapa 1 no PR do `feat/rotina-gravador-unico`, os dois aguardando OK.
+- Rotina a partir da estante: [plano](plano-rotina-estante.md), aprovado em 09/dez/2026. Etapa 0 (`fix/consolidar-ar`) no `newdesign3`. Etapa 1 (`feat/rotina-gravador-unico`): migration e as três funções no ar em 09/dez, chave só com a conta interna em teste; build e `todas` depois.
+- **Pedido de produto: "Montar minha rotina com o que eu tenho" a qualquer momento**, com botão na aba Rotina e na Estante, não só depois da compra. Hoje a única entrada permanente é a 1ª opção da folha de início do chat ("Monte uma rotina para mim com os produtos que eu tenho em casa."), que só aparece numa conversa nova ("Conversas anteriores" → "Nova conversa"); a outra é o "Escanear meus produtos" do tutorial da Rotina, que some depois de respondido. O card da Rotina saiu em 10/out/2026. Sem deep link: `lote-camera` está em `SEM_LINK`. Texto e lugar do botão pedem OK do Felipe.
 
 ## Decisões de produto em aberto
 
