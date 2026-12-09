@@ -1,0 +1,51 @@
+import { assertEquals, assertRejects, assertThrows } from 'jsr:@std/assert@1'
+import { identificarReserva, lerIdentOpenAI } from './identificar_reserva.ts'
+import { RespostaInvalida } from '../_shared/modelo-novo.ts'
+
+const cfg = (percentual: number, timeoutMs = 200) => ({ modelo: 'gpt-6-luna', percentual, timeoutMs })
+const ident = (marca: string, nome: string) => ({ marca, nome, tem_lista: false, ms: 1 })
+
+Deno.test('fora do percentual (0%): nenhuma chamada, sem identificação (como antes)', async () => {
+  const chamados: string[] = []
+  const r = await identificarReserva(cfg(0), 'u:1', async (m) => { chamados.push(m); return ident('A', 'B') })
+  assertEquals(r, null)
+  assertEquals(chamados, [])
+  assertEquals(await identificarReserva(null, 'u:1', async () => ident('A', 'B')), null)
+})
+
+Deno.test('sorteada: o luna identifica e o mini não é chamado', async () => {
+  const chamados: string[] = []
+  const r = await identificarReserva(cfg(100), 'u:1', async (m) => { chamados.push(m); return ident('CeraVe', 'Loção Hidratante') })
+  assertEquals(r?.marca, 'CeraVe')
+  assertEquals(chamados, ['gpt-6-luna'])
+})
+
+Deno.test('luna com resposta inválida, erro ou tempo esgotado → gpt-5.4-mini, com o motivo', async () => {
+  for (const falha of [
+    () => Promise.reject(new RespostaInvalida('sem marca/nome')),
+    () => Promise.reject(new Error('HTTP 500')),
+    () => new Promise<never>(() => {}), // nunca responde: tempo-limite
+  ]) {
+    const chamados: { m: string; motivo: string | null }[] = []
+    const r = await identificarReserva(cfg(100, 50), 'u:1', async (m, _s, motivo) => {
+      chamados.push({ m, motivo })
+      if (m === 'gpt-6-luna') return await falha()
+      return ident('Principia', 'Sérum NC-10')
+    })
+    assertEquals(r?.nome, 'Sérum NC-10')
+    assertEquals(chamados.map((c) => c.m), ['gpt-6-luna', 'gpt-5.4-mini'])
+    assertEquals(chamados[1].motivo?.startsWith('gpt-6-luna:'), true)
+  }
+})
+
+Deno.test('luna e mini falham → null (o scan segue sem lista, como antes)', async () => {
+  const r = await identificarReserva(cfg(100), 'u:1', async () => { throw new Error('fora do ar') })
+  assertEquals(r, null)
+})
+
+Deno.test('leitura da resposta: marca e nome; vazio vira null; fora do formato é inválida', () => {
+  assertEquals(lerIdentOpenAI('{"marca":"Avène","nome":"Cleanance Gel","tem_lista_ingredientes":true}', 5), { marca: 'Avène', nome: 'Cleanance Gel', tem_lista: true, ms: 5 })
+  assertEquals(lerIdentOpenAI('{"marca":" ","nome":null,"tem_lista_ingredientes":false}', 5).marca, null)
+  assertThrows(() => lerIdentOpenAI('não sei', 5), RespostaInvalida)
+  assertThrows(() => lerIdentOpenAI('{"produto":"x"}', 5), RespostaInvalida)
+})

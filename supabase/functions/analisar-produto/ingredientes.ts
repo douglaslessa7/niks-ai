@@ -9,6 +9,8 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@0.131.0'
 import { contasDisponiveis, marcarProblema, problemaDaConta } from '../_shared/anthropic-contas.ts'
 import { chaveProduto, conferirLista, escolherLinha, origemLegivel, tipoDaFonte, type LinhaTabela } from '../_shared/ingredientes.ts'
+import { lerConfigModelo } from '../_shared/modelo-novo.ts'
+import { identificarReserva, lerIdentOpenAI, MINI_IDENT } from './identificar_reserva.ts'
 
 // deno-lint-ignore no-explicit-any
 type Supabase = any
@@ -106,8 +108,22 @@ const imgBloco = (img: Imagem) => ({ type: 'image', source: { type: 'base64', me
 const textoDe = (msg: any) => (msg?.content ?? []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('')
 const jsonDe = (t: string) => { try { return JSON.parse(t) } catch { const m = t.match(/\{[\s\S]*\}/); try { return m ? JSON.parse(m[0]) : null } catch { return null } } }
 
-/** 1) Haiku identifica o produto (≈ 2–3 s). Falha ou demora → null (scan segue sem lista). */
-export async function identificar(supabase: Supabase, userId: string, imagens: Imagem[], funcaoCusto: string): Promise<Identificacao | null> {
+/**
+ * 1) Haiku identifica o produto (≈ 2–3 s). Falha ou demora → null (scan segue sem lista).
+ * `reserva` (09/dez/2026, só o scan): Haiku sem resposta → gpt-6-luna para quem cai no percentual
+ * da linha `reserva` de `ia_modelos_config`, com o gpt-5.4-mini de reserva do luna. Fora do
+ * percentual, como antes (null). A identificação é a chave da nota estável e da lista de ingredientes.
+ */
+export async function identificar(
+  supabase: Supabase, userId: string, imagens: Imagem[], funcaoCusto: string, reserva?: string,
+): Promise<Identificacao | null> {
+  const doHaiku = await identificarHaiku(supabase, userId, imagens, funcaoCusto)
+  if (doHaiku.ident || !reserva) return doHaiku.ident
+  return identificarReserva(await lerConfigModelo(reserva), `u:${userId}`, (modelo, signal, motivo) =>
+    identificarOpenAI(supabase, userId, imagens, funcaoCusto, modelo, signal, [doHaiku.motivo, motivo].filter(Boolean).join(' | ') || null))
+}
+
+async function identificarHaiku(supabase: Supabase, userId: string, imagens: Imagem[], funcaoCusto: string): Promise<{ ident: Identificacao | null; motivo: string | null }> {
   const t0 = Date.now()
   try {
     const r = await comConta(supabase, async (c) => ({
@@ -118,17 +134,74 @@ export async function identificar(supabase: Supabase, userId: string, imagens: I
         system: IDENT, messages: [{ role: 'user', content: [...imagens.slice(0, 2).map(imgBloco), { type: 'text', text: 'Identifique o produto.' }] }],
       } as any, { timeout: TEMPO_IDENTIFICAR_MS }) as any,
     }))
-    if (!r.ok) return null
+    if (!r.ok) return { ident: null, motivo: `haiku: ${r.motivo ?? 'sem conta'}` }
     const { c, msg } = r.valor
     const ms = Date.now() - t0
     EdgeRuntime.waitUntil(registrar(supabase, funcaoCusto, userId, HAIKU, msg.usage, ms, c.conta))
     const s = jsonDe(textoDe(msg))
-    if (!s) return null
-    return { marca: s.marca ?? null, nome: s.nome ?? null, tem_lista: !!s.tem_lista_ingredientes, ms }
+    if (!s) return { ident: null, motivo: 'haiku: json ilegível' }
+    return { ident: { marca: s.marca ?? null, nome: s.nome ?? null, tem_lista: !!s.tem_lista_ingredientes, ms }, motivo: null }
   } catch (e) {
     console.error('ingredientes: identificar', (e as Error)?.message ?? e)
-    return null
+    return { ident: null, motivo: `haiku: ${String((e as Error)?.message ?? e).slice(0, 120)}` }
   }
+}
+
+// ── Reserva da identificação do scan (09/dez/2026): gpt-6-luna → gpt-5.4-mini ─────────────
+// Preço por milhão (o mesmo de _shared/ia-custos.ts; esta pasta não leva aquele arquivo em todas
+// as funções que usam este módulo).
+const PRECO_OPENAI_IDENT: Record<string, { i: number; o: number }> = {
+  'gpt-5.4-mini': { i: 0.75, o: 4.5 },
+  'gpt-6-luna': { i: 0.10, o: 0.50 },
+}
+const IDENT_JSON = `${IDENT} Responda em JSON: {"marca": string|null, "nome": string|null, "tem_lista_ingredientes": boolean}.`
+
+
+async function identificarOpenAI(
+  supabase: Supabase, userId: string, imagens: Imagem[], funcaoCusto: string, modelo: string, signal: AbortSignal, motivo: string | null,
+): Promise<Identificacao> {
+  const t0 = Date.now()
+  let uso: any = null
+  try {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Deno.env.get('OPENAI_API_KEY') ?? ''}` },
+      body: JSON.stringify({
+        model: modelo,
+        max_completion_tokens: 1000,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: IDENT_JSON },
+          { role: 'user', content: [
+            ...imagens.slice(0, 2).map((img) => ({ type: 'image_url', image_url: { url: `data:${img.mimeType || 'image/jpeg'};base64,${img.base64}` } })),
+            { type: 'text', text: 'Identifique o produto.' },
+          ] },
+        ],
+      }),
+      signal,
+    })
+    const data = await res.json().catch(() => null)
+    uso = data?.usage ?? null
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${JSON.stringify(data?.error ?? data).slice(0, 200)}`)
+    return lerIdentOpenAI(data?.choices?.[0]?.message?.content ?? '', Date.now() - t0)
+  } finally {
+    // Sem await: o custo nunca atrasa o scan (CLAUDE.md, regra 10).
+    EdgeRuntime.waitUntil(registrarOpenAI(supabase, funcaoCusto, userId, modelo, uso, Date.now() - t0, motivo))
+  }
+}
+
+async function registrarOpenAI(supabase: Supabase, funcao: string, userId: string, modelo: string, us: any, ms: number, motivo: string | null) {
+  try {
+    const p = PRECO_OPENAI_IDENT[modelo] ?? PRECO_OPENAI_IDENT[MINI_IDENT]
+    const input = us?.prompt_tokens ?? 0
+    const output = us?.completion_tokens ?? 0
+    await supabase.from('ia_custos').insert({
+      funcao, user_id: userId, provedor: 'openai', modelo, esforco: null,
+      input_tokens: input, cache_write_tokens: 0, cache_read_tokens: 0, output_tokens: output,
+      custo_usd: Number(((input * p.i + output * p.o) / 1e6).toFixed(6)), duracao_ms: ms,
+      fallback_motivo: motivo, uso_estimado: us == null,
+    })
+  } catch (e) { console.error('ingredientes: custo (openai)', e) }
 }
 
 /** 2) Procura a lista na tabela (só status 'ok'), pela chave ou pelo nome mais parecido da mesma marca. */

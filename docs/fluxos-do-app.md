@@ -60,7 +60,7 @@ Ligado no servidor (`grupos_config.convidada_ligada`). A convidada entra com o c
 
 **Produtos.** Estante (tenho, quero, acabou), recomendados por passo, escaneados, faixa de preço por marca e aviso de troca de produto.
 
-**Scan de produto.** Câmera, Share Extension e Action Extension (só iOS). A nota considera só a pele dela; a rotina entra num segundo bloco. Nota estável (no branch `feat/scan-nota-estavel`, ainda não no ar): o mesmo produto com o mesmo perfil volta com a análise guardada por 90 dias; `useProductAnalysis({ novaAnalise: true })` pede uma nova, mas a tela ainda não tem o botão.
+**Scan de produto.** Câmera, Share Extension e Action Extension (só iOS). A nota considera só a pele dela; a rotina entra num segundo bloco. Nota estável (no branch `feat/scan-nota-estavel`, ainda não no ar): o mesmo produto com o mesmo perfil volta com a análise guardada por 90 dias. O app ainda não tem como pedir uma análise nova.
 
 **Scan de pele.** Três fotos com giro, uma vez a cada 7 dias. A trava é só no app. Exceções decididas no servidor: poder de scan antecipado, contas de teste e `contas_scan_ilimitado`.
 

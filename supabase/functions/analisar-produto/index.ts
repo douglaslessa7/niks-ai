@@ -219,7 +219,7 @@ Deno.serve(async (req) => {
     const t0 = Date.now()
     const [context, ident] = await Promise.all([
       buildContext(supabase, userId),
-      identificar(supabase, userId, imagens, 'analisar-produto-identificar'),
+      identificar(supabase, userId, imagens, 'analisar-produto-identificar', 'analisar-produto-identificar'),
     ])
     const tabela = ident?.marca && ident?.nome
       ? await procurarNaTabela(supabase, ident.marca, ident.nome).catch((e) => { console.error('ingredientes: tabela', e); return null })
