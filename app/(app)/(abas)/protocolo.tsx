@@ -85,6 +85,9 @@ import { avancarGuiaDe, onAtalhoGuia, useGuia } from '../../../lib/guia';
 import { verificarDesafios } from '../../../lib/missoes';
 import InicialAvatar from '../../../components/InicialAvatar';
 import { textoDaDica } from '../../../lib/textoDaDica';
+import { numerarDoDia, contagemDoDia, linhasDaSemana } from '../../../lib/rotinaSemana';
+import ResumoManhaNoite from '../../../components/rotina/ResumoManhaNoite';
+import CalendarioSemana from '../../../components/rotina/CalendarioSemana';
 
 // LayoutAnimation no Android (iOS já vem ligado) — expandir "Como introduzir os ativos".
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -907,6 +910,22 @@ export default function Protocolo() {
   const steps = stepsAll.filter((st) => st.hoje);
   const n = steps.length;
   const k = steps.filter((st) => done.includes(st.key)).length;
+  // Item 9 da 1.68 (lib/rotinaSemana): só o passo que vale hoje ganha número, na ordem do dia
+  // — o último número bate com o contador e com "N passos" do herói. O de outro dia fica sem
+  // número (antes contava, e a lista ia até 5 com o contador em "/4").
+  const numeroDoDia = numerarDoDia(stepsAll.map((st) => st.hoje));
+  const contador = contagemDoDia(stepsAll, done, finToday);
+  const temOutroDia = stepsAll.some((st) => !st.hoje);
+  // "Sua semana": os passos não diários das duas rotinas (some se todos são diários).
+  const linhasSemana = minha ? linhasDaSemana(minha, nomeDoPasso) : [];
+  // "Seu dia" leva a lista de cima para o período tocado.
+  const scrollRef = useRef<ScrollView>(null);
+  const yLista = useRef(0);
+  const irParaPeriodo = (p: 'am' | 'pm') => {
+    setPeriod(p); setOpenStep(-1);
+    trackFora('rotina_resumo_periodo', { periodo: p });
+    scrollRef.current?.scrollTo({ y: Math.max(0, yLista.current - 12), animated: true });
+  };
   const ft = steps.find((st) => !done.includes(st.key))?.i ?? -1; // índice na lista inteira
 
   // Toque em "Próximo passo": haptic + som + grava o passo (e a rotina no último).
@@ -1221,7 +1240,7 @@ export default function Protocolo() {
       <View style={styles.circleWhite} pointerEvents="none" />
       <View style={styles.circleBlob} pointerEvents="none" />
 
-      <ScrollView showsVerticalScrollIndicator={false} scrollEnabled={scrollOn} refreshControl={puxar} contentContainerStyle={{ paddingBottom: 112 }}>
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} scrollEnabled={scrollOn} refreshControl={puxar} contentContainerStyle={{ paddingBottom: 112 }}>
         <View style={{ height: insets.top + 15 }} />
 
         {/* ── Cabeçalho: foto + "Sua rotina" · sequência ─────────────────── */}
@@ -1289,14 +1308,17 @@ export default function Protocolo() {
             )}
 
             {/* ── Seus passos (linha do tempo) ─────────────────────────────── */}
-            <View style={styles.listHead}>
+            <View style={styles.listHead} onLayout={(e) => { yLista.current = e.nativeEvent.layout.y; }}>
               <Text style={styles.sectionTitle}>{am ? t('Seus passos · Manhã') : t('Seus passos · Noite')}</Text>
               {editando ? (
                 <TouchableOpacity onPress={() => { haptics.select(); setEditando(false); }} hitSlop={10} accessibilityLabel={t('Concluir edição da rotina')}>
                   <Text style={styles.okTxt}>{t('OK')}</Text>
                 </TouchableOpacity>
               ) : (
-                <Text style={{ fontSize: 15, color: MUTED }}>{`${finToday ? n : k}/${n}`}</Text>
+                <Text style={{ fontSize: 15, color: MUTED }}>
+                  {/* "hoje" só quando há passo de outro dia na lista (PROPOSTO, 09/dez/2026). */}
+                  {temOutroDia ? t('{{feitos}}/{{total}} hoje', contador) : `${contador.feitos}/${contador.total}`}
+                </Text>
               )}
             </View>
             <View style={{ marginTop: 12, paddingLeft: 14, paddingRight: 18 }}>
@@ -1325,8 +1347,13 @@ export default function Protocolo() {
                 return (
                   <View key={`${period}-${s.i}`} style={{ flexDirection: 'row', gap: 10 }}>
                     <View style={{ width: 30, alignItems: 'center' }}>
-                      {finToday ? (
-                        // Rotina concluída (41f): todo passo vira check rosa.
+                      {!s.hoje ? (
+                        // Passo de outro dia: sem número (não conta hoje), só o tracinho.
+                        <View style={[styles.num, { borderWidth: 1.5, borderColor: '#EADDE3' }]} accessibilityLabel={t('Hoje não')}>
+                          <Text style={{ fontSize: 15, fontWeight: '600', color: MUTED }}>–</Text>
+                        </View>
+                      ) : finToday ? (
+                        // Rotina concluída (41f): todo passo de hoje vira check rosa.
                         <View style={[styles.num, styles.numDone]}>
                           <Svg width={14} height={14} viewBox="0 0 24 24">
                             <Path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" />
@@ -1334,7 +1361,7 @@ export default function Protocolo() {
                         </View>
                       ) : (
                         <View style={[styles.num, s.i === ft ? { borderWidth: 2, borderColor: PINK } : { borderWidth: 1.5, borderColor: '#F4C2D7' }]}>
-                          <Text style={{ fontSize: 15, fontWeight: '600', color: PINK_TEXT }}>{s.i + 1}</Text>
+                          <Text style={{ fontSize: 15, fontWeight: '600', color: PINK_TEXT }}>{numeroDoDia[s.i]}</Text>
                         </View>
                       )}
                       <DottedLine color={done.includes(s.key) ? PINK : 'rgba(192,32,106,0.28)'} hidden={s.i === stepsAll.length - 1} />
@@ -1494,6 +1521,12 @@ export default function Protocolo() {
                 </TouchableOpacity>
               )}
             </View>
+
+            {/* ── Seu dia (manhã e noite juntas) e Sua semana (item 9 da 1.68) ── */}
+            {!editando && usandoMinha && minha && (
+              <ResumoManhaNoite rotina={minha} hojeDia={hojeDia} periodo={period} onEscolher={irParaPeriodo} />
+            )}
+            {!editando && usandoMinha && <CalendarioSemana linhas={linhasSemana} hojeDia={hojeDia} />}
 
             {/* ── O que esperar ───────────────────────────────────────────── */}
             {marcos.length > 0 && (

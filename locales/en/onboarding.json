@@ -1932,5 +1932,13 @@
   "Usar a nova rotina": "Use the new routine",
   "Manter a atual": "Keep my current one",
   "Montamos uma nova rotina para você": "We built a new routine for you",
-  "Não deu certo. Tentar de novo": "That didn't work. Try again"
+  "Não deu certo. Tentar de novo": "That didn't work. Try again",
+  "Sua semana": "Your week",
+  "Os ativos que não são todo dia.": "The actives you don't use every day.",
+  "Seu dia": "Your day",
+  "Manhã e noite, na ordem de hoje.": "Morning and night, in today's order.",
+  "Toque para ver os detalhes de cada período.": "Tap to see the details of each routine.",
+  "Hoje não": "Not today",
+  "Sem passos": "No steps",
+  "{{feitos}}/{{total}} hoje": "{{feitos}}/{{total}} today"
 }
