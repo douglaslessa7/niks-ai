@@ -12,7 +12,9 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 - Alarme volta em breve.
 - Chat de suporte no app ([servidor](servidor-e-funcoes.md#suporte-planejado)).
 - Rotina a partir da estante: [plano](plano-rotina-estante.md), aprovado em 09/dez/2026. Etapas 0 e 1 em andamento.
-- **Próxima build**: pergunta "Tipo de pele" (Oleosa, Mista, Normal, Seca, Não sei) de volta, como a primeira da personalização depois do scan (`components/onboarding/personalizacao.ts`), gravando `skin_type` como a tela antiga. Código na branch `feat/pergunta-tipo-pele`, sem build e sem PR. A tela antiga `skin-type` continua órfã.
+- **Próxima build — tipo de pele** (aprovado em 09/dez):
+  - Pergunta "Tipo de pele" (Oleosa, Mista, Normal, Seca, Não sei) como a primeira da personalização depois do scan (`components/onboarding/personalizacao.ts`), com os textos da tela antiga, gravando `skin_type`. Código na branch `feat/pergunta-tipo-pele`, sem PR e sem merge. Antes da build: testar o onboarding no simulador até a compra e conferir `users.tipo_pele` gravado. O tipo declarado passa a valer no lugar do detectado (aviso "Feito pra outro tipo de pele", recomendação de produtos, etiquetas da rotina pronta): é o efeito desejado. A tela antiga `skin-type` continua órfã.
+  - As contas criadas de 16/nov até essa build ficam sem tipo declarado. Resolver com a tela "Editar perfil" (pedido de 8 usuárias), na mesma build.
 
 ## Decisões de produto em aberto
 
