@@ -68,6 +68,9 @@ const MODELOS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Você escaneou este produto duas vezes\. (.+)$/, (m) => `You scanned this product twice. ${motivoEn(m[1])}`],
   [/^Sua rotina já usa o (.+), que trata melhor (?:as suas|os seus|a sua|o seu) (.+)\.$/, (m) => `Your routine already uses ${m[1]}, which works better on your ${dor(m[2])}.`],
   [/^Sua rotina já usa o (.+), que faz o mesmo papel\.$/, (m) => `Your routine already uses ${m[1]}, which does the same job.`],
+  // Estante (etapa 4, 09/dez/2026).
+  [/^Você já usa o (.+) para isso, e ele trata melhor (?:as suas|os seus|a sua|o seu) (.+)\.$/, (m) => `You already use ${m[1]} for this, and it works better on your ${dor(m[2])}.`],
+  [/^Você já usa o (.+) para isso\.$/, (m) => `You already use ${m[1]} for this.`],
   [/^Sua rotina já tem uma limpeza desse tipo neste horário\.$/, () => 'Your routine already has this kind of cleanser at this time of day.'],
   [/^Ainda não temos um produto no catálogo para este passo\.$/, () => "We don't have a product in our catalog for this step yet."],
   [/^Não tem um passo para ele na sua rotina agora\.$/, () => "There's no step for it in your routine right now."],

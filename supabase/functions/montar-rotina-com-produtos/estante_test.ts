@@ -1,10 +1,10 @@
-// fichasDaEstante: produto que ELA pôs num passo dela conta como marcado (09/dez/2026).
+// carregarEstante (etapa 4, 09/dez/2026): regra A + B + C lendo o banco (cliente falso).
 import { assert, assertEquals } from 'jsr:@std/assert@1'
-import { fichasDaEstante } from './v2.ts'
+import { carregarEstante } from '../_shared/motor/estante.ts'
 
 const PRODUTO_DELA = '11111111-1111-4111-8111-111111111111'
 
-/** Cliente falso: guarda as chamadas e devolve os dados por tabela. */
+/** Cliente falso: guarda as chamadas e devolve os dados por tabela (sem aplicar filtros). */
 function falso(dados: Record<string, unknown[]>) {
   const chamadas: { tabela: string; metodo: string; args: unknown[] }[] = []
   const from = (tabela: string) => {
@@ -19,28 +19,37 @@ function falso(dados: Record<string, unknown[]>) {
   return { cliente: { from }, chamadas }
 }
 
-Deno.test('produto num passo dela entra como marcado; o ativo forte sem lista sai e é anotado', async () => {
+Deno.test('passo dela, marcado e scan dela entram (nessa ordem); catálogo sem marca e forte sem lista ficam de fora', async () => {
   const { cliente, chamadas } = falso({
-    minha_rotina_passos: [{ colecao_item_id: PRODUTO_DELA }, { colecao_item_id: PRODUTO_DELA }],
+    minha_rotina_passos: [{ colecao_item_id: PRODUTO_DELA, origem: 'usuaria', nome: 'Hidratante', ingrediente: 'Hidratante' }, { colecao_item_id: 'scan', origem: 'ideal', nome: 'Gel de Limpeza', ingrediente: 'Gel de limpeza' }],
     colecao_produtos: [
-      { id: PRODUTO_DELA, nome: 'Hydro Boost Water Gel', marca: 'Neutrogena', categoria: 'hidratante' },
-      { id: 'forte', nome: 'Retinol 1% Serum', marca: 'Marca', categoria: 'serum' },
+      { id: 'scan', nome: 'Gel de Limpeza Facial', marca: 'Marca', categoria: 'limpeza', origem: 'scan', marcado_em: null, product_scan_id: 's1' },
+      { id: 'catalogo', nome: 'Hidratante Recomendado', marca: 'Marca', categoria: 'hidratante', origem: 'catalogo', marcado_em: null, product_scan_id: null },
+      { id: 'forte', nome: 'Retinol 1% Serum', marca: 'Marca', categoria: 'serum', origem: 'scan', marcado_em: '2026-12-08T10:00:00Z', product_scan_id: 's2' },
+      { id: PRODUTO_DELA, nome: 'Hydro Boost Water Gel', marca: 'Neutrogena', categoria: 'hidratante', origem: 'catalogo', marcado_em: null, product_scan_id: null },
     ],
+    product_scans: [{ id: 's1', status: 'ok' }],
     produtos_ingredientes: [],
   })
   const forte: string[] = []
-  const fichas = await fichasDaEstante(cliente, 'conta', [], () => {}, forte)
-  const passos = chamadas.filter((c) => c.tabela === 'minha_rotina_passos')
-  assert(passos.some((c) => c.metodo === 'in' && JSON.stringify(c.args) === JSON.stringify(['origem', ['usuaria', 'chat', 'scan_avulso']])))
-  const ou = chamadas.find((c) => c.tabela === 'colecao_produtos' && c.metodo === 'or')
-  assertEquals(ou?.args[0], `marcado_em.not.is.null,id.in.(${PRODUTO_DELA})`)
+  const fichas = await carregarEstante(cliente, 'conta', [], () => {}, forte)
+  assert(chamadas.some((c) => c.tabela === 'minha_rotina_passos' && c.metodo === 'not' && c.args[0] === 'colecao_item_id'))
   assert(chamadas.some((c) => c.tabela === 'colecao_produtos' && c.metodo === 'eq' && c.args[0] === 'status' && c.args[1] === 'tenho'))
-  assertEquals(fichas.map((f) => f.colecaoId), [PRODUTO_DELA])
+  assert(chamadas.some((c) => c.tabela === 'product_scans' && c.metodo === 'eq' && c.args[0] === 'user_id' && c.args[1] === 'conta'))
+  assertEquals(fichas.map((f) => [f.colecaoId, f.prioridade, !!f.soBasico]), [[PRODUTO_DELA, 0, false], ['scan', 2, true]])
   assertEquals(forte, ['forte'])
+  // Estabilidade: em que tipo de passo cada um já está hoje.
+  assertEquals(fichas.map((f) => f.emUso), [['hidratante'], ['limpeza']])
 })
 
-Deno.test('sem passo dela com produto: só os marcados', async () => {
-  const { cliente, chamadas } = falso({ minha_rotina_passos: [], colecao_produtos: [] })
-  await fichasDaEstante(cliente, 'conta', [], () => {})
-  assertEquals(chamadas.find((c) => c.tabela === 'colecao_produtos' && c.metodo === 'or')?.args[0], 'marcado_em.not.is.null')
+Deno.test('o produto que já está nas fotos do lote não se repete', async () => {
+  const { cliente } = falso({
+    minha_rotina_passos: [],
+    colecao_produtos: [{ id: 'a', nome: 'Hydro Boost Water Gel', marca: 'Neutrogena', categoria: 'hidratante', origem: 'scan', marcado_em: '2026-12-08T10:00:00Z', product_scan_id: 's' }],
+    product_scans: [],
+  })
+  const foto = { indice: 1, nome: 'Hydro Boost Water Gel', marca: 'Neutrogena' } as any
+  const mesmo = (c: { nome: string | null }, f: { nome: string }) => c.nome === f.nome
+  assertEquals((await carregarEstante(cliente, 'conta', [foto], () => {}, [], new Map(), mesmo)).length, 0)
+  assertEquals((await carregarEstante(cliente, 'conta', [foto], () => {})).length, 1)
 })

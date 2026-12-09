@@ -17,10 +17,9 @@
 //      ("Quero comprar"); quem fica de fora sai com o motivo;
 //   5. grava: produto escaneado + estante (status 'tenho', motivo), resultado do lote e a
 //      Minha rotina inteira (`aplicar_lote_rotina_v2`, com cópia da rotina anterior).
-//   Paliativo (etapa 1 do plano da estante, 09/dez/2026, até a etapa 4; só contas liberadas na
-//   chave `rotina_config.gravador`): o passo 4 decide também com o que ela marcou "Tenho" na
-//   estante, não só com as fotos do lote (`fichasDaEstante`), e a gravação
-//   preserva os passos 'usuaria' e 'chat' e vira proposta se a rotina mudou durante o lote (no banco).
+//   Etapa 4 (09/dez/2026; só contas da chave `rotina_config.gravador`): a rotina é montada a partir
+//   da estante inteira (`_shared/motor/estante.ts`: regra A + B + C, esqueleto com tônico e olhos),
+//   e a gravação preserva os passos dela e vira proposta se a rotina mudou durante o lote (no banco).
 // `decidirLoteV2` faz 1–4 (com `salvar: false` não grava nem a rotina ideal: teste).
 // Erro ANTES de gravar (1–4) → `AntesDeGravar`: o index volta para o lote antigo.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -34,7 +33,8 @@ import { perfilMotor } from '../_shared/motor/perfil.ts'
 import { montarPlano } from '../_shared/motor/plano.ts'
 import { garantirRotinaV2, onboardingDaLinha, passosComAtivo } from '../_shared/motor/recomendar.ts'
 import { decidirCasa, montarFicha, type ContextoCasa, type FichaCasa } from '../_shared/motor/casa.ts'
-import { foraDaColecao, passosDaMinhaRotina, resultadoDoLote } from '../_shared/motor/lote.ts'
+import { foraDaColecao, FORTE_SEM_LISTA, passosDaMinhaRotina, resultadoDoLote } from '../_shared/motor/lote.ts'
+import { acneInflamada, carregarEstante, INDICE_ESTANTE, marcarPassosDela, montarDaEstante } from '../_shared/motor/estante.ts'
 import {
   buscarEmSegundoPlano, concentracoesDaLinha, gravar, identificarParaRotina, procurarNaTabela, transcreverRotulo,
   type IdentificacaoRotina,
@@ -52,50 +52,8 @@ const SEM_LISTA = 'Não achamos a lista de ingredientes dele, então essa análi
 
 type Baixar = (path: string) => Promise<Uint8Array | null>
 
-/** Índice das fichas da estante: acima de qualquer foto do lote (no máximo 10). */
-export const INDICE_ESTANTE = 1000
-const MAX_ESTANTE = 60
-
-/**
- * Paliativo da etapa 1: os outros produtos "Tenho" que ELA marcou (`marcado_em`: toque em "Tenho
- * em casa"/"Já comprei" ou foto de lote/pós-compra; o "tenho" automático — scan pedido por um
- * passo — fica de fora) viram fichas, com a lista de
- * ingredientes da tabela quando houver (sem busca na internet aqui). Sem lista, o produto entra
- * pelos ativos do nome e da categoria, e NUNCA como ativo forte: o que traz forte sem lista fica
- * de fora (o id vai para `forteSemLista`). Os que já estão nas fotos do lote não se repetem.
- * Produto que ELA pôs num passo dela (`usuaria`, `chat` ou `scan_avulso`) conta como marcado (09/dez/2026).
- */
-export async function fichasDaEstante(
-  supabase: any, userId: string, doLote: FichaCasa[], log: Log, forteSemLista: string[] = [],
-): Promise<FichaCasa[]> {
-  const { data: dela, error: eDela } = await supabase.from('minha_rotina_passos').select('colecao_item_id')
-    .eq('user_id', userId).in('origem', ['usuaria', 'chat', 'scan_avulso']).not('colecao_item_id', 'is', null)
-  if (eDela) log('ESTANTE_PASSOS_DELA_ERRO', { erro: eDela.message })
-  const nosPassosDela = [...new Set(((dela ?? []) as { colecao_item_id: string }[]).map((x) => x.colecao_item_id))]
-    .filter((id) => /^[0-9a-f-]{36}$/i.test(id))
-  const marcados = nosPassosDela.length ? `marcado_em.not.is.null,id.in.(${nosPassosDela.join(',')})` : 'marcado_em.not.is.null'
-  const { data, error } = await supabase.from('colecao_produtos').select('id, nome, marca, categoria')
-    .eq('user_id', userId).eq('status', 'tenho').or(marcados)
-    .order('created_at', { ascending: false }).limit(MAX_ESTANTE)
-  if (error) { log('ESTANTE_ERRO', { erro: error.message }); return [] }
-  const itens = ((data ?? []) as { id: string; nome: string | null; marca: string | null; categoria: string | null }[])
-    .filter((c) => c.nome && !doLote.some((f) => sameBrand(norm(c.marca), norm(f.marca)) && sameName(norm(c.nome), norm(f.nome))))
-  let semForte = 0
-  const fichas = await Promise.all(itens.map(async (c, k) => {
-    const t = await procurarNaTabela(supabase, c.marca, c.nome).catch(() => null)
-    const a = t?.achada ?? null
-    const conc = a ? await concentracoesDaLinha(supabase, a.linha.chave).catch(() => []) : []
-    const f = montarFicha({
-      indice: INDICE_ESTANTE + k + 1, colecaoId: c.id, nome: c.nome ?? '', marca: c.marca ?? '',
-      categoria: c.categoria, inci: a?.linha.inci ?? null, concentracoes: conc,
-    })
-    if (!f.temLista && f.seguranca.some((x) => ATIVOS[x].forte)) { semForte++; forteSemLista.push(c.id); return null }
-    return f
-  }))
-  const ok = fichas.filter((f): f is FichaCasa => !!f)
-  log('ESTANTE', { itens: itens.length, nos_passos_dela: nosPassosDela.length, fichas: ok.length, com_lista: ok.filter((f) => f.temLista).length, forte_sem_lista: semForte })
-  return ok
-}
+// Estante (etapa 4, 09/dez/2026): `_shared/motor/estante.ts` (regra A + B + C e esqueleto).
+export { INDICE_ESTANTE } from '../_shared/motor/estante.ts'
 type Log = (m: string, c?: Record<string, unknown>) => void
 
 const comTempo = <T>(p: Promise<T>, ms: number, reserva: T) =>
@@ -238,16 +196,22 @@ export async function decidirLoteV2(
     perfil, plano, filtros, alergiaDescricao: onboarding.allergy_description ?? null, memorias,
     fortesPermitidos: filtros.fortesPermitidos, ativosDoPlano: [...efetivo] as AtivoId[],
   }
-  // Paliativo da etapa 1: a estante marcada por ela entra na decisão — só para contas liberadas
-  // na chave do gravador único (no teste, só as fotos).
+  // Etapa 4 (09/dez/2026): contas da chave do gravador único montam a rotina a partir da
+  // estante inteira (`estante.ts`: regra A + B + C, esqueleto, tônico e olhos). As outras: só as
+  // fotos do lote, como antes (no teste, só as fotos).
   const forteSemLista: string[] = []
-  const daEstante = op.teste || !(await usaGravadorUnico(supabase, userId)) ? [] : await fichasDaEstante(supabase, userId, fichas, op.log, forteSemLista)
-  const decisao = decidirCasa(passosComAtivo(rotina, efetivo), [...fichas, ...daEstante], catalogo, filtros, ctx)
+  const comEstante = !op.teste && await usaGravadorUnico(supabase, userId)
+  const mesmoProduto = (c: { marca: string | null; nome: string | null }, f: FichaCasa) =>
+    sameBrand(norm(c.marca), norm(f.marca)) && sameName(norm(c.nome), norm(f.nome))
+  const daEstante = comEstante ? await carregarEstante(supabase, userId, fichas, op.log, forteSemLista, new Map(), mesmoProduto) : []
+  const decisao = comEstante
+    ? montarDaEstante(passosComAtivo(rotina, efetivo), [...fichas, ...daEstante], catalogo, filtros, { ...ctx, acneInflamada: acneInflamada(scan) })
+    : decidirCasa(passosComAtivo(rotina, efetivo), fichas, catalogo, filtros, ctx)
   op.log('DECISAO', {
     na_rotina: decisao.passos.filter((d) => d.casa).map((d) => `${d.periodo}:${d.passo.name}=${d.casa!.indice}`),
     fora: decisao.fora.map((x) => `${x.ficha.indice}:${x.motivo.tipo}`), conferencia: decisao.conferencia,
   })
-  return { idents, fichas, daEstante, forteSemLista, decisao, plano, ms: Date.now() - t0 }
+  return { idents, fichas, daEstante, forteSemLista, decisao, plano, comEstante, ms: Date.now() - t0 }
 }
 
 export async function processarLoteV2(
@@ -269,7 +233,7 @@ export async function processarLoteV2(
     if (e instanceof NenhumIdentificado) throw e // vai direto para o 'erro' do index
     throw new AntesDeGravar(String((e as Error)?.message ?? e))
   }
-  const { idents, fichas, daEstante, forteSemLista, decisao } = d
+  const { idents, fichas, daEstante, forteSemLista, decisao, comEstante } = d
 
   // ── 5. Grava ──
   const motivoDe = new Map(decisao.fora.map((x) => [x.ficha.indice, x.motivo]))
@@ -342,6 +306,17 @@ export async function processarLoteV2(
   const { error: eRes } = await supabase.from('rotina_lotes')
     .update({ resultado: { ...resultado, _medicao: { motor: 'v2', ms: Date.now() - t0, listas } } }).eq('id', loteId)
   if (eRes) throw new Error(`gravar resultado: ${eRes.message}`)
+
+  // Estante (etapa 4): o motivo de cada item da estante que ficou de fora; quem entrou fica sem.
+  if (comEstante) {
+    const motivoFora = new Map(decisao.fora.filter((x) => x.ficha.indice > INDICE_ESTANTE && x.ficha.colecaoId)
+      .map((x) => [x.ficha.colecaoId!, en ? (motivoEn(x.motivo.texto) ?? x.motivo.texto) : x.motivo.texto]))
+    for (const id of forteSemLista) motivoFora.set(id, en ? FORTE_SEM_LISTA.en : FORTE_SEM_LISTA.pt)
+    const dentro = new Set(decisao.passos.filter((x) => x.casa && x.casa.indice > INDICE_ESTANTE).map((x) => x.casa!.colecaoId))
+    for (const [id, m] of motivoFora) await supabase.from('colecao_produtos').update({ motivo_fora_rotina: m }).eq('id', id).eq('user_id', userId)
+    for (const id of dentro) if (id) await supabase.from('colecao_produtos').update({ motivo_fora_rotina: null }).eq('id', id).eq('user_id', userId)
+    await marcarPassosDela(supabase, userId, daEstante, log)
+  }
 
   const passos = passosDaMinhaRotina(decisao, (i) => colecao.get(i) ?? null)
   // Grava pela aplicar_rotina (no banco): proposta se a rotina mudou depois da base do lote.
