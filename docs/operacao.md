@@ -96,6 +96,29 @@ xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Releas
 
 `CoreDeviceError 1002` é inofensivo. `console.log` de Release aparece no Console do Mac (subsistema `com.facebook.react.log`).
 
+## Checklist da build 1.68 (só consertos)
+
+Preparada em 09/dez/2026, sem compilar. **Só começa com o OK do Felipe**, que ainda vai juntar mais coisas. A branch `release/1.68` tem só `version "1.68"` e `buildNumber "1"` no `app.json`.
+
+1. **Juntar.** Com o OK, juntar `release/1.68` no `newdesign3` e atualizar `~/Developer/niks-ai` (a única pasta que gera build). Conferir que o `newdesign3` local é igual ao do GitHub.
+2. **Projeto iOS.** `npm install`, `npx expo prebuild -p ios` (sem `--clean`) e `pod install` de dentro de `ios/`. Conferir a versão nos arquivos nativos (seção "Versão" acima):
+   - `CFBundleShortVersionString` 1.68 e `CFBundleVersion` 1 em `ios/NIKS/Info.plist`;
+   - `MARKETING_VERSION = 1.68` e `CURRENT_PROJECT_VERSION = 1` nos 6 blocos do `project.pbxproj` (app, NIKSShare, NIKSAction);
+   - `EXUpdatesRuntimeVersion` em `ios/NIKS/Supporting/Expo.plist`.
+3. **Antes de compilar.** `df -h /System/Volumes/Data`; `.env` com o token real do Mixpanel (não `placeholder`); `npx tsc --noEmit` limpo; testes do `lib/` e das funções passando (seção "Testes"). Conferir o código de saída de cada comando (sem `timeout`).
+4. **Compilar Release no simulador**, com `HERMES_CLI_PATH` na linha do `xcodebuild`, num simulador criado só para isso (apagar no fim). Log em arquivo.
+5. **Testar no simulador**, com uma conta de teste (mocks só no simulador; reiniciar o app depois):
+   - **Login:** entrar com e-mail; sair e entrar de novo. Sessão caída na aba Rotina leva ao login ou à tela "Não conseguimos carregar sua rotina", nunca a "Carregando…" sem fim.
+   - **Rotina carregando:** abre com a rotina; sem rede, cai na tela de erro e "Tentar novamente" volta a carregar.
+   - **Contador:** o número de cada passo vai de 1 ao total do contador; passo de outro dia ("Hoje não · Use só…") fica com o círculo vazio, também com a rotina concluída.
+   - **"Tenho em casa":** marcar um produto e vê-lo na estante como "tenho". Produto recomendado do catálogo escolhido num passo entra como "Quero comprar".
+   - **Scan de produto:** escanear um produto e ver o resultado.
+   - **Tipo de pele no cadastro:** a pergunta aparece em 2º, depois do sol, com a tela antiga; voltar leva à pergunta do sol; a resposta grava `users.tipo_pele`.
+   - **Proposta do lote:** com a rotina mudada depois das fotos, o resultado mostra "Usar a nova rotina" e "Manter a atual"; fechar no X e tocar em montar de novo reabre o resultado.
+6. **Archive e envio ao TestFlight** (seção "Archive e TestFlight"), com `<versão>` 1.68 e `<n>` 1. Conferir no archive a versão do app e de cada `PlugIns/*.appex`, `NSPrivacyTracking` em `false` e os `EXPO_PUBLIC_*` no bundle (sem imprimir o valor).
+7. **App Store Connect.** Criar a versão com o nome **"1.68"**, igual ao `app.json` (não "1.0.69"), e anexar a build 1.68 (1). Textos da versão: OK do Felipe.
+8. **Depois de aprovada.** `curl -s "https://itunes.apple.com/lookup?bundleId=br.com.niksai.app&country=br" | grep -o '"version":"[^"]*"'` deve mostrar "1.68". Registrar versão e data nos docs. Subir `grupos_config.versao_minima` só com decisão do Felipe.
+
 ## Quando o build falha
 
 | Sintoma | Causa e saída |
