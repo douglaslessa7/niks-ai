@@ -54,6 +54,7 @@ import {
 } from '../../../lib/minhaRotina';
 import SeletorPeriodo from '../../../components/rotina/SeletorPeriodo';
 import EscolherProdutoSheet, { preaquecerEscolherProduto } from '../../../components/rotina/EscolherProdutoSheet';
+import PropostaPendente from '../../../components/rotina/PropostaPendente';
 import StepIcon from '../../../components/rotina/StepIcon';
 import RotinaIdealSheet from '../../../components/rotina/RotinaIdealSheet';
 import RotinaTutorial, { type EscolhaIntro } from '../../../components/rotina/RotinaTutorial';
@@ -1243,6 +1244,8 @@ export default function Protocolo() {
 
         {/* ── Manhã / Noite ─────────────────────────────────────────────── */}
         <SeletorPeriodo valor={period} onChange={(v) => { setPeriod(v); setOpenStep(-1); }} style={{ marginTop: 18 }} />
+        {/* Proposta de rotina que ela ainda não decidiu (fechou o resultado do lote no X). */}
+        <PropostaPendente />
 
         {loadState === 'loading' || loadState === 'generating' ? (
           <View style={{ paddingTop: 64, alignItems: 'center', gap: 14 }}>

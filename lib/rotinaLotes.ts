@@ -134,6 +134,30 @@ export async function lotePendente(userId: string): Promise<Lote | null> {
   return (data as Lote | null) ?? null;
 }
 
+/** Proposta vale para retomar por até 7 dias (depois, a rotina dela já mudou demais). */
+const PROPOSTA_VALE_MS = 7 * 24 * 3600_000;
+
+/** O lote está com a proposta esperando a decisão dela ("Usar a nova rotina" / "Manter a atual")? */
+export function temPropostaAberta(l: Pick<Lote, 'rotina_status' | 'versao_id'> | null | undefined): boolean {
+  return l?.rotina_status === 'proposta' && !!l.versao_id;
+}
+
+/**
+ * A proposta que ela ainda não decidiu (fechou o resultado no X ou dispensou o aviso).
+ * Só o lote MAIS RECENTE conta: se um lote depois dele já mexeu na rotina, a proposta
+ * antiga não volta. Até 7 dias.
+ */
+export async function propostaPendente(userId: string): Promise<Lote | null> {
+  const { data } = await supabase
+    .from('rotina_lotes').select(CAMPOS)
+    .eq('user_id', userId).eq('status', 'pronto')
+    .order('criado_em', { ascending: false }).limit(1).maybeSingle();
+  const l = (data as Lote | null) ?? null;
+  if (!l || !temPropostaAberta(l)) return null;
+  if (Date.now() - new Date(l.criado_em).getTime() > PROPOSTA_VALE_MS) return null;
+  return l;
+}
+
 export class TetoDoDiaError extends Error {}
 
 /** Começa a montagem no servidor. Devolve o código do lote. `baseEm` (fila do pós-compra):
