@@ -6,6 +6,9 @@
 //     Montei com K dos seus N produtos" + "Ver" (ou "Não deu para montar sua rotina ·
 //     Tentar"). "Ver" abre o resultado / a tela de erro; deslizar para cima dispensa
 //     (marca como visto). A Minha rotina já foi trocada no servidor.
+//   · Lote que virou PROPOSTA (a rotina mudou depois da base dele): a rotina dela NÃO
+//     mudou. Título aprovado "Montamos uma nova rotina para você" e "Ver" abre o resultado,
+//     onde ela decide. A proposta sem decisão volta pelo cartão da Rotina (PropostaPendente).
 //   · Enquanto há lote processando, confere a cada 5 s; fora isso, ao abrir o app e ao
 //     voltar para ele.
 //   · Toque no PUSH do lote (`data.type === 'rotina_lote'`), com o app aberto, em
@@ -21,7 +24,7 @@ import { useUserId } from '../../lib/currentUser';
 import { haptics } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { invalidateCache } from '../../lib/cache';
-import { buscarLote, fotosDoLote, lotePendente, marcarVisto, type Lote } from '../../lib/rotinaLotes';
+import { buscarLote, fotosDoLote, lotePendente, marcarVisto, temPropostaAberta, type Lote } from '../../lib/rotinaLotes';
 import { usePalco } from '../../lib/palco';
 
 const INK = '#121212';
@@ -48,6 +51,7 @@ export default function AvisoLote() {
     if (l && ultimoStatus.current === 'processando' && l.status !== 'processando') {
       invalidateCache(`lotehoje:${userId}`);
       invalidateCache(`minharotina:${userId}`); // a rotina foi trocada no servidor
+      invalidateCache(`propostapendente:${userId}`);
     }
     ultimoStatus.current = l?.status ?? null;
     setLote(l);
@@ -115,6 +119,7 @@ export default function AvisoLote() {
 
   if (!lote || lote.status === 'processando') return null;
   const ok = lote.status === 'pronto';
+  const proposta = ok && temPropostaAberta(lote);
   const r = lote.resultado;
   const naRotina = r ? [...new Set([...r.rotina.am, ...r.rotina.pm].map((p) => p.produto_indice))] : [];
   const total = lote.caminhos.length;
@@ -142,9 +147,12 @@ export default function AvisoLote() {
             </View>
           )}
           <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-            <Text style={st.titulo}>{ok ? t('Sua rotina está pronta') : t('Não deu para montar sua rotina')}</Text>
+            <Text style={st.titulo}>{proposta ? t('Montamos uma nova rotina para você') : ok ? t('Sua rotina está pronta') : t('Não deu para montar sua rotina')}</Text>
             <Text style={st.sub}>
-              {ok
+              {proposta
+                // PROPOSTO (09/dez/2026), aguarda OK do Felipe.
+                ? t('Sua rotina atual não foi alterada.')
+                : ok
                 ? (naRotina.length ? t('Montei com {{usados}} dos seus {{total}} produtos.', { usados: naRotina.length, total }) : t('Veja o que achei dos seus produtos.'))
                 : t('Suas fotos estão guardadas.')}
             </Text>

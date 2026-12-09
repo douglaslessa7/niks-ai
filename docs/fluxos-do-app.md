@@ -67,6 +67,8 @@ Com o gravador único ([servidor](servidor-e-funcoes.md#gravador-único-da-minha
   - Título "Montamos uma nova rotina para você" (quando aplica direto, continua "Sua rotina está pronta"); texto "Montamos uma rotina com {{usados}} dos seus {{total}} produtos. Sua rotina atual não foi alterada."
   - Botões: "Usar a nova rotina" e "Manter a atual". "Manter a atual" registra a recusa e fecha; o X fecha sem decidir.
   - Erro ao aplicar: "Não deu certo. Tentar de novo". Textos do Felipe (09/dez).
+  - O aviso que desce do topo, quando o lote virou proposta, diz "Montamos uma nova rotina para você" e "Sua rotina atual não foi alterada." (subtítulo PROPOSTO), em vez de "Sua rotina está pronta".
+  - Proposta sem decisão (fechou no X ou dispensou o aviso): volta pelo cartão "Sua nova rotina está esperando" / "Veja e escolha se quer usar." (PROPOSTO) no topo da aba Rotina, enquanto for o lote mais recente e por até 7 dias. O "Montar minha rotina" do dia também reabre o resultado em vez do aviso de uma por dia. Branch `feat/proposta-retomar`.
 - "Tenho em casa", "Já comprei" e "Comprei de novo" gravam a marca dela (`marcado_em`). Produto que entra na estante sozinho, ao ser posto num passo, não grava.
 - Recomendado do catálogo posto num passo entra na estante como "Quero comprar" (antes virava "tenho" sozinho). Vira "tenho" quando ela toca "Já comprei". Se já estava na estante, fica com o status que tinha.
 - A fila do pós-compra manda a data das fotos. Se a rotina dela mudou depois disso, também vira proposta.

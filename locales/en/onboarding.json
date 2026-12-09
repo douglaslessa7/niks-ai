@@ -1932,5 +1932,8 @@
   "Usar a nova rotina": "Use the new routine",
   "Manter a atual": "Keep my current one",
   "Montamos uma nova rotina para você": "We built a new routine for you",
-  "Não deu certo. Tentar de novo": "That didn't work. Try again"
+  "Não deu certo. Tentar de novo": "That didn't work. Try again",
+  "Sua rotina atual não foi alterada.": "Your current routine hasn't changed.",
+  "Sua nova rotina está esperando": "Your new routine is waiting",
+  "Veja e escolha se quer usar.": "Take a look and decide if you want it."
 }
