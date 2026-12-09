@@ -12,6 +12,11 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 - Alarme volta em breve.
 - Chat de suporte no app ([servidor](servidor-e-funcoes.md#suporte-planejado)).
 - Rotina a partir da estante: [plano](plano-rotina-estante.md), aprovado em 09/dez/2026. Etapa 0 (`fix/consolidar-ar`) no `newdesign3`. Etapa 1 (`feat/rotina-gravador-unico`): migration e as três funções no ar em 09/dez, chave só com a conta interna em teste; build e `todas` depois.
+- **Obrigatório antes da etapa 4 do plano da estante: o produto dela tem prioridade no lote** (aprovado em 09/dez/2026). Hoje a `rotina_com_preservados` descarta o passo dela (`usuaria` ou `chat`) quando a rotina nova tem um passo de mesmo nome, sem olhar o produto; se o motor não usou o produto dela (não marcado, ou fora da decisão), ele some e pode entrar um do catálogo.
+  1. Mesmo nome: se o passo dela tem produto da estante com status `tenho` e o passo do motor não tem produto de casa, o passo novo fica com o produto dela.
+  2. Produto que ela pôs num passo dela conta como marcado (`marcado_em`) para o lote.
+  3. A trava continua valendo. Se o motor deixou o produto fora por segurança ou incompatibilidade, o passo dela fica, com o motivo visível, em vez de sumir.
+  4. Evento quando o lote mantiver o produto dela no lugar do motor.
 - **Pedido de produto: "Montar minha rotina com o que eu tenho" a qualquer momento**, com botão na aba Rotina e na Estante, não só depois da compra. Hoje a única entrada permanente é a 1ª opção da folha de início do chat ("Monte uma rotina para mim com os produtos que eu tenho em casa."), que só aparece numa conversa nova ("Conversas anteriores" → "Nova conversa"); a outra é o "Escanear meus produtos" do tutorial da Rotina, que some depois de respondido. O card da Rotina saiu em 10/out/2026. Sem deep link: `lote-camera` está em `SEM_LINK`. Texto e lugar do botão pedem OK do Felipe.
 
 ## Decisões de produto em aberto
