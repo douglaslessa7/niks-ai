@@ -2,6 +2,19 @@
 
 Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
+## Consolidação dos PRs #11 a #15 (09/dez/2026): não fazer merge sozinha
+
+- **Para as duas sessões: não fazer merge do #14 (nem dos #11, #12, #13 e #15) por conta própria.** O ar de hoje tem o código dos cinco e eles dependem uns dos outros (#15 sobre o #11; #13 sobre o #14 e com o #12 dentro). O merge no `newdesign3` é feito numa ordem só, por uma sessão, com OK do Felipe.
+- **No `newdesign3` há mudanças antigas que NÃO estão no ar.** Publicar qualquer função a partir do repo leva junto o que o repo tem a mais nela. Não publicar sem testar:
+  - Tradução para o inglês (estrutura de tradução, inglês desligado): termos em inglês no motor (`_shared/motor`: perfil, dores, detectar, conferência, produtos) e nos textos das funções.
+  - Estante com tenho, acabou e quero no chat (`niks-chat`, consultas da estante).
+  - Perfil incompleto conta como gestante no motor do scan e do lote (`analisar-produto`, `montar-rotina-com-produtos`); no lote, versão nova do prompt e do contexto.
+  - Produto de casa primeiro no plano de ativos (`generate-protocol`, `recomendar-produtos`: `plano.ts`, `produtos.ts`, `recomendar.ts`, `gerar.ts`).
+  - Texto novo da ferramenta de proposta do chat ("não chame no primeiro pedido") e remoção sem ingrediente (`approve-coach-protocol-change`, `niks-chat/proposta.ts`).
+  - `assinatura.ts` mais novo que o de 09/nov (`assinatura`, `comprovar-assinatura` e as funções que o levam).
+  - Registro de custo pelo formato novo (`analisar-produto`, `sos-espinha`).
+- Conferido em 09/dez/2026, arquivo por arquivo nas 11 funções publicadas desde 08/dez: nenhuma linha do ar fica fora do repo; o que difere é código do repo ainda não publicado (lista acima) e partes de PR que não foram para todas as funções (ex.: filtro de salicilato em `reacoes.ts` não está no `generate-protocol` nem no `recomendar-produtos`).
+
 ## Respondido pelo Felipe (01/dez/2026)
 
 - O push da cortesia de boas-vindas **foi enviado** às usuárias.
