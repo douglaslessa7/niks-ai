@@ -47,6 +47,17 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 - **Estante sem a marca dela:** hoje, 15.836 dos 20.905 itens "tenho" (1.963 de 2.284 contas) não têm a marca e ficam fora do paliativo do lote. 1.242 contas ficam só com as fotos do próximo lote. A marca vai se acumulando com a build nova; a confirmação da estante entra na etapa 5.
 - **Versão mínima 1.67** (`grupos_config.versao_minima`, linha 1; hoje `'1.66'`): subir quando a 1.67 estiver na loja. As builds antigas já gravam pela `aplicar_rotina` desde a etapa 1. Só as edições manuais diretas continuam.
 
+## Segurança (prioridade alta)
+
+- **A trava não revê a rotina quando o perfil muda.** O gatilho `minha_rotina_trava` só confere um passo quando ele é gravado (insert, ou update de produto, nome ou ingrediente). Se o perfil passa a gestante, amamentando, tentante, isotretinoína ou ganha uma alergia, os passos que já estão na Minha rotina ficam como estavam, sem aviso. Não há gatilho em `users` que refaça a conferência. Achado em 09/dez/2026 no teste do gravador único: um sérum de ácido salicílico continuaria na rotina de uma conta marcada como gestante (pela decisão de 16/nov, salicílico fica fora da gravidez).
+  - Tamanho em 09/dez/2026 (conta por baixo: só nome e ingrediente do passo e produto do catálogo, sem os scans): 36 contas e 49 passos que a trava barraria hoje, 32 deles sem aviso. São 6 contas com gravidez, tentativa ou amamentação declarada e 1 com isotretinoína; o resto entra pela regra de perfil incompleto.
+  - **Proposta (não implementada):**
+    1. Uma função `rever_rotina_por_perfil(uid)` com a mesma regra da trava (`perfil_seguranca`, `codigos_contraindicados`, `texto_contraindicado`, `seguro_gestante`). Passo contraindicado sai; passo cujo problema é só o produto fica, sem o produto. Grava pela `aplicar_rotina` (origem nova `perfil`), então a rotina anterior fica em `rotina_versoes` para voltar quando o perfil voltar.
+    2. Chamada por um gatilho `after update` em `users` quando o perfil fica mais restritivo (`pregnancy_status`, isotretinoína, alergia) e, com o mesmo critério, sobre a rotina ideal (`protocolos`) e o cache de `recomendacoes_produtos`.
+    3. Evento `rotina_revista_perfil` com a lista do que saiu e um aviso para ela no app (algo como "Por causa da gestação, tiramos X da sua rotina"). Texto pede OK do Felipe.
+    4. Passo que ela mesma escolheu (`usuaria`): decidir entre tirar ou só marcar com o aviso forte, como a trava já faz quando ela escolhe pelo app. CONFIRMAR COM FELIPE.
+    5. Uma passada única nas contas de hoje, com lista e OK antes, e backup.
+
 ## Técnico
 
 - `montar-rotina-com-produtos`, `approve-coach-protocol-change` e `niks-chat` foram publicadas em 09/dez/2026 como a versão que estava no ar mais o diff do PR #11 (gravador único), não a partir do `newdesign3`. O repo continua à frente do ar nessas três ([servidor-e-funcoes.md](servidor-e-funcoes.md#repo--ar)). O próximo deploy delas a partir do `newdesign3` leva junto o que ainda não foi publicado: tradução para inglês (etapa 3), estante separada em tenho, acabou e quero no chat, `rotina: 'ideal'` no contexto do lote e o `assinatura.ts` novo. Testar isso antes de publicar.
