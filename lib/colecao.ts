@@ -262,3 +262,31 @@ export async function setShelfPos(id: string, pos: ShelfPos | null): Promise<voi
   const { error } = await supabase.from('colecao_produtos').update({ estante: pos }).eq('id', id);
   if (error) console.warn('[estante] falha ao salvar posição', error.message);
 }
+
+// ── Editar produto da estante (item 7 da build 1.68) ─────────────────────────
+// Nome e marca são dela: a estante mostra o que ela escrever. A variante só entra com a
+// coluna no banco (pedido S5, `VARIANTE_NA_ESTANTE` em lib/correcaoProduto).
+export async function editarItemColecao(id: string, campos: { nome: string; marca: string | null; variante?: string | null }): Promise<void> {
+  const patch: Record<string, unknown> = { nome: campos.nome, marca: campos.marca };
+  if (campos.variante !== undefined) patch.variante = campos.variante;
+  const { error } = await supabase.from('colecao_produtos').update(patch).eq('id', id);
+  if (error) throw error;
+  // Update sob RLS pode não pegar nenhuma linha sem erro: relê.
+  const { data } = await supabase.from('colecao_produtos').select('nome').eq('id', id).maybeSingle();
+  if (data?.nome !== campos.nome) throw new Error('não gravou');
+}
+
+// "Trocar foto": o item passa a usar o scan novo (foto, recorte e nota). Sai do catálogo
+// (`produto_id` null), senão a estante continuaria mostrando o recorte do catálogo.
+export async function trocarFotoDoItem(id: string, scanId: string, compat: number | null): Promise<void> {
+  const { data: sc, error: e1 } = await supabase.from('product_scans').select('image_path').eq('id', scanId).maybeSingle();
+  if (e1 || !sc?.image_path) throw e1 ?? new Error('scan sem foto');
+  const { error } = await supabase.from('colecao_produtos').update({
+    origem: 'scan', product_scan_id: scanId, produto_id: null, imagem_url: sc.image_path,
+    recorte_path: null, recorte_status: 'pendente',
+    ...(typeof compat === 'number' ? { compatibilidade: Math.round(compat) } : {}),
+  }).eq('id', id);
+  if (error) throw error;
+  const { data } = await supabase.from('colecao_produtos').select('product_scan_id').eq('id', id).maybeSingle();
+  if (data?.product_scan_id !== scanId) throw new Error('não gravou');
+}

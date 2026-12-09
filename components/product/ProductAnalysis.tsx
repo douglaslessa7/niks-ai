@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, Image, Pressable, useWindowDimensions, Animated, StyleSheet,
   TouchableOpacity, ActivityIndicator,
@@ -93,9 +93,13 @@ type Props = {
   rotina?: { estado: 'livre' | 'fazendo' | 'feito'; onAdd: () => void };
   /** Produto de uma amiga: substitui a nota, que é pessoal de quem escaneou. */
   blocoCompatibilidade?: React.ReactNode;
+  /** Logo depois do scan (item 7): "É esse o produto?" (só com `onCorrigir`, pedido S4) e
+   *  "Analisar de novo" (análise nova, sem o cache da nota estável). */
+  identificacao?: { onCorrigir?: () => void; onAnalisarDeNovo?: () => void };
 };
 
-export default function ProductAnalysis({ blocoCompatibilidade, result: r, photoUri, cutoutUri, onClose, onRescan, rescanLabel = t('Escanear outro produto'), colecao, rotina }: Props) {
+export default function ProductAnalysis({ blocoCompatibilidade, result: r, photoUri, cutoutUri, onClose, onRescan, rescanLabel = t('Escanear outro produto'), colecao, rotina, identificacao }: Props) {
+  const [confirmado, setConfirmado] = useState(false);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const S = width / 393;
@@ -420,6 +424,23 @@ export default function ProductAnalysis({ blocoCompatibilidade, result: r, photo
                     {!!veredito && <Chip label={veredito.label} fg={veredito.fg} bg={veredito.bg} />}
                     {r.confianca === 'media' && <Chip label={t('Confiança média')} />}
                   </View>
+                  {/* Item 7 (textos PROPOSTO): confirmar o produto e pedir análise nova. */}
+                  {!!identificacao?.onCorrigir && !confirmado && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: s(8), marginTop: s(12) }}>
+                      <Text style={{ fontFamily: f7, fontSize: s(14), color: INK }}>{t('É esse o produto?')}</Text>
+                      <TouchableOpacity onPress={() => { haptics.select(); setConfirmado(true); }} hitSlop={8} accessibilityRole="button">
+                        <Text style={{ fontFamily: f7, fontSize: s(14), fontWeight: '600', color: '#E8468F' }}>{t('Sim')}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => { haptics.tap(); identificacao.onCorrigir?.(); }} hitSlop={8} accessibilityRole="button">
+                        <Text style={{ fontFamily: f7, fontSize: s(14), fontWeight: '600', color: '#E8468F' }}>{t('Não é esse')}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                  {!!identificacao?.onAnalisarDeNovo && (
+                    <TouchableOpacity onPress={() => { haptics.tap(); identificacao.onAnalisarDeNovo?.(); }} hitSlop={8} accessibilityRole="button" style={{ marginTop: s(10), alignSelf: 'flex-start' }}>
+                      <Text style={{ fontFamily: f7, fontSize: s(14), fontWeight: '600', color: '#E8468F' }}>{t('Analisar de novo')}</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
                 <View style={{ height: 1, backgroundColor: HAIRLINE, marginTop: s(15), marginBottom: s(15) }} />
               </>

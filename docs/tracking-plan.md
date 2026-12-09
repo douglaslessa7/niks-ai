@@ -202,6 +202,9 @@ Depois do "comprou" do Superwall, o portão (`lib/subscriptionGate.ts`) e o serv
 | `rotina_editada` | Edição da Minha rotina pela usuária | `tipo`: `reordenar` (`passos`) \| `remover_passo` \| `criar_passo` (`periodo`, `com_nome`, `dias`) \| `editar_passo` (`com_nome`, `dias`) \| `remover_produto` | `protocolo.tsx`, `components/rotina/PassoSheet.tsx` |
 | `rotina_produto_escolhido` | Produto escolhido para um passo | `origem`: `estante` \| `escaneado` \| `catalogo`, `aviso`: `nenhum` \| `leve` \| `forte`, `periodo`, `fonte`: `folha` \| `ver_todos` | `components/rotina/EscolherProdutoSheet.tsx`, `recomendacao-produtos.tsx` |
 | `lote_iniciado` | Abriu a câmera do "Montar minha rotina" | `origem`: `chat` \| `tutorial_rotina` \| `guia` | `lib/abrirMontarRotina.ts` |
+| `product_reanalise` | Pediu "Analisar de novo" ou corrigiu o produto no resultado do scan | `tipo`: `de_novo` \| `corrigido`, `catalogo` | `app/(scan)/product-result.tsx` |
+| `estante_produto_editado` | Salvou nome/marca no Editar produto | `variante` | `app/(app)/editar-produto.tsx` |
+| `estante_trocar_foto` | Tocou "Trocar foto (escanear de novo)" | — | `app/(app)/editar-produto.tsx` |
 | `lote_enviado` | Fotos enviadas e lote criado no servidor | `qtd_produtos`, `com_rotulo` | `app/(scan)/lote-revisao.tsx` |
 | `lote_concluido` | O app viu o lote pronto (1× por lote; só lotes que terminaram nas últimas 6 h) | `ms` (servidor: criado → concluído), `qtd_produtos`, `identificados`, `fora_da_rotina` | `lib/rotinaLotes.ts` (`buscarLote`, `lotePendente`) |
 | `lote_erro` | Falha no envio, teto do dia ou erro no servidor | `qtd_produtos`, `etapa`: `envio` \| `teto_do_dia` \| `servidor`, `ms?`, `motivo` (envio: começo da mensagem do erro), `fase` (aba Rotina: `upload` \| `iniciar_lote`), `origem`/`tentativa`/`repeticao_automatica` (pós-compra: a fila repete sozinha em 5 s e 20 s) | `lote-revisao.tsx`, `lib/rotinaLotes.ts`, `lib/filaProdutosCasa.ts` |

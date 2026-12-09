@@ -139,7 +139,7 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
   - Acompanhar até 10/dez: vigia automático volta a identificação para 0% se ela cair na reserva em mais de 20% dos scans, se somar mais de 10 s ao scan ou se aparecer erro novo de tela ligado ao scan em `erros_app`. Não republica versão.
   - O luna na análise do scan está a 100% desde 18:37 UTC (outra sessão) e levou 11–16 s nas primeiras análises, contra 4,4 s do `gpt-5.4-mini`. O scan ficou mais lento por isso, não pela identificação. CONFIRMAR COM FELIPE se mantém.
   - Voltar: `update ia_modelos_config set percentual = 0 where funcao = 'analisar-produto-identificar';` Voltar a função: publicar a pasta `analisar-produto_v54` do backup.
-- **Botão "Analisar de novo" no resultado do scan (build futura).** O servidor já aceita `novaAnalise: true` (análise nova de propósito, sem o cache da nota estável); nada no app manda hoje. Texto do botão: CONFIRMAR COM FELIPE.
+- **Botão "Analisar de novo" no resultado do scan**: na branch `feat/scan-confirmar-e-editar` (manda `novaAnalise: true`). Texto PROPOSTO, aguarda OK.
 - Apagar `motor-teste` (era temporária).
 - Cupom aposentado: desligar a campanha no Superwall, as funções e a tela.
 - Refeição aposentada: remover `analyze-food`, `food-camera` e `food-report` quando nenhuma versão em uso chamar.
