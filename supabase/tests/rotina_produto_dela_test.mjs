@@ -185,6 +185,18 @@ console.log('Hidratante (dela) × Hidratante Leve (motor)')
 }
 
 // ── Regras ─────────────────────────────────────────────────────────────────────
+console.log('passo de scan avulso conta como dela')
+{
+  const U = await conta()
+  const item = await estante(U, 'Creme escaneado')
+  const id = await dela(U, 'am', 1, 'Hidratante', 'scan_avulso', item)
+  await dela(U, 'pm', 1, 'Esfoliante', 'scan_avulso')
+  await lote(U, [...MANHA, motor('pm', 'Gel de Limpeza Suave'), motor('pm', 'Hidratante Leve')])
+  const am = await passos(U, 'am')
+  confere('com produto dela: fica no lugar do hidratante do motor', am[2]?.id === id && am[2]?.origem === 'scan_avulso', JSON.stringify(am.map((x) => x.nome)))
+  confere('sem passo equivalente: fica (antes era apagado pelo lote)', (await nomes(U, 'pm')).includes('Esfoliante'), JSON.stringify(await nomes(U, 'pm')))
+}
+
 console.log('séruns diferentes convivem')
 {
   const U = await conta()

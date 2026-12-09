@@ -63,13 +63,13 @@ const MAX_ESTANTE = 60
  * ingredientes da tabela quando houver (sem busca na internet aqui). Sem lista, o produto entra
  * pelos ativos do nome e da categoria, e NUNCA como ativo forte: o que traz forte sem lista fica
  * de fora (o id vai para `forteSemLista`). Os que já estão nas fotos do lote não se repetem.
- * Produto que ELA pôs num passo dela (`usuaria` ou `chat`) conta como marcado (09/dez/2026).
+ * Produto que ELA pôs num passo dela (`usuaria`, `chat` ou `scan_avulso`) conta como marcado (09/dez/2026).
  */
 export async function fichasDaEstante(
   supabase: any, userId: string, doLote: FichaCasa[], log: Log, forteSemLista: string[] = [],
 ): Promise<FichaCasa[]> {
   const { data: dela, error: eDela } = await supabase.from('minha_rotina_passos').select('colecao_item_id')
-    .eq('user_id', userId).in('origem', ['usuaria', 'chat']).not('colecao_item_id', 'is', null)
+    .eq('user_id', userId).in('origem', ['usuaria', 'chat', 'scan_avulso']).not('colecao_item_id', 'is', null)
   if (eDela) log('ESTANTE_PASSOS_DELA_ERRO', { erro: eDela.message })
   const nosPassosDela = [...new Set(((dela ?? []) as { colecao_item_id: string }[]).map((x) => x.colecao_item_id))]
     .filter((id) => /^[0-9a-f-]{36}$/i.test(id))

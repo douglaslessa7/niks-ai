@@ -2,7 +2,7 @@
 -- Só vale para as contas do gravador único (`usa_gravador_unico`): é onde a
 -- `rotina_com_preservados` roda (lote novo, lote antigo e compra).
 --
---   1. Passo dela (`usuaria` ou `chat`) com produto "tenho" + passo do motor equivalente →
+--   1. Passo dela (`usuaria`, `chat` ou `scan_avulso`: ela escaneou e pôs na rotina) com produto "tenho" + passo do motor equivalente →
 --      fica o passo dela, no lugar do do motor. Sem produto dela → fica o do motor.
 --   2. Equivalente = mesmo período e mesma categoria (`categoria_passo`: limpeza, demaquilante,
 --      tônico, hidratante, protetor, olhos) ou o mesmo nome. Sérum/tratamento só pelo mesmo nome:
@@ -83,7 +83,7 @@ begin
              exists (select 1 from public.colecao_produtos c
                       where c.id = m.colecao_item_id and c.user_id = p_uid and c.status = 'tenho') as produto_dela
         from public.minha_rotina_passos m
-       where m.user_id = p_uid and m.periodo = per and m.origem in ('usuaria', 'chat')
+       where m.user_id = p_uid and m.periodo = per and m.origem in ('usuaria', 'chat', 'scan_avulso')
        order by m.ordem
     loop
       -- O produto dela já está na lista nova: o passo do motor leva o produto.

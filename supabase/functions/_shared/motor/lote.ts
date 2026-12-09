@@ -26,10 +26,10 @@ function resumo(p: DecisaoPasso['principal']): ProdutoCatalogoResumo | null {
 }
 
 /** `resultado` do lote. `total` = quantos produtos ela fotografou (os não identificados não têm ficha). */
-/** Sem a lista de ingredientes, produto com ativo forte não entra (`fichasDaEstante`). Texto a aprovar. */
+/** Sem a lista de ingredientes, produto com ativo forte não entra (`fichasDaEstante`). Texto aprovado em 09/dez/2026. */
 export const FORTE_SEM_LISTA = {
-  pt: 'Não achamos a lista de ingredientes deste produto para conferir o ativo forte dele.',
-  en: "We couldn't find this product's ingredient list to check its strong active.",
+  pt: 'Não conseguimos conferir todos os ingredientes deste produto. Se ele tiver ácidos ou retinol, use só à noite e com protetor solar de dia.',
+  en: "We couldn't check all of this product's ingredients. If it has acids or retinol, use it only at night and wear sunscreen during the day.",
 }
 
 /**
