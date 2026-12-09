@@ -77,13 +77,14 @@ export interface FichaCasa {
 }
 
 // Ingredientes que costumam estar no máximo em 1% (o que vem DEPOIS deles está abaixo disso).
-const MARCADOR_1PCT = /^ (phenoxyethanol|fenoxietanol|parfum|fragrance|perfume|aroma|sodium benzoate|potassium sorbate|chlorphenesin|disodium edta|tetrasodium edta|benzyl alcohol|ethylhexylglycerin) $/
+// Em português (site brasileiro, 09/dez/2026) os mesmos conservantes e a fragrância.
+const MARCADOR_1PCT = /^ (phenoxyethanol|fenoxietanol|parfum|fragrance|perfume|aroma|fragrancia|sodium benzoate|benzoato de sodio|potassium sorbate|sorbato de potassio|chlorphenesin|clorfenesina|disodium edta|edta dissodico|edetato dissodico|tetrasodium edta|edta tetrassodico|edetato tetrassodico|benzyl alcohol|alcool benzilico|ethylhexylglycerin|etil-?hexilglicerina|etilexilglicerina) $/
 // Salicilatos que NÃO são ácido salicílico (filtros solares e fragrância).
 const NAO_SALICILICO = /(ethylhexyl|octyl|benzyl|methyl|trolamine|isoamyl|butyloctyl|homo) ?salicylat/
 const SALICILICO_FRACO = /(capryloyl salicylic|betaine salicylate|salicilato de betaina|\blha\b)/
 const VITC_PURA_ITEM = /^ (l-)?ascorbic acid $|^ acido (l-)?ascorbico $/
 const FRAGRANCIA = /^ (parfum|fragrance|perfume|aroma|fragrancia) $/
-const ALCOOL = /^ (alcohol denat\.?|alcohol|sd alcohol[^,]*|ethanol|alcool( etilico)?) $/
+const ALCOOL = /^ (alcohol denat\.?|alcohol|sd alcohol[^,]*|ethanol|alcool( etilico( (absoluto|hidratado|anidro))?| desnaturado)?|etanol) $/
 // Ativos que agem mesmo em concentração baixa (contam em qualquer posição da lista).
 const AGE_EM_POUCO: AtivoId[] = ['retinoide', 'salicilico', 'peroxido']
 
@@ -180,10 +181,12 @@ export function montarFicha(e: EntradaFicha): FichaCasa {
   let fragrancia = false
   let alcool = false
   if (inci) {
-    const marco = inci.findIndex((i) => MARCADOR_1PCT.test(norm(i)))
+    // "Parfum (Fragrance)", "Fragrância (Perfume)": o parêntese é só a tradução do nome.
+    const semParenteses = (s: string) => norm(s.replace(/\([^)]*\)/g, ' '))
+    const marco = inci.findIndex((i) => MARCADOR_1PCT.test(semParenteses(i)))
     const limite = marco >= 0 ? marco : 15
     inci.forEach((item, i) => {
-      const t = norm(item)
+      const t = semParenteses(item)
       const acima = i < limite
       if (FRAGRANCIA.test(t)) fragrancia = true
       if (acima && ALCOOL.test(t)) alcool = true

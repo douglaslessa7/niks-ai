@@ -10,7 +10,7 @@ const norm = (s: string) => ` ${s.toLowerCase().normalize('NFD').replace(/[̀-ͯ
 // Ordem importa só para o que vem antes no texto; todos os que casarem entram.
 const REGRAS: [AtivoId, RegExp][] = [
   // Bakuchiol é a alternativa segura ao retinol: "bakuchiol (alternativa ao retinol)" não é retinoide.
-  ['retinoide', /(retinol|retinal|retinaldeido|tretinoina|isotretinoina|retinoide|retinoid|retinil|retinyl|adapalen|tazaroten|trifaroten|hidroxipinacolona|hydroxypinacolone|granactive|\bhpr\b)/],
+  ['retinoide', /(retinol|retinal|retinaldeido|tretinoin|retinoide|retinoid|retinil|retinyl|adapalen|tazaroten|trifaroten|hidroxipinacolona|hydroxypinacolone|granactive|\bhpr\b)/],
   ['salicilico', /(salicil|salicyl|\bbha\b|betaidroxi|\blha\b|beta[- ]hidroxi|beta[- ]hydroxy)/],
   ['aha', /(glicolic|glycolic|mandelic|latic|lactic|lactico|\baha\b|alfa[- ]hidroxi|alpha[- ]hydroxy)/],
   ['pha', /(gluconolact|\bpha\b|lactobion|polihidroxi|polyhydroxy)/],
@@ -28,13 +28,15 @@ const REGRAS: [AtivoId, RegExp][] = [
 // Filtro solar e fragrância com "salicylate" no nome NÃO são ácido salicílico (09/dez/2026:
 // protetores com ethylhexyl salicylate eram barrados na gravidez). Betaine salicylate fica
 // (é um BHA). Aplicar sobre texto já normalizado (minúsculo, sem acento).
-const SALICILATO_DE_FILTRO = /\b(ethyl ?hexyl|octyl|homo|benzyl|methyl|butyl ?octyl|isoamyl|tridecyl|trolamine|isopropyl) ?salicylat\w*|\b(octisalat|homosalat|homossalat|octissalat)\w*|\bsalicilato de (etil[- ]?hexila|etilhexila|octila|benzila|metila|isoamila|trolamina)\b/g
+// Em português (lista de site brasileiro, 09/dez/2026): "salicilato de etil-hexila/etilexila/homomentila"
+// e a grafia meio traduzida "etilhexil salicilato".
+const SALICILATO_DE_FILTRO = /\b(ethyl ?hexyl|octyl|homo|benzyl|methyl|butyl ?octyl|isoamyl|tridecyl|trolamine|isopropyl) ?salicylat\w*|\b(etil[- ]?hexil|etilexil|octil|homomentil|benzil|metil) ?salicilat\w*|\b(octisalat|homosalat|homossalat|octissalat)\w*|\bsalicilato de (etil[- ]?hexila|etilhexila|etilexila|octila|benzila|metila|isoamila|trolamina|homomentila)\b/g
 export const semSalicilatoDeFiltro = (t: string) => t.replace(SALICILATO_DE_FILTRO, ' ')
 
 // Vitamina C: derivado (SAP, MAP, ascorbil glucosídeo, THD, etil ascórbico) não é forte;
 // "vitamina C" sem dizer qual conta como PURA (forte) — escolha conservadora.
 const VITC = /(vitamina c|vit\.? c\b|vitamin c|ascorb)/
-const VITC_DERIVADO = /(ascorbil|ascorbyl|fosfato|phosphate|glucosid|\bsap\b|\bmap\b|\bthd\b|tetrahexil|etil ascorb|ethyl ascorb|3-o-ethyl|estavel|derivad|stable|derivative)/
+const VITC_DERIVADO = /(ascorbil|ascorbyl|fosfato|phosphate|glucosid|glicosid|\bsap\b|\bmap\b|\bthd\b|tetra-?hexil|tetrahexyl|etil ascorb|ethyl ascorb|3-o-ethyl|3-o-etil|estavel|derivad|stable|derivative)/
 
 export function detectarAtivos(...textos: (string | null | undefined)[]): AtivoId[] {
   let t = semSalicilatoDeFiltro(norm(textos.filter(Boolean).join(' ')))
