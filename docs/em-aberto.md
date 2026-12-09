@@ -60,7 +60,8 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 ## Decisões de produto em aberto
 
 - **"Esqueceu sua senha?"** não tem ação no login.
-- **Aviso de versão nova** nunca apareceu porque a loja publica "1.0.67". Resolve-se quando a loja publicar "1.67", igual ao binário.
+- **Versão na loja (conferida em 09/dez/2026):** "1.0.68", pronta para distribuição e publicada em 02/dez/2026 (App Store Connect e `itunes.apple.com/lookup`). O rótulo é da App Store Connect. O app se identifica pelo binário: `app.json` `version` `"1.67"`, build `"5"` (`Constants.expoConfig.version` no Mixpanel `app_version`, no `erros_app.versao` e na comparação da versão mínima; `nativeBuildVersion` no `erros_app.build`). O binário é, muito provavelmente, a **1.67 (5)** (commit `16f2f1c`, archive `~/Developer/builds/NIKS-1.67-5.xcarchive` de 01/dez 17:58): é o último archive antes da publicação, e o da 1.68 (1) não foi enviado. CONFIRMAR COM FELIPE: o build ligado à 1.0.68 na App Store Connect é o "1.67 (5)". A 1.67 (5) tem o conserto do erro da Rotina ("undefined is not a function", `textoCru` e `textoDaDica`). Nada do newdesign3 depois de 01/dez está nela (gravador único, "Quero comprar", luna, nota estável).
+- **Aviso de versão nova** continua sem aparecer: a loja devolve "1.0.68" e o app instalado diz "1.67" (ou "1.66"), e a comparação lê 1.0.68 como mais antiga. Resolve-se quando o rótulo da App Store Connect for igual ao binário (ex.: "1.68" na próxima).
 - **Retomada do pós-compra**: o progresso vale 7 dias, mas o sinal de compra vale 24 h. Sem conta, pela leitura do código, o limite real é 24 h. Não testado.
 - **`pc-camera`** não está em `SEM_LINK` (`app/+native-intent.tsx`).
 - **Textos propostos**: aviso de troca de produtos (há registro de aprovação em 01/dez; o comentário no código não mudou e o texto não tem inglês), perguntas e demo do onboarding, que usa uma marca real.
@@ -89,7 +90,7 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
   - app: o item sai da lista "Da sua estante" na escolha de produto do passo;
   - missões: 73 contas ficam sem nenhum "tenho" e a missão de produto de casa volta a aparecer.
 - **Estante sem a marca dela:** hoje, 15.836 dos 20.905 itens "tenho" (1.963 de 2.284 contas) não têm a marca e ficam fora do paliativo do lote. 1.242 contas ficam só com as fotos do próximo lote. A marca vai se acumulando com a build nova; a confirmação da estante entra na etapa 5.
-- **Versão mínima 1.67** (`grupos_config.versao_minima`, linha 1; hoje `'1.66'`): subir quando a 1.67 estiver na loja. As builds antigas já gravam pela `aplicar_rotina` desde a etapa 1. Só as edições manuais diretas continuam.
+- **Versão mínima 1.67** (`grupos_config.versao_minima`, linha 1; hoje `'1.66'`): a 1.67 (5) já está na loja (como "1.0.68"). O app compara a própria versão (`"1.67"`) com esse valor, número a número (`versaoMenor` em `app/(app)/_layout.tsx`). Para exigir a versão da loja, o valor é `'1.67'`. Nunca `'1.0.68'` (não bloquearia ninguém) nem `'1.68'` (bloquearia também quem está na versão da loja). Alterar só com OK. As builds antigas já gravam pela `aplicar_rotina` desde a etapa 1. Só as edições manuais diretas continuam.
 
 ## Segurança (prioridade alta)
 
