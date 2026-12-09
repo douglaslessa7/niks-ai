@@ -113,6 +113,8 @@ const SCREEN_NAMES: Record<string, string> = {
   '/caminhada': 'Sua Caminhada',
   '/dica-do-dia': 'Dica do Dia',
   '/set-name': 'Definir Nome',
+  '/editar-perfil': 'Editar Perfil',
+  '/rotina-proposta': 'Proposta de Rotina',
   '/skin-result': 'Resultado de Pele',
   '/seus-grupos': 'Seus Grupos',
   '/grupo': 'Grupo',

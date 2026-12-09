@@ -75,6 +75,7 @@ const TELAS_DA_PILHA = [
   'set-name', 'skin-result', 'calendario', 'conquistas', 'alarme', 'progresso', 'dica-do-dia',
   'caminhada', 'seus-grupos', 'grupo', 'grupo-ranking', 'grupo-jornada', 'checkin', 'skincare',
   'skincare-sessao', 'revisao-denuncias', 'produto-amiga', 'checkin-detalhe', 'convidar-grupo',
+  'editar-perfil', 'rotina-proposta',
 ];
 // Rolagem horizontal ou grade que se arrasta de lado: voltar só pela borda esquerda.
 const SO_BORDA = new Set(['skin-result', 'calendario', 'conquistas', 'progresso', 'grupo-ranking', 'checkin-detalhe', 'alarme']);
@@ -195,7 +196,8 @@ function GlobalBottomBar() {
   // é o topo da aba Produtos.) "Seu nome" (set-name) abre pelo Perfil e o mantém ativo.
   const isActive = (route: string) => pathname === route || pathname.startsWith(`${route}/`)
     || (route === '/protocolo' && (pathname === '/alarme' || pathname === '/progresso'))
-    || (route === '/perfil' && pathname === '/set-name')
+    || (route === '/perfil' && (pathname === '/set-name' || pathname === '/editar-perfil'))
+    || (route === '/protocolo' && pathname === '/rotina-proposta')
     || (route === '/grupos' && ['/seus-grupos', '/grupo', '/grupo-ranking', '/grupo-jornada'].includes(pathname));
 
   const activeColor = isDark ? NAV_ACTIVE_DARK : NAV_ACTIVE;

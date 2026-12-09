@@ -370,6 +370,17 @@ export default function Perfil() {
         <Text style={styles.sectionTitle}>{t('Mudar o horário da minha rotina')}</Text>
         <HorariosRotina />
 
+        {/* ── Seu perfil de pele: todas as respostas do onboarding (editar-perfil) ── */}
+        <Text style={styles.sectionTitle}>{t('Seu perfil de pele')}</Text>
+        <Glass style={styles.card}>
+          <Row
+            icon={<Pencil {...ICON} />}
+            label={t('Editar perfil')}
+            sub={t('Gestação, tipo de pele, preocupações e mais')}
+            onPress={() => { haptics.tap(); router.push('/editar-perfil' as any); }}
+          />
+        </Glass>
+
         {!convidada && (
           <>
         {/* ── Assinatura ──────────────────────────────────────────────────── */}

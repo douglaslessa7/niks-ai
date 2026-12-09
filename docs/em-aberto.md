@@ -53,7 +53,7 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 - **Pedido de produto: "Montar minha rotina com o que eu tenho" a qualquer momento**, com botão na aba Rotina e na Estante, não só depois da compra. Hoje a única entrada permanente é a 1ª opção da folha de início do chat ("Monte uma rotina para mim com os produtos que eu tenho em casa."), que só aparece numa conversa nova ("Conversas anteriores" → "Nova conversa"); a outra é o "Escanear meus produtos" do tutorial da Rotina, que some depois de respondido. O card da Rotina saiu em 10/out/2026. Sem deep link: `lote-camera` está em `SEM_LINK`. Texto e lugar do botão pedem OK do Felipe.
 - **Próxima build — tipo de pele** (aprovado em 09/dez):
   - Pergunta "Tipo de pele" (Oleosa, Mista, Normal, Seca, Não sei) como a primeira da personalização depois do scan (`components/onboarding/personalizacao.ts`), com os textos da tela antiga, gravando `skin_type`. Código na branch `feat/pergunta-tipo-pele`, sem PR e sem merge. Antes da build: testar o onboarding no simulador até a compra e conferir `users.tipo_pele` gravado. O tipo declarado passa a valer no lugar do detectado (aviso "Feito pra outro tipo de pele", recomendação de produtos, etiquetas da rotina pronta): é o efeito desejado. A tela antiga `skin-type` continua órfã.
-  - As contas criadas de 16/nov até essa build ficam sem tipo declarado. Resolver com a tela "Editar perfil" (pedido de 8 usuárias), na mesma build.
+  - As contas criadas de 16/nov até essa build ficam sem tipo declarado. A tela "Editar perfil" (pedido de 8 usuárias) está na branch `feat/editar-perfil`, que junta esta. Falta um jeito de pedir a essas contas que declarem o tipo (aviso ou missão): CONFIRMAR COM FELIPE.
 
 ## Decisões de produto em aberto
 
