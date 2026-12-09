@@ -199,6 +199,7 @@ Depois do "comprou" do Superwall, o portão (`lib/subscriptionGate.ts`) e o serv
 | Evento | Quando dispara | Propriedades | Arquivo |
 |---|---|---|---|
 | `rotina_passo_marcado` | Passo marcado no checklist ou concluído no guia passo a passo (os dois ficam fora do caminho único do skincare desde as regras v2 — hoje pouco tráfego) | `periodo`, `posicao`, `fonte`: `checklist` \| `guia` | `app/(app)/(abas)/protocolo.tsx` |
+| `rotina_resumo_periodo` | Tocou Manhã ou Noite no "Seu dia" da aba Rotina | `periodo` | `app/(app)/(abas)/protocolo.tsx` |
 | `rotina_editada` | Edição da Minha rotina pela usuária | `tipo`: `reordenar` (`passos`) \| `remover_passo` \| `criar_passo` (`periodo`, `com_nome`, `dias`) \| `editar_passo` (`com_nome`, `dias`) \| `remover_produto` | `protocolo.tsx`, `components/rotina/PassoSheet.tsx` |
 | `rotina_produto_escolhido` | Produto escolhido para um passo | `origem`: `estante` \| `escaneado` \| `catalogo`, `aviso`: `nenhum` \| `leve` \| `forte`, `periodo`, `fonte`: `folha` \| `ver_todos` | `components/rotina/EscolherProdutoSheet.tsx`, `recomendacao-produtos.tsx` |
 | `lote_iniciado` | Abriu a câmera do "Montar minha rotina" | `origem`: `chat` \| `tutorial_rotina` \| `guia` | `lib/abrirMontarRotina.ts` |
