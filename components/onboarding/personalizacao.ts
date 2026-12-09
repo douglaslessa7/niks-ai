@@ -10,6 +10,10 @@ import { t } from '../../lib/i18n';
 // ficam em português, sempre.
 //
 // Valores gravados (no "Continuar"):
+//   tipo de pele → `skin_type` (os MESMOS valores da tela antiga `(onboarding)/skin-type.tsx`,
+//                  órfã desde o novo fluxo de 08/nov/2026; volta aqui em dez/2026). Vai para
+//                  `users.tipo_pele` e para a `analyze-skin`, que só respeita o declarado com
+//                  Oleosa/Mista/Normal/Seca ("Não sei" = critério só pela foto)
 //   tempo no sol → `sun_exposure` (os MESMOS valores da tela antiga `sun-exposure.tsx`)
 //   ácidos       → `frequency` ('Iniciante — …' | 'Intermediário — …': a regra que a
 //                  generate-protocol já tem — iniciante = introdução mais gradual)
@@ -24,7 +28,7 @@ import { t } from '../../lib/i18n';
 //   água         → `hydration` (os MESMOS valores da tela antiga `hydration.tsx`); com ela
 //                  respondida, a rotina começa a ser gerada (`lib/onboardingPrefetch.ts`).
 
-export type PerguntaId = 'tempoSol' | 'acidos' | 'maquiagem' | 'gravidez' | 'isotretinoina' | 'alergia' | 'alergiaQual' | 'protetor' | 'orcamento' | 'agua';
+export type PerguntaId = 'tipoPele' | 'tempoSol' | 'acidos' | 'maquiagem' | 'gravidez' | 'isotretinoina' | 'alergia' | 'alergiaQual' | 'protetor' | 'orcamento' | 'agua';
 type ComOpcoes = Exclude<PerguntaId, 'alergiaQual'>;
 
 // Enquadramento (`ObChoiceScreen`): título no topo e as opções CENTRALIZADAS entre ele e o
@@ -39,13 +43,26 @@ export type Pergunta = { titulo: string; subtitulo?: string; opcoes: ObChoice<st
 // Isotretinoína logo depois da gravidez e orçamento por último (1.63, motor da rotina v2).
 // A água SAIU (16/nov/2026, pedido do produto): `hydration` chega vazio à IA. A definição em
 // PERGUNTAS fica, sem uso, caso volte.
-export const ORDEM: ComOpcoes[] = ['tempoSol', 'protetor', 'acidos', 'maquiagem', 'gravidez', 'isotretinoina', 'alergia', 'orcamento'];
+// O tipo de pele volta como PRIMEIRA pergunta (dez/2026): é sobre a pele, como o scan logo antes.
+export const ORDEM: ComOpcoes[] = ['tipoPele', 'tempoSol', 'protetor', 'acidos', 'maquiagem', 'gravidez', 'isotretinoina', 'alergia', 'orcamento'];
 // Numeração do funil v2 (17 a 23): só as 7 perguntas de antes. As novas ficam FORA da
 // numeração (passo 0) até o funil ser renumerado — senão colidiriam com os passos 24 e 25.
 export const ORDEM_FUNIL: ComOpcoes[] = ['tempoSol', 'protetor', 'acidos', 'maquiagem', 'gravidez', 'alergia', 'agua'];
 export const PRIMEIRA = ORDEM[0];
 
 export const PERGUNTAS: Record<ComOpcoes, Pergunta> = {
+  // Título e frases da tela antiga `(onboarding)/skin-type.tsx`.
+  tipoPele: {
+    titulo: t('Como você descreveria sua pele?'),
+    campo: 'skin_type',
+    opcoes: [
+      { label: t('Oleosa'), sub: t('Brilha durante o dia'), value: 'Oleosa' },
+      { label: t('Mista'), sub: t('Oleosa na zona T'), value: 'Mista' },
+      { label: t('Normal'), sub: t('Equilibrada'), value: 'Normal' },
+      { label: t('Seca'), sub: t('Repuxa e descama'), value: 'Seca' },
+      { label: t('Não sei'), sub: t('Vamos descobrir juntos'), value: 'Não sei' },
+    ],
+  },
   tempoSol: {
     titulo: t('Quanto tempo você fica exposta ao sol por dia?'),
     campo: 'sun_exposure',

@@ -6,6 +6,7 @@ Só a decisão que vale hoje, com a data e o motivo. Quando uma for revertida, t
 
 | Data | Decisão | Motivo |
 |---|---|---|
+| 09/dez/2026 | A pergunta "Tipo de pele" volta ao onboarding como a primeira da personalização depois do scan | Saiu sem querer no novo fluxo de 08/nov (commit `6aac4a5`): desde ~16/nov nenhuma conta nova declarava o tipo, e a análise de rosto só estabiliza o tipo com o declarado (teste de 09/dez: troca entre análises de 30% para 0%) |
 | 09/dez/2026 | A rotina passa a ser montada a partir da estante ("Tenho" e fotos do pós-compra), com um só gravador. A rotina ideal sai da tela. O esqueleto (o que entra, período, ordem, dias) é 100% código; a IA só escreve os textos. A primeira rotina da compra é aplicada direto, com "Montamos com X dos seus Y produtos" e "Ficaram de fora". Começa pelas etapas 0 e 1 do [plano](plano-rotina-estante.md) | Análise de 09/dez: rotina que não usa os produtos de casa, sobrescritas e nota instável |
 | 08/dez/2026 | Scan de produto: o motor decide a segurança nos dois sentidos. Alerta de gravidez, isotretinoína, barreira ou vermelhidão sem base no motor vira "pode usar" 80 | A IA de reserva dava "evitaria" sem base (06/dez: niacinamida 10% para tentante recebeu 35) |
 | 08/dez/2026 | Recorte do scan de produto sempre da foto nova, sem reaproveitar o de um scan anterior | Quem escaneava de novo continuava vendo o recorte antigo |
