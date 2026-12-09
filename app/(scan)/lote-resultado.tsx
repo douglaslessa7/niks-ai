@@ -213,7 +213,7 @@ export default function LoteResultado() {
       <ScrollView contentContainerStyle={{ paddingTop: 54, paddingBottom: proposta ? 180 : 124 }} showsVerticalScrollIndicator={false}>
         <View style={{ height: 44 }} />
         <View style={{ marginTop: 12, paddingHorizontal: 20, gap: 6 }}>
-          <Text style={st.titulo}>{totalNaRotina ? t('Sua rotina está pronta') : t('Não deu para montar uma rotina')}</Text>
+          <Text style={st.titulo}>{totalNaRotina ? (naoMudou ? t('Montamos uma nova rotina para você') : t('Sua rotina está pronta')) : t('Não deu para montar uma rotina')}</Text>
           <Text style={st.sub}>
             {totalNaRotina && naoMudou
               ? t('Montamos uma rotina com {{usados}} dos seus {{total}} produtos. Sua rotina atual não foi alterada.', { usados: totalNaRotina, total })

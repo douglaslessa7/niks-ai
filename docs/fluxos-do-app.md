@@ -64,10 +64,11 @@ Com o gravador único ([servidor](servidor-e-funcoes.md#gravador-único-da-minha
 - O motor decide também com o que ela marcou "Tenho" na estante (toque dela ou foto de lote), não só com as fotos do lote.
 - O que ela criou ou pediu no chat fica na rotina.
 - Se ela mudou a rotina enquanto o lote montava, a montada vira proposta (só na build nova; a antiga aplica direto).
-  - A tela do resultado diz "Montamos uma rotina com {{usados}} dos seus {{total}} produtos. Sua rotina atual não foi alterada.".
+  - Título "Montamos uma nova rotina para você" (quando aplica direto, continua "Sua rotina está pronta"); texto "Montamos uma rotina com {{usados}} dos seus {{total}} produtos. Sua rotina atual não foi alterada."
   - Botões: "Usar a nova rotina" e "Manter a atual". "Manter a atual" registra a recusa e fecha; o X fecha sem decidir.
   - Erro ao aplicar: "Não deu certo. Tentar de novo". Textos do Felipe (09/dez).
 - "Tenho em casa", "Já comprei" e "Comprei de novo" gravam a marca dela (`marcado_em`). Produto que entra na estante sozinho, ao ser posto num passo, não grava.
+- Recomendado do catálogo posto num passo entra na estante como "Quero comprar" (antes virava "tenho" sozinho). Vira "tenho" quando ela toca "Já comprei". Se já estava na estante, fica com o status que tinha.
 - A fila do pós-compra manda a data das fotos. Se a rotina dela mudou depois disso, também vira proposta.
 - Sem rotina ainda, aplica direto.
 - A tela do lote lista só os produtos fotografados. Os da estante entram na Minha rotina sem aparecer ali.

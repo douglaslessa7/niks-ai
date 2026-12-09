@@ -1931,5 +1931,6 @@
   "Montamos uma rotina com {{usados}} dos seus {{total}} produtos. Sua rotina atual não foi alterada.": "We built a routine with {{usados}} of your {{total}} products. Your current routine hasn't changed.",
   "Usar a nova rotina": "Use the new routine",
   "Manter a atual": "Keep my current one",
+  "Montamos uma nova rotina para você": "We built a new routine for you",
   "Não deu certo. Tentar de novo": "That didn't work. Try again"
 }

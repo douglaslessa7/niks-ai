@@ -216,7 +216,10 @@ export async function paraEstante(userId: string, ref: RefProduto): Promise<stri
     const { data: p, error } = await supabase.from('produtos').select('id, nome, marca, categoria, imagem_url').eq('id', ref.id).maybeSingle();
     if (error || !p) throw error ?? new Error('produto não encontrado');
     const ja = await findInColecao(userId, { produtoId: p.id, nome: p.nome, marca: p.marca });
-    const id = ja ?? await addToColecao(userId, { origem: 'catalogo', produtoId: p.id, nome: p.nome, marca: p.marca, categoria: p.categoria, imagemUrl: p.imagem_url });
+    // Recomendado do catálogo posto num passo: ela ainda não tem. Entra como "Quero comprar" até ela
+    // marcar "Já comprei" (09/dez/2026; antes virava "tenho" sozinho). Se já estava na estante, fica
+    // com o status que tinha.
+    const id = ja ?? await addToColecao(userId, { origem: 'catalogo', produtoId: p.id, nome: p.nome, marca: p.marca, categoria: p.categoria, imagemUrl: p.imagem_url, status: 'quero_comprar' });
     if (!id) throw new Error('não entrou na estante');
     return id;
   }

@@ -1844,7 +1844,8 @@ export default function Protocolo() {
           setEscolherPasso(null);
           const produto: ProdutoDoPasso = {
             origem: prod.ref.origem, id: prod.ref.id, marca: prod.marca, nome: prod.nome,
-            imagemUrl: prod.img, recorteUrl: prod.cut ? prod.img : null, status: 'tenho',
+            // Recomendado do catálogo entra na estante como "Quero comprar" (lib/minhaRotina.paraEstante).
+            imagemUrl: prod.img, recorteUrl: prod.cut ? prod.img : null, status: prod.ref.origem === 'catalogo' ? 'quero_comprar' : 'tenho',
             catalogoId: prod.ref.origem === 'catalogo' ? prod.ref.id : null,
           };
           mudarMinha((m) => m && {

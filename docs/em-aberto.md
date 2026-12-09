@@ -22,7 +22,16 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 - **Textos propostos**: aviso de troca de produtos (há registro de aprovação em 01/dez; o comentário no código não mudou e o texto não tem inglês), perguntas e demo do onboarding, que usa uma marca real.
 - **SOS espinha** sem revisão médica dos prazos. Números ("200 mil", "237.887"), depoimentos e fotos: confirmar fonte e autorização.
 - **Funções do repo não publicadas**: publicar ou manter a diferença documentada.
-- **Lote que vira proposta:** o título da tela continua "Sua rotina está pronta". Trocar? CONFIRMAR COM FELIPE.
+- **"Tenho" que veio do catálogo posto num passo** (bug corrigido no #11; os dados ainda não foram mexidos). Em 09/dez, entre os 1.719 itens do catálogo com "tenho":
+  - 898 (567 contas) nasceram na estante no mesmo instante, até 2 min, em que entraram num passo: é o caminho do bug;
+  - 242 entraram num passo depois;
+  - 579 estão só na estante: provavelmente "Tenho em casa".
+
+  Proposta de correção, aguardando OK:
+  1. backup dos 898 (id e status);
+  2. `update colecao_produtos set status = 'quero_comprar' where id in (<lista>)`, só pela lista de ids, sem filtro amplo, e só os que continuam `tenho` sem `marcado_em`.
+
+  Efeito: o passo mostra o selo "Quero comprar" e ela volta com "Já comprei". Os outros dois grupos ficam como estão.
 - **Estante sem a marca dela:** hoje, 15.836 dos 20.905 itens "tenho" (1.963 de 2.284 contas) não têm a marca e ficam fora do paliativo do lote. 1.242 contas ficam só com as fotos do próximo lote. A marca vai se acumulando com a build nova; a confirmação da estante entra na etapa 5.
 - **Versão mínima 1.67** (`grupos_config.versao_minima`, linha 1; hoje `'1.66'`): subir quando a 1.67 estiver na loja. As builds antigas já gravam pela `aplicar_rotina` desde a etapa 1. Só as edições manuais diretas continuam.
 

@@ -177,6 +177,8 @@ type NewItem = {
   categoria?: string | null;
   compat?: number | null;
   imagemUrl?: string | null; // URL pública (catálogo) ou path em product-scans (scan)
+  /** Sem status = "tenho" (o padrão da coluna). Recomendado posto num passo entra como "quero_comprar". */
+  status?: ColecaoStatus;
 };
 
 // "Tenho em casa": adiciona (ou devolve o que já estava) e já pede o recorte.
@@ -208,6 +210,7 @@ export async function addToColecao(userId: string, it: NewItem, opts: { marcado?
       categoria: it.categoria ?? null,
       compatibilidade: typeof it.compat === 'number' ? Math.round(it.compat) : null,
       imagem_url: imagemUrl,
+      ...(it.status ? { status: it.status } : {}),
       ...(opts.marcado ? { marcado_em: new Date().toISOString() } : {}),
     })
     .select('id')
