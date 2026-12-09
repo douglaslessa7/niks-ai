@@ -54,6 +54,7 @@ import {
 } from '../../../lib/minhaRotina';
 import SeletorPeriodo from '../../../components/rotina/SeletorPeriodo';
 import EscolherProdutoSheet, { preaquecerEscolherProduto } from '../../../components/rotina/EscolherProdutoSheet';
+import MontarComOQueTenho from '../../../components/rotina/MontarComOQueTenho';
 import StepIcon from '../../../components/rotina/StepIcon';
 import RotinaIdealSheet from '../../../components/rotina/RotinaIdealSheet';
 import RotinaTutorial, { type EscolhaIntro } from '../../../components/rotina/RotinaTutorial';
@@ -1466,9 +1467,9 @@ export default function Protocolo() {
               >
                 <Text style={{ fontSize: 17, fontWeight: '500', letterSpacing: -0.3, color: PINK_TEXT }}>{t('Editar rotina')}</Text>
               </TouchableOpacity>}
-              {/* Scan em lote "Montar minha rotina com meus produtos": entrada permanente
-                  abaixo da lista (a intro da Fase 7 é a primeira; quem escolheu "Fazer
-                  isso depois" vê o card no topo em vez deste link). */}
+              {/* "Refazer minha rotina" (item 2 da build 1.68): entrada permanente abaixo da
+                  lista — pela estante (proposta) ou pelo lote com fotos. */}
+              {!editando && <MontarComOQueTenho onde="rotina" />}
               {/* Card da rotina ideal — réplica do Claude Design (NiksIdealFlo 53n/53o, card
                   "simples"): encostado à direita (sai 24 além da borda), abre a folha no toque.
                   Margens do design (102 / -24 da tela) descontando o padding da lista (14 / 18). */}
