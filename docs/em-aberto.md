@@ -1,6 +1,6 @@
 # Em aberto
 
-Atualizado em 01/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
+Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
 ## Respondido pelo Felipe (01/dez/2026)
 
@@ -11,6 +11,7 @@ Atualizado em 01/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
 - Alarme volta em breve.
 - Chat de suporte no app ([servidor](servidor-e-funcoes.md#suporte-planejado)).
+- Rotina a partir da estante: [plano](plano-rotina-estante.md), aprovado em 09/dez/2026. Etapas 0 e 1 em andamento.
 
 ## Decisões de produto em aberto
 
@@ -30,7 +31,11 @@ Atualizado em 01/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 - Trazer a migration `20261025120000` (`create_suporte`) para o repo.
 - Primeira build na pasta oficial: preparar o `ios/` ([operacao.md](operacao.md#branch-e-pastas)) e depois apagar as worktrees antigas.
 - `.claude/settings.json` local tem permissões com ids de contas: não enviar ao GitHub sem limpar.
-- Anthropic: contas 1 e 2 sem crédito; a promoção da conta 3 acaba em 24/dez/2026.
+- **Anthropic: desde 07/dez/2026 nenhuma conta atende.** Contas 1 e 2 sem crédito, conta 3 no limite do ciclo. Chat, scan e SOS no `gpt-5.4-mini`, e o scan sem lista de ingredientes. A conta 1 renova no dia 17; a promoção da conta 3 acaba em 24/dez/2026.
+- Registrar a migration `20261231160000` (lote antigo, já no banco desde 08/dez) com `migration repair`, sem reaplicar. Aguarda OK.
+- Usuárias que ficaram sem rotina da noite pelo lote antigo antes de 08/dez (18, segundo a migration): reparadas? CONFIRMAR COM FELIPE. Em 09/dez, na Minha rotina: 1 com manhã sem noite, 12 com noite sem manhã.
+- `aplicar_lote_rotina` tem EXECUTE para `anon` no banco; a migration dá só a `authenticated` e `service_role`. Sem efeito prático (`auth.uid()` nulo), mas fora do padrão.
+- Mixpanel: a service account passou a ser só de ingestão (a JQL dá 403), e `scripts/relatorio-uso.py` parou. Quem mudou: CONFIRMAR COM FELIPE.
 - `montar-rotina-com-produtos` e `analisar-produto` no ar sem "perfil incompleto conta como gestante". No que é gravado, os gatilhos do banco cobrem; o veredito exibido pelo scan, não.
 - A geração sob demanda da aba Rotina não usa `comTravaDaRotina`.
 - Travas da convidada são só de interface, menos criar grupo.

@@ -27,6 +27,7 @@ App de skincare para iPhone. Ela tira uma foto do rosto, recebe uma análise da 
 | Sentry | [docs/sentry.md](docs/sentry.md) |
 | Mapa do RevenueCat | [docs/revenuecat-legado.md](docs/revenuecat-legado.md) |
 | Pendências do pós-compra | [docs/pendencias-pos-compra-v2.md](docs/pendencias-pos-compra-v2.md) |
+| Plano da rotina a partir da estante (etapas e situação) | [docs/plano-rotina-estante.md](docs/plano-rotina-estante.md) |
 | Relatórios e handoffs antigos, README anterior | [docs/historico/](docs/historico/README.md) |
 
 Antes de mexer em banco, build ou deploy, leia a seção correspondente de `docs/operacao.md`. Regras para quem usa Claude Code: [CLAUDE.md](CLAUDE.md).
