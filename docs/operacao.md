@@ -98,7 +98,7 @@ xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Releas
 
 ## Checklist da build 1.68 (só consertos)
 
-Preparada em 09/dez/2026, sem compilar. **Só começa com o OK do Felipe**, que ainda vai juntar mais coisas. A branch `release/1.68` tem só `version "1.68"` e `buildNumber "1"` no `app.json`.
+Preparada em 09/dez/2026, sem compilar. **Só começa com o OK do Felipe**, que ainda vai juntar mais coisas. Conteúdo em 09/dez: os consertos da PR #30, a tela da proposta do lote e, também como consertos (decisão do Felipe em 09/dez), a pergunta "Tipo de pele" no cadastro e o recomendado do catálogo entrando na estante como "Quero comprar". Consertos novos (ex.: os que vierem da análise do Mixpanel) entram antes do OK. A branch `release/1.68` tem só `version "1.68"` e `buildNumber "1"` no `app.json`.
 
 1. **Juntar.** Com o OK, juntar `release/1.68` no `newdesign3` e atualizar `~/Developer/niks-ai` (a única pasta que gera build). Conferir que o `newdesign3` local é igual ao do GitHub.
 2. **Projeto iOS.** `npm install`, `npx expo prebuild -p ios` (sem `--clean`) e `pod install` de dentro de `ios/`. Conferir a versão nos arquivos nativos (seção "Versão" acima):
