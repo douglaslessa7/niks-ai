@@ -10,7 +10,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 | Função | Versão | JWT | Repo × ar | O que faz |
 |---|---|---|---|---|
-| `analisar-produto` | 56 | não | difere | Analisa um produto escaneado |
+| `analisar-produto` | 58 | não | difere | Analisa um produto escaneado |
 | `analise-rapida` | 16 | sim | igual | Análise leve antes da compra |
 | `analyze-food` | 44 | não | difere | Refeição (aposentada) |
 | `analyze-skin` | 62 | não | difere | Análise completa do onboarding, depois da compra |
@@ -27,14 +27,14 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `convite` | 11 | não | igual | Redireciona links antigos de convite |
 | `delete-account` | 23 | sim | igual | Apaga conta e arquivos |
 | `extrair-imagem-produto` | 25 | não | difere | Foto e título a partir de um link |
-| `generate-protocol` | 66 | sim | difere | Gera a rotina ideal |
+| `generate-protocol` | 69 | sim | difere | Gera a rotina ideal |
 | `generate-skin-preview` | 31 | sim | igual | Preview de pele; o app atual não chama (builds antigas) |
 | `grupos` | 26 | não | igual | Tudo dos grupos, moderação e `convidada_status` |
-| `identificar-produto-casa` | 3 | sim | igual | Identifica produto de casa no pós-compra |
-| `montar-rotina-com-produtos` | 39 | não | difere | Monta a rotina com os produtos dela |
+| `identificar-produto-casa` | 4 | sim | igual | Identifica produto de casa no pós-compra |
+| `montar-rotina-com-produtos` | 40 | não | difere | Monta a rotina com os produtos dela |
 | `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
 | `niks-chat` | 78 | não | difere | Chat |
-| `recomendar-produtos` | 45 | não | difere | Produtos por passo da rotina |
+| `recomendar-produtos` | 46 | não | difere | Produtos por passo da rotina |
 | `recortar-catalogo` | 21 | não | igual | Recorta fotos do catálogo |
 | `recortar-produto` | 30 | não | difere | Recorta foto de produto sob demanda |
 | `revenuecat-webhook` | 30 | não | igual | Webhook do RevenueCat (reserva legada) |
@@ -50,6 +50,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 São 16 com diferença, contando a `motor-teste`. Conferido arquivo por arquivo em 09/dez/2026, contra todo o histórico do git: **nada no ar está à frente do repo**. Os três consertos que só existiam no ar (conferência de segurança do `analisar-produto`, recorte sem reuso, lote antigo que completa o período vazio) entraram pelo `fix/consolidar-ar`. Toda diferença que sobra é código do repo ainda não publicado. As principais:
 
+- Detector em português (09/dez/2026, 20:05 a 20:13 UTC): `analisar-produto` v58 (v57 + português), `montar-rotina-com-produtos` v40 (v39 + português), `recomendar-produtos` v46, `identificar-produto-casa` v4 e `generate-protocol` v69 (cada uma + português + filtro de salicilato de filtro solar, que não tinham). A v67 e a v68 do `generate-protocol` saíram sem a checagem de login do gateway (cerca de 2 minutos; nenhuma chamada de IA no período); a v69 é o mesmo pacote com ela ligada.
 - `montar-rotina-com-produtos` v38 (09/dez/2026, 18:05 UTC) = v37 + o diff do PR #12 (segurança no lote: gravidez e isotretinoína antes do remédio, remédio nunca "pode usar", isotretinoína com retinoide ou peróxido em aviso forte, salicilato de filtro não é salicílico). Volta para a v37 em `~/Developer/niks-ai-backups/2026-12-09_seguranca_lote/`.
 - `montar-rotina-com-produtos` e `analisar-produto`: sem "perfil incompleto conta como gestante", sem termos em inglês no perfil, e o lote leva uma versão antiga do prompt e do contexto.
 - `generate-protocol` e `recomendar-produtos`: sem a parte do motor que põe o produto de casa primeiro.
