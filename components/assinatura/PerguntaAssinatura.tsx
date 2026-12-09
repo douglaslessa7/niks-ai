@@ -1,6 +1,7 @@
 // Pergunta antes de trazer uma assinatura do Apple ID para esta conta (09/nov/2026, regra em
 // `lib/regraCompra.ts`): a compra só muda de dona se ela confirmar. "Usar nesta conta" faz o
-// mesmo que "Restaurar compra" (origem `restaurar`); "Agora não" mostra o paywall normal.
+// mesmo que "Restaurar compra" (origem `restaurar`); "Agora não" volta para a tela anterior
+// ou, sem tela atrás, abre o login (`paywall-soft`, 1.68).
 // Textos aprovados em 09/nov/2026.
 import { Text, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';

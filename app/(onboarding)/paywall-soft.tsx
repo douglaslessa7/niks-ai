@@ -484,12 +484,16 @@ export default function PaywallSoft() {
     setPergunta(false);
     await confirmarESeguir('restored');
   };
-  // 1.64 (2): "Agora não" volta para a pergunta. Antes chamava o paywall, que o Superwall não
-  // mostra para quem já assina no Apple ID (`userIsSubscribed`) — ela caía em "Não conseguimos
-  // carregar agora", sem saída. Com a assinatura ativa, o caminho é usá-la nesta conta.
+  // "Agora não" (1.68, decisão de 09/dez/2026): o paywall não serve aqui — o Superwall não o
+  // mostra para quem já assina no Apple ID (`userIsSubscribed`), e ela caía em "Não conseguimos
+  // carregar agora", sem saída (por isso, de 1.64 (2) a 1.67, o botão só vibrava e ela tocava
+  // até 12 vezes). Agora: volta para a tela anterior; sem tela atrás (veio do app, por
+  // `replace`), abre o login, para ela entrar na conta dona da assinatura.
   const recusarAssinatura = () => {
-    track('assinatura_pergunta_recusou');
-    haptics.warning();
+    const destino = router.canGoBack() ? 'voltar' : 'login';
+    track('assinatura_pergunta_recusou', { destino });
+    if (destino === 'voltar') router.back();
+    else router.push('/(onboarding)/login' as any);
   };
 
   const tentarDeNovo = () => {

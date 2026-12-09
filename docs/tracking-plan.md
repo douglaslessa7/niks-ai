@@ -147,7 +147,7 @@ Todos os eventos desta tabela, exceto os de cupom e de pergunta, saem de `lib/mi
 | `transaction_failed` | Compra falhou | `erro` (até 200 caracteres), `codigo` (`TransactionError` do SuperwallKit 4.14: 0 = pendente/aprovação, 1 = falha da StoreKit), `erro_detalhe` (motivo real, via `patches/expo-superwall+1.0.9.patch`; só na build com o patch) + paywall |
 | `purchase_restored` | Restauração | `fonte: 'superwall'`, `restore_type` + paywall |
 | `coupon_viewed` | Tela do cupom aberta (`promo-cupom.tsx`, 1× por montagem) | — |
-| `assinatura_pergunta_vista` / `_usou` / `_recusou` | Pergunta "Você já tem uma assinatura" (`paywall-soft.tsx`) | `com_sessao`, `outra_conta` |
+| `assinatura_pergunta_vista` / `_usou` / `_recusou` | Pergunta "Você já tem uma assinatura" (`paywall-soft.tsx`). 1.68+: "Agora não" volta para a tela anterior ou, sem ela, abre o login | `vista`: `com_sessao`, `outra_conta`; `recusou` (1.68+): `destino`: `voltar` \| `login` |
 | `coupon_button_tapped` / `coupon_applied` / `coupon_rejected` / `coupon_error` | Cupom (`paywall-soft.tsx`, `promo-cupom.tsx`) | `codigo`, `motivo`, `status` |
 
 > **Compra paga = `purchase_completed` com `com_trial = false`.** Numa compra com trial, o SuperwallKit manda `transactionComplete` (type `FREE_TRIAL_START`) e em seguida `freeTrialStart` (conferido em `ios/Pods/SuperwallKit/.../TransactionManager.swift`, `trackTransactionDidSucceed`): a mesma compra gera `purchase_completed { com_trial: true }` e `trial_started`. ⚠️ No StoreKit 2 o SDK marca `FREE_TRIAL_START` para QUALQUER oferta de introdução (`transaction.offer != nil`), não só teste grátis.

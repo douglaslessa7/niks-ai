@@ -117,6 +117,7 @@ Preparada em 09/dez/2026, sem compilar. **Só começa com o OK do Felipe**, que 
    - **Proposta do lote:** com a rotina mudada depois das fotos, o resultado mostra "Usar a nova rotina" e "Manter a atual"; fechar no X e tocar em montar de novo reabre o resultado.
    - **Fotos do lote sem rede:** no "Pronto, montar minha rotina", cortar a rede no simulador durante o envio e voltar em até 2 s: o lote sobe sem a mensagem "Não deu para montar sua rotina". Com a rede cortada por mais tempo, a mensagem aparece depois das 3 tentativas.
    - **Carta e skincare:** com uma carta abrindo sozinha na home, tocar em "Iniciar skincare" logo em seguida: a carta fica, sem a tela "em folha"; depois de fechar a carta, o botão abre o skincare.
+   - **"Agora não" na pergunta da assinatura** (Apple ID do simulador com assinatura de sandbox de outra conta): vindo da rotina pronta, volta para ela; vindo do app (sem tela atrás), abre o login.
    - **Nível no modo pontos:** com uma conta de teste perto de subir de nível, concluir o skincare: `nivel_subiu` chega com `origem: skincare`.
 6. **Archive e envio ao TestFlight** (seção "Archive e TestFlight"), com `<versão>` 1.68 e `<n>` 1. Conferir no archive a versão do app e de cada `PlugIns/*.appex`, `NSPrivacyTracking` em `false` e os `EXPO_PUBLIC_*` no bundle (sem imprimir o valor).
 7. **App Store Connect.** Criar a versão com o nome **"1.68"**, igual ao `app.json` (não "1.0.69"), e anexar a build 1.68 (1). Textos da versão: OK do Felipe.
