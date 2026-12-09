@@ -76,3 +76,7 @@ Todo clicável chama `haptics.*` de `lib/haptics.ts` na primeira linha. Nunca `e
 ## Android
 
 Tudo atrás de `Platform.OS === 'android'`. Teclado com `keyboardDidShow/Hide`, `paddingBottom = altura + insets.bottom`.
+
+## Operação e scripts
+
+- `supabase db query` pode devolver um JSON de erro da API (502 do Cloudflare) em vez das linhas. Script que age sozinho (vigia, rollback) tem de exigir a chave esperada na resposta e tratar o resto como leitura que falhou; senão o erro vira disparo (09/dez/2026: a lista do gravador único foi esvaziada por isso).
