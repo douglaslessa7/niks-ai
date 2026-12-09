@@ -126,3 +126,45 @@ Deno.test('aviso positivo de gravidez fica', () => {
   const r = conferirResultado(base({ produto: { nome: 'Sérum', ativos_detectados: ['Niacinamida 5%'] }, avisos: ['Niacinamida é segura na gravidez, mas confirme com seu obstetra.'] }), ctx({ pregnancy_status: 'pregnant' })).result
   assertEquals([r.veredito, r.avisos.length], ['pode_usar', 1])
 })
+
+// Filtro solar e remédio de receita (09/dez/2026, regras do PR #12 levadas ao scan).
+Deno.test('gestante + protetor com ethylhexyl salicylate e homosalate → não bloqueia', () => {
+  const r = conferirResultado(base({ produto: { nome: 'Sunscreen FPS 50', ativos_detectados: ['Ethylhexyl Salicylate', 'Homosalate', 'Octisalate'] } }), ctx({ pregnancy_status: 'pregnant' })).result
+  assertEquals(r.veredito, 'pode_usar')
+})
+Deno.test('gestante + ácido salicílico de verdade → evitaria', () => {
+  const r = conferirResultado(base({ produto: { nome: 'BHA Liquid', ativos_detectados: ['Salicylic Acid 2%', 'Ethylhexyl Salicylate'] } }), ctx({ pregnancy_status: 'pregnant' })).result
+  assertEquals(r.veredito, 'evitaria')
+})
+Deno.test('gestante + Vitacid só pelo nome → evitaria, aviso de obstetra', () => {
+  const r = conferirResultado(base({ produto: { nome: 'Vitacid Gel 0,025%', ativos_detectados: [] } }), ctx({ pregnancy_status: 'pregnant' })).result
+  assertEquals([r.veredito, r.compatibilidade <= 35, /retinoide/.test(r.resumo), /obstetra/.test(r.avisos[0])], ['evitaria', true, true, true])
+})
+Deno.test('gestante + hidroquinona → evitaria', () => {
+  const r = conferirResultado(base({ produto: { nome: 'Clareador Hidroquinona 4%', ativos_detectados: [] } }), ctx({ pregnancy_status: 'pregnant' })).result
+  assertEquals([r.veredito, /hidroquinona/.test(r.resumo)], ['evitaria', true])
+})
+Deno.test('isotretinoína + Epiduo pelo nome → evitaria', () => {
+  const r = conferirResultado(base({ produto: { nome: 'Epiduo Gel', ativos_detectados: [] } }), ctx({ isotretinoina: true })).result
+  assertEquals([r.veredito, /isotretino/.test(r.resumo)], ['evitaria', true])
+})
+Deno.test('isotretinoína + hidroquinona (não é retinoide nem peróxido) → não vira evitaria pelo remédio', () => {
+  const c = conferirResultado(base({ produto: { nome: 'Hidroquinona 4%', ativos_detectados: [] } }), ctx({ isotretinoina: true }))
+  assertEquals([c.result.veredito, c.mudancas.some((m) => m.startsWith('remedio:'))], ['com_ressalva', false])
+})
+Deno.test('remédio sem contraindicação: pode_usar 90 → com_ressalva com a orientação do dermatologista', () => {
+  const r = conferirResultado(base({ produto: { nome: 'Differin Gel', ativos_detectados: ['Adapaleno 0,1%'] }, compatibilidade: 90, decisao_rotina: { tipo: 'manter_rotina' } }), ctx()).result
+  assertEquals([r.veredito, r.ressalvas.map((x: any) => x.codigo), r.compatibilidade], ['com_ressalva', ['medicamento'], 66])
+})
+Deno.test('remédio: IA dá evitaria por gravidez sem base (perfil não gestante) → nunca pode_usar', () => {
+  const r = conferirResultado(base({ produto: { nome: 'Differin Gel', ativos_detectados: ['Adapaleno 0,1%'] }, veredito: 'evitaria', compatibilidade: 30, avisos: ['Evite na gravidez, fale com seu obstetra.'] }), ctx()).result
+  assertEquals(r.veredito !== 'pode_usar', true)
+})
+Deno.test('Pró-Adapaleno (cosmético) não é remédio', () => {
+  const c = conferirResultado(base({ produto: { nome: 'Creamy Pró-Adapaleno', ativos_detectados: [] }, decisao_rotina: { tipo: 'manter_rotina' } }), ctx())
+  assertEquals([c.result.veredito, c.result.ressalvas.length], ['pode_usar', 0])
+})
+Deno.test('remédio em inglês: ressalva traduzida', () => {
+  const r = conferirResultado(base({ produto: { nome: 'Differin Gel', ativos_detectados: [] }, decisao_rotina: { tipo: 'manter_rotina' } }), ctx(), 'en').result
+  assertEquals(r.ressalvas[0].texto, 'Use it as your dermatologist prescribed.')
+})

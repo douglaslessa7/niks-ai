@@ -9,6 +9,9 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@0.131.0'
 import { contasDisponiveis, marcarProblema, problemaDaConta } from '../_shared/anthropic-contas.ts'
 import { chaveProduto, conferirLista, escolherLinha, origemLegivel, tipoDaFonte, type LinhaTabela } from '../_shared/ingredientes.ts'
+import { buscarComReserva, chamarBuscaOpenAI, custoBusca, exigirJsonBusca, type RespostaBusca } from './busca_reserva.ts'
+import { lerConfigModelo } from '../_shared/modelo-novo.ts'
+import { identificarReserva, lerIdentOpenAI, MINI_IDENT } from './identificar_reserva.ts'
 
 // deno-lint-ignore no-explicit-any
 type Supabase = any
@@ -27,7 +30,7 @@ const PRECO_GPT = { i: 0.75, o: 4.5 }
 const POR_BUSCA = 0.01
 const TEMPO_IDENTIFICAR_MS = 6000
 
-export interface Identificacao { marca: string | null; nome: string | null; tem_lista: boolean; ms: number }
+export interface Identificacao { marca: string | null; nome: string | null; tem_lista: boolean; ms: number; modelo?: string }
 export interface ListaAchada { linha: LinhaTabela; correspondencia: 'exata' | 'provavel'; chave: string }
 
 const IDENT = `Você identifica produtos de skincare pela foto. Leia a marca e o nome do produto como estão na embalagem (sem tamanho/volume). Diga também se alguma foto mostra a lista de ingredientes (INCI/composição) completa e legível. Responda só no formato pedido.`
@@ -47,7 +50,7 @@ const SCHEMA_TRANSC = {
     lista_completa: { type: 'boolean' },
   },
 }
-const BUSCA = `Você encontra a lista COMPLETA de ingredientes (INCI) de um produto de skincare vendido no Brasil.
+export const BUSCA = `Você encontra a lista COMPLETA de ingredientes (INCI) de um produto de skincare vendido no Brasil.
 - Faça 1 busca. Depois LEIA (web_fetch) a página mais confiável dos resultados e copie a lista de lá; os trechos da busca não bastam. Leia no máximo 2 páginas.
 - Ordem de preferência: site oficial da marca no Brasil; site oficial global; bases de INCI (incidecoder.com, skinsort.com, cosdna.com). Loja só se não houver outra.
 - Só aceite a lista do MESMO produto: mesmo nome, mesma variação (FPS, cor, %). Produto parecido ou outro da linha → encontrado = false.
@@ -106,8 +109,23 @@ const imgBloco = (img: Imagem) => ({ type: 'image', source: { type: 'base64', me
 const textoDe = (msg: any) => (msg?.content ?? []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('')
 const jsonDe = (t: string) => { try { return JSON.parse(t) } catch { const m = t.match(/\{[\s\S]*\}/); try { return m ? JSON.parse(m[0]) : null } catch { return null } } }
 
-/** 1) Haiku identifica o produto (≈ 2–3 s). Falha ou demora → null (scan segue sem lista). */
-export async function identificar(supabase: Supabase, userId: string, imagens: Imagem[], funcaoCusto: string): Promise<Identificacao | null> {
+/**
+ * 1) Haiku identifica o produto (≈ 2–3 s). Falha ou demora → null (scan segue sem lista).
+ * `reserva` (09/dez/2026, só o scan): Haiku sem resposta → gpt-6-luna para quem cai no percentual
+ * da linha `reserva` de `ia_modelos_config`, com o gpt-5.4-mini de reserva do luna. Fora do
+ * percentual, como antes (null). A identificação é a chave da nota estável e da lista de ingredientes.
+ */
+export async function identificar(
+  supabase: Supabase, userId: string, imagens: Imagem[], funcaoCusto: string, reserva?: string,
+): Promise<Identificacao | null> {
+  const doHaiku = await identificarHaiku(supabase, userId, imagens, funcaoCusto)
+  if (doHaiku.ident) return { ...doHaiku.ident, modelo: HAIKU }
+  if (!reserva) return null
+  return identificarReserva(await lerConfigModelo(reserva), `u:${userId}`, (modelo, signal, motivo) =>
+    identificarOpenAI(supabase, userId, imagens, funcaoCusto, modelo, signal, [doHaiku.motivo, motivo].filter(Boolean).join(' | ') || null))
+}
+
+async function identificarHaiku(supabase: Supabase, userId: string, imagens: Imagem[], funcaoCusto: string): Promise<{ ident: Identificacao | null; motivo: string | null }> {
   const t0 = Date.now()
   try {
     const r = await comConta(supabase, async (c) => ({
@@ -118,17 +136,74 @@ export async function identificar(supabase: Supabase, userId: string, imagens: I
         system: IDENT, messages: [{ role: 'user', content: [...imagens.slice(0, 2).map(imgBloco), { type: 'text', text: 'Identifique o produto.' }] }],
       } as any, { timeout: TEMPO_IDENTIFICAR_MS }) as any,
     }))
-    if (!r.ok) return null
+    if (!r.ok) return { ident: null, motivo: `haiku: ${r.motivo ?? 'sem conta'}` }
     const { c, msg } = r.valor
     const ms = Date.now() - t0
     EdgeRuntime.waitUntil(registrar(supabase, funcaoCusto, userId, HAIKU, msg.usage, ms, c.conta))
     const s = jsonDe(textoDe(msg))
-    if (!s) return null
-    return { marca: s.marca ?? null, nome: s.nome ?? null, tem_lista: !!s.tem_lista_ingredientes, ms }
+    if (!s) return { ident: null, motivo: 'haiku: json ilegível' }
+    return { ident: { marca: s.marca ?? null, nome: s.nome ?? null, tem_lista: !!s.tem_lista_ingredientes, ms }, motivo: null }
   } catch (e) {
     console.error('ingredientes: identificar', (e as Error)?.message ?? e)
-    return null
+    return { ident: null, motivo: `haiku: ${String((e as Error)?.message ?? e).slice(0, 120)}` }
   }
+}
+
+// ── Reserva da identificação do scan (09/dez/2026): gpt-6-luna → gpt-5.4-mini ─────────────
+// Preço por milhão (o mesmo de _shared/ia-custos.ts; esta pasta não leva aquele arquivo em todas
+// as funções que usam este módulo).
+const PRECO_OPENAI_IDENT: Record<string, { i: number; o: number }> = {
+  'gpt-5.4-mini': { i: 0.75, o: 4.5 },
+  'gpt-6-luna': { i: 0.10, o: 0.50 },
+}
+const IDENT_JSON = `${IDENT} Responda em JSON: {"marca": string|null, "nome": string|null, "tem_lista_ingredientes": boolean}.`
+
+
+async function identificarOpenAI(
+  supabase: Supabase, userId: string, imagens: Imagem[], funcaoCusto: string, modelo: string, signal: AbortSignal, motivo: string | null,
+): Promise<Identificacao> {
+  const t0 = Date.now()
+  let uso: any = null
+  try {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Deno.env.get('OPENAI_API_KEY') ?? ''}` },
+      body: JSON.stringify({
+        model: modelo,
+        max_completion_tokens: 1000,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: IDENT_JSON },
+          { role: 'user', content: [
+            ...imagens.slice(0, 2).map((img) => ({ type: 'image_url', image_url: { url: `data:${img.mimeType || 'image/jpeg'};base64,${img.base64}` } })),
+            { type: 'text', text: 'Identifique o produto.' },
+          ] },
+        ],
+      }),
+      signal,
+    })
+    const data = await res.json().catch(() => null)
+    uso = data?.usage ?? null
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${JSON.stringify(data?.error ?? data).slice(0, 200)}`)
+    return { ...lerIdentOpenAI(data?.choices?.[0]?.message?.content ?? '', Date.now() - t0), modelo }
+  } finally {
+    // Sem await: o custo nunca atrasa o scan (CLAUDE.md, regra 10).
+    EdgeRuntime.waitUntil(registrarOpenAI(supabase, funcaoCusto, userId, modelo, uso, Date.now() - t0, motivo))
+  }
+}
+
+async function registrarOpenAI(supabase: Supabase, funcao: string, userId: string, modelo: string, us: any, ms: number, motivo: string | null) {
+  try {
+    const p = PRECO_OPENAI_IDENT[modelo] ?? PRECO_OPENAI_IDENT[MINI_IDENT]
+    const input = us?.prompt_tokens ?? 0
+    const output = us?.completion_tokens ?? 0
+    await supabase.from('ia_custos').insert({
+      funcao, user_id: userId, provedor: 'openai', modelo, esforco: null,
+      input_tokens: input, cache_write_tokens: 0, cache_read_tokens: 0, output_tokens: output,
+      custo_usd: Number(((input * p.i + output * p.o) / 1e6).toFixed(6)), duracao_ms: ms,
+      fallback_motivo: motivo, uso_estimado: us == null,
+    })
+  } catch (e) { console.error('ingredientes: custo (openai)', e) }
 }
 
 /** 2) Procura a lista na tabela (só status 'ok'), pela chave ou pelo nome mais parecido da mesma marca. */
@@ -136,11 +211,13 @@ export async function procurarNaTabela(supabase: Supabase, marca: string | null,
   const k = chaveProduto(marca, nome)
   if (!marca || !nome || !k.marca_norm || !k.nome_norm) return { achada: null, temLinha: true, ...k }
   const { data, error } = await supabase.from('produtos_ingredientes')
-    .select('chave, marca, nome, nome_norm, nomes_alternativos, inci, fonte, fonte_url, confianca, status, versao_na_fonte, nome_na_fonte:conferencias->>nome_na_fonte')
+    .select('chave, marca, nome, nome_norm, nomes_alternativos, inci, fonte, fonte_url, confianca, status, versao_na_fonte, buscado_em, nome_na_fonte:conferencias->>nome_na_fonte')
     .eq('marca_norm', k.marca_norm).limit(400)
   if (error) { console.error('ingredientes: tabela', error.message); return { achada: null, temLinha: true, ...k } }
   const linhas = (data ?? []) as LinhaTabela[]
-  const temLinha = linhas.some((l) => l.chave === k.chave)
+  // Linha "buscando" liberada (busca sem IA) ou parada há mais de 1 h volta para a fila (09/dez/2026).
+  const parada = (l: any) => l.status === 'buscando' && (!l.buscado_em || Date.parse(l.buscado_em) < Date.now() - 3_600_000)
+  const temLinha = linhas.some((l) => l.chave === k.chave && !parada(l))
   const ok = linhas.filter((l) => l.status === 'ok' && Array.isArray(l.inci) && l.inci.length >= 5)
   const e = escolherLinha(nome, ok, k.chave)
   return { achada: e ? { ...e, chave: k.chave } : null, temLinha, ...k }
@@ -223,11 +300,15 @@ export async function buscarNaInternet(supabase: Supabase, userId: string, marca
       system: BUSCA, messages: [{ role: 'user', content: `Produto: ${marca} — ${nome}` }],
     } as any) as any,
   }))
-  if (!r.ok) return null
+  if (!r.ok) return buscarPelaReserva(supabase, userId, marca, nome, funcaoCusto, `haiku: ${r.motivo}`)
   const { c, msg } = r.valor
   await registrar(supabase, funcaoCusto, userId, HAIKU, msg.usage, Date.now() - t0, c.conta)
   const urlsLidas = (msg.content ?? []).filter((b: any) => b.type === 'web_fetch_tool_result' && b.content?.type === 'web_fetch_result').map((b: any) => b.content.url)
-  const s = jsonDe(textoDe(msg))
+  return resultadoDaBusca(marca, nome, jsonDe(textoDe(msg)), urlsLidas, t0)
+}
+
+/** Resposta da busca (Haiku ou reserva) → o que vai para a tabela, com a conferência do código. */
+export function resultadoDaBusca(marca: string, nome: string, s: any, urlsLidas: string[], t0: number) {
   if (!s?.encontrado || !Array.isArray(s.inci) || !s.inci.length) return { inci: null, fonte: null, fonte_url: null, passou: false, conferencias: { observacao: s?.observacao ?? null }, ms: Date.now() - t0 }
   const { passou, conferencias } = conferirLista({ marca, nome, ...s }, urlsLidas, [])
   return {
@@ -235,6 +316,53 @@ export async function buscarNaInternet(supabase: Supabase, userId: string, marca
     concentracoes: s.concentracoes ?? [], passou, conferencias: { ...conferencias, passou, nome_na_fonte: s.nome_na_fonte ?? null, observacao: s.observacao ?? null },
     ms: Date.now() - t0,
   }
+}
+
+/**
+ * Reserva da busca (09/dez/2026): luna → mini com a busca web da OpenAI, pela linha `ingredientes-busca`
+ * de `ia_modelos_config` e dentro do teto em dólar do dia (`reserva_busca_liberada`).
+ * 'sem_ia' = nenhuma IA chamada (fora do percentual, teto, sem chave): a reserva do dia é devolvida.
+ * null = a IA foi chamada e falhou: conta no teto e a linha volta para a fila em 1 h.
+ */
+async function buscarPelaReserva(supabase: Supabase, userId: string, marca: string, nome: string, funcaoCusto: string, motivoHaiku: string) {
+  const chaveApi = Deno.env.get('OPENAI_API_KEY')
+  const cfg = await lerConfigModelo('ingredientes-busca')
+  if (!cfg || !chaveApi) return 'sem_ia' as const
+  const { data: liberada, error } = await supabase.rpc('reserva_busca_liberada')
+  if (error || liberada !== true) return 'sem_ia' as const
+  const t0 = Date.now()
+  try {
+    const v = await buscarComReserva(cfg, `p:${chaveProduto(marca, nome).chave}`, async (modelo, signal, motivo) => {
+      let resp: RespostaBusca | null = null
+      try {
+        resp = await chamarBuscaOpenAI(modelo, BUSCA, `Produto: ${marca} — ${nome}`, signal, chaveApi)
+        return { r: resp, s: exigirJsonBusca(resp) }
+      } catch (e) {
+        resp = resp ?? (e as { resposta?: RespostaBusca })?.resposta ?? null
+        throw e
+      } finally {
+        // Sem await: o custo nunca atrasa (CLAUDE.md, regra 10).
+        EdgeRuntime.waitUntil(registrarBusca(supabase, funcaoCusto, userId, modelo, resp, Date.now() - t0, [motivoHaiku, motivo].filter(Boolean).join(' | ') || null))
+      }
+    })
+    if (!v) return 'sem_ia' as const
+    const res = resultadoDaBusca(marca, nome, v.s, v.r.urls, t0)
+    return { ...res, conferencias: { ...res.conferencias, busca_modelo: v.r.modelo } }
+  } catch (e) {
+    console.error('ingredientes: busca (reserva)', (e as Error)?.message ?? e)
+    return null
+  }
+}
+
+async function registrarBusca(supabase: Supabase, funcao: string, userId: string, modelo: string, r: RespostaBusca | null, ms: number, motivo: string | null) {
+  try {
+    await supabase.from('ia_custos').insert({
+      funcao, user_id: userId, provedor: 'openai', modelo, esforco: null,
+      input_tokens: r?.uso?.input ?? 0, cache_write_tokens: 0, cache_read_tokens: 0, output_tokens: r?.uso?.output ?? 0,
+      custo_usd: Number(custoBusca(modelo, r?.uso ?? null, r?.chamadas ?? 0).toFixed(6)), duracao_ms: ms,
+      fallback_motivo: motivo, uso_estimado: r?.uso == null,
+    })
+  } catch (e) { console.error('ingredientes: custo (busca reserva)', e) }
 }
 
 /** Grava na tabela (service role). Linha da busca que não passou fica 'revisar'. */
@@ -256,6 +384,10 @@ export async function buscarEmSegundoPlano(supabase: Supabase, userId: string, m
   const { data: pode, error } = await supabase.rpc('reservar_busca', { p_chave: k.chave, p_marca: marca, p_nome: nome, p_marca_norm: k.marca_norm, p_nome_norm: k.nome_norm })
   if (error || !pode) return { reservou: false }
   const r = await buscarNaInternet(supabase, userId, marca, nome, funcaoCusto)
+  if (r === 'sem_ia') {
+    await supabase.rpc('liberar_busca', { p_chave: k.chave })
+    return { reservou: true, gravou: null }
+  }
   if (!r) return { reservou: true, gravou: null }
   const gravou = await gravar(supabase, marca, nome, { ...r, confianca: r.inci ? 'media' : null, revisar: !r.passou })
   return { reservou: true, gravou }

@@ -16,7 +16,10 @@ import { perfilMotor } from '../_shared/motor/perfil.ts'
 import { avaliarProduto, lerReacoes, textoReacao } from '../_shared/motor/reacoes.ts'
 import { bloqueioDeSeguranca, type Motivo, type PerfilMotor } from '../_shared/motor/plano.ts'
 import { ativosDoPasso, diasDoPasso } from '../_shared/motor/conferencia.ts'
+import { ehMedicamento, remedioForte, remedioQueEvitaGravidez } from '../_shared/motor/remedio.ts'
 import type { ProductContext } from './context.ts'
+
+const normRemedio = (s: string) => ` ${s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')} `.replace(/\s+/g, ' ')
 
 const FAIXA: Record<string, [number, number]> = {
   evitaria: [0, 35], com_ressalva: [40, 70], pode_usar: [75, 100],
@@ -98,13 +101,27 @@ export function conferirResultado(resultIn: any, ctx: ProductContext, idioma: 'p
   // ── 1. Segurança (Camada 1) ────────────────────────────────────────────────
   // Isotretinoína: o veredito só cai pelos ativos FORTES (niacinamida, PHA e afins seguem
   // possíveis na pele); na rotina, o motor não deixa entrar nenhum ativo de tratamento.
-  const bloqueios: { ativo: AtivoId; motivo: Motivo }[] = []
+  const bloqueios: { ativo: AtivoId; motivo: Motivo; nome?: string }[] = []
   for (const a of ativosProduto) {
     const m = bloqueioDeSeguranca(a, perfil, () => true)
     if (!m || m === 'sem_produto') continue
     if (m === 'isotretinoina' && !ATIVOS[a].forte) continue
     if (m === 'alergia') continue // reação: por ingrediente, logo abaixo (reacoes.ts)
     bloqueios.push({ ativo: a, motivo: m })
+  }
+  // Remédio de receita (09/dez/2026, igual ao lote): reconhecido também pelo nome comercial
+  // (Vitacid, Differin, Epiduo...), que o detector de ativos não vê sem a lista. Com gravidez,
+  // retinoide, peróxido ou hidroquinona: evitaria; com isotretinoína, retinoide ou peróxido:
+  // evitaria; sem contraindicação: nunca "pode usar" (fica com ressalva, logo abaixo).
+  const textoRemedio = normRemedio([String(produto.marca ?? ''), String(produto.nome ?? ''), ...escritosProduto,
+    ...(Array.isArray(produto.ingredientes) ? produto.ingredientes.map(String) : [])].join(' '))
+  const remedio = ehMedicamento(textoRemedio)
+  if (remedio && !bloqueios.length) {
+    const rg = perfil.gravida ? remedioQueEvitaGravidez(textoRemedio, en) : null
+    const ri = !rg && perfil.isotretinoina ? remedioForte(textoRemedio, en) : null
+    if (rg) bloqueios.push({ ativo: 'retinoide', motivo: 'gravidez', nome: rg })
+    else if (ri) bloqueios.push({ ativo: 'retinoide', motivo: 'isotretinoina', nome: ri })
+    if (rg || ri) mudancas.push(`remedio:${rg ? 'gravidez' : 'isotretinoina'}`)
   }
   // Reação declarada (23/nov/2026): vale para o ingrediente que ela marcou (reacoes.ts).
   const reacao = avaliarProduto({
@@ -114,10 +131,10 @@ export function conferirResultado(resultIn: any, ctx: ProductContext, idioma: 'p
   if (reacao) mudancas.push(`reacao:${reacao.tipo}:${reacao.porque}:${reacao.reacao.ingrediente ?? 'familia'}`)
   if (!bloqueios.length && reacao?.tipo === 'bloqueia') bloqueios.push({ ativo: ativosProduto[0] ?? 'aha', motivo: 'alergia' })
   if (bloqueios.length) {
-    const { ativo, motivo } = bloqueios[0]
+    const { ativo, motivo, nome } = bloqueios[0]
     const texto = motivo === 'alergia' && reacao?.tipo === 'bloqueia'
       ? textoReacao(reacao, en)
-      : (en ? MOTIVO_SEGURANCA_EN : MOTIVO_SEGURANCA)[motivo]?.(nomeAtivo(ativo))
+      : (en ? MOTIVO_SEGURANCA_EN : MOTIVO_SEGURANCA)[motivo]?.(nome ?? nomeAtivo(ativo))
     if (result.veredito !== 'evitaria') {
       mudancas.push(`seguranca:${motivo}:${ativo}:${result.veredito}->evitaria`)
       result.veredito = 'evitaria'
@@ -168,6 +185,10 @@ export function conferirResultado(resultIn: any, ctx: ProductContext, idioma: 'p
     if (descartadas > 0) mudancas.push(`ressalvas_descartadas:${descartadas}`)
     // Mesma família de uma reação leve (ou PHA depois de AHA forte): com ressalva e teste.
     if (reacao?.tipo === 'ressalva') validas.unshift({ codigo: 'sensibilidade', texto: textoReacao(reacao, en) })
+    // Remédio de receita sem contraindicação no perfil: nunca "pode usar" (igual ao lote).
+    if (remedio && !validas.some((r: any) => r.codigo === 'medicamento')) {
+      validas.push({ codigo: 'medicamento', texto: en ? 'Use it as your dermatologist prescribed.' : 'Use como seu dermatologista orientou.' })
+    }
     result.ressalvas = validas
     const n = Number(result.compatibilidade)
     if (result.veredito === 'com_ressalva' && !validas.length) {

@@ -10,7 +10,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 | Função | Versão | JWT | Repo × ar | O que faz |
 |---|---|---|---|---|
-| `analisar-produto` | 57 | não | difere | Analisa um produto escaneado |
+| `analisar-produto` | 58 | não | difere | Analisa um produto escaneado |
 | `analise-rapida` | 16 | sim | igual | Análise leve antes da compra |
 | `analyze-food` | 44 | não | difere | Refeição (aposentada) |
 | `analyze-skin` | 64 | não | difere | Análise completa do onboarding, depois da compra |
@@ -27,14 +27,14 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `convite` | 11 | não | igual | Redireciona links antigos de convite |
 | `delete-account` | 23 | sim | igual | Apaga conta e arquivos |
 | `extrair-imagem-produto` | 25 | não | difere | Foto e título a partir de um link |
-| `generate-protocol` | 66 | sim | difere | Gera a rotina ideal |
+| `generate-protocol` | 69 | sim | difere | Gera a rotina ideal |
 | `generate-skin-preview` | 31 | sim | igual | Preview de pele; o app atual não chama (builds antigas) |
 | `grupos` | 26 | não | igual | Tudo dos grupos, moderação e `convidada_status` |
-| `identificar-produto-casa` | 3 | sim | igual | Identifica produto de casa no pós-compra |
+| `identificar-produto-casa` | 4 | sim | igual | Identifica produto de casa no pós-compra |
 | `montar-rotina-com-produtos` | 41 | não | difere | Monta a rotina com os produtos dela |
 | `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
 | `niks-chat` | 79 | não | difere | Chat |
-| `recomendar-produtos` | 45 | não | difere | Produtos por passo da rotina |
+| `recomendar-produtos` | 46 | não | difere | Produtos por passo da rotina |
 | `recortar-catalogo` | 21 | não | igual | Recorta fotos do catálogo |
 | `recortar-produto` | 30 | não | difere | Recorta foto de produto sob demanda |
 | `revenuecat-webhook` | 30 | não | igual | Webhook do RevenueCat (reserva legada) |
@@ -50,6 +50,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 São 16 com diferença, contando a `motor-teste`. Conferido arquivo por arquivo em 09/dez/2026, contra todo o histórico do git: **nada no ar está à frente do repo**. Os três consertos que só existiam no ar (conferência de segurança do `analisar-produto`, recorte sem reuso, lote antigo que completa o período vazio) entraram pelo `fix/consolidar-ar`. Toda diferença que sobra é código do repo ainda não publicado. As principais:
 
+- Detector em português (09/dez/2026, 20:05 a 20:13 UTC): `analisar-produto` v58 (v57 + português), `montar-rotina-com-produtos` v40 (v39 + português), `recomendar-produtos` v46, `identificar-produto-casa` v4 e `generate-protocol` v69 (cada uma + português + filtro de salicilato de filtro solar, que não tinham). A v67 e a v68 do `generate-protocol` saíram sem a checagem de login do gateway (cerca de 2 minutos; nenhuma chamada de IA no período); a v69 é o mesmo pacote com ela ligada.
 - `montar-rotina-com-produtos` v38 (09/dez/2026, 18:05 UTC) = v37 + o diff do PR #12 (segurança no lote: gravidez e isotretinoína antes do remédio, remédio nunca "pode usar", isotretinoína com retinoide ou peróxido em aviso forte, salicilato de filtro não é salicílico). Volta para a v37 em `~/Developer/niks-ai-backups/2026-12-09_seguranca_lote/`.
 - `montar-rotina-com-produtos` e `analisar-produto`: sem "perfil incompleto conta como gestante", sem termos em inglês no perfil, e o lote leva uma versão antiga do prompt e do contexto.
 - `generate-protocol` e `recomendar-produtos`: sem a parte do motor que põe o produto de casa primeiro.
@@ -92,7 +93,11 @@ Publicar uma dessas leva junto tudo o que o repo tem a mais nela. Confira o diff
 | 2 | `ANTHROPIC_API_KEY_2` | 30 | sem crédito desde 01/dez |
 | 3 | `ANTHROPIC_API_KEY_3` | 24 | parada desde 06/dez: atingiu o limite do ciclo |
 
-**Desde 07/dez/2026 nenhuma conta atende.** Chat, análise de produto e SOS rodam 100% no `gpt-5.4-mini`. A identificação do scan e a busca de ingredientes não têm reserva no ar: nenhum scan recebe lista de ingredientes desde então.
+**Desde 07/dez/2026 nenhuma conta atende.** Chat, análise de produto e SOS rodam 100% no `gpt-5.4-mini`. A identificação do scan ficou sem resposta de 07 a 09/dez (nenhum scan recebeu lista de ingredientes). Desde a v55 do `analisar-produto` (09/dez/2026 18:48 UTC) ela tem reserva: Haiku → `gpt-6-luna` (percentual da linha `analisar-produto-identificar` em `ia_modelos_config`) → `gpt-5.4-mini`. O luna e o mini dividem o tempo-limite da linha (8 s); com menos de 1 s sobrando, o mini não é chamado e o scan segue sem identificar. Cada tentativa grava em `ia_custos` com a função `analisar-produto-identificar`.
+
+**Busca da lista de ingredientes (09/dez/2026, `analisar-produto` v56 e `montar-rotina-com-produtos` v39).** Produto sem lista na tabela: Haiku com busca web; sem conta da Anthropic, reserva pela OpenAI (`analisar-produto/busca_reserva.ts`, Responses API com `web_search` e `max_tool_calls` 2): `gpt-6-luna` pelo percentual da linha `ingredientes-busca` (tempo-limite 30 s), depois `gpt-5.4-mini` (40 s). Mesmo texto da busca e mesma `conferirLista`; a linha gravada leva `conferencias.busca_modelo`. Tetos: 100 buscas por dia (todas as tentativas com IA) e `teto_reserva_usd_dia` (US$ 3) em `ingredientes_config`, conferido por `reserva_busca_liberada()` antes de cada busca. Busca que não chamou IA devolve a reserva (`liberar_busca`); linha em "buscando" parada há mais de 1 h volta para a fila. Custo medido: US$ 0,011 a 0,032 por busca (o `max_tool_calls` não impede uma 3ª busca interna). Cada tentativa grava em `ia_custos` com a função `ingredientes-busca`.
+
+**Scan (v55), o que mais mudou.** Nota estável: mesmo produto (`produto_chave`, marca + nome) com o mesmo perfil (`perfil_hash`) nos últimos 90 dias devolve a análise guardada, sem IA (`cache_de` aponta o scan de origem; `novaAnalise: true` pede uma nova). O `resultado` gravado leva `tempo_ms` (da identificação até gravar) e `ident_modelo` (quem identificou; null = ninguém). A conferência usa o mesmo salicilato de filtro solar e a mesma regra de remédio de receita do lote (`_shared/motor/remedio.ts`): com gravidez (retinoide, peróxido, hidroquinona) ou isotretinoína (retinoide, peróxido), evitaria; sem contraindicação, nunca "pode usar" (ressalva `medicamento`).
 
 Ordem em `ia_config.criterio_contas` = `ciclo_termina_antes`: gasta primeiro a que vence antes. Sem crédito ou com chave inválida, a mesma pergunta vai à próxima; sem nenhuma, vai para o gpt. Leituras ficam 60 s em memória. Depois de recarregar: `update anthropic_contas set sem_credito_em = null where id = <n>;`
 
@@ -182,6 +187,9 @@ Migration `20261231170000_rotina_gravador_unico`, aplicada em 09/dez/2026 às 16
 | `analise_produto_config` | Anthropic, Sonnet 5.5, esforço low, cache 1 h, 30 s |
 | `ia_config` | limite mensal US$ 199, `ciclo_termina_antes` |
 | `ia_modelos_config` | criada em 09/dez/2026 (migrations `20261231200000` e `20261231240000`). `gpt-6-luna` a **100%** nas quatro funções; tempo-limite: scan 25 s, rosto 40 s, rápida 10 s; `esforco` `low` no scan, vazio (padrão) no resto. Voltar: `update ia_modelos_config set percentual = 0 where funcao in (…)` — nunca sem `where`: a tabela tem linhas de outras funções |
+| `ia_modelos_config` · identificação do scan | linha `analisar-produto-identificar` (migration `20261231220000`): `gpt-6-luna` a **100%** desde 09/dez/2026 18:51 UTC, tempo-limite 8 s. Voltar: `update ia_modelos_config set percentual = 0 where funcao = 'analisar-produto-identificar';` |
+| `ia_modelos_config` · busca de ingredientes | linha `ingredientes-busca` (migration `20261231230000`): `gpt-6-luna` a **100%** desde 09/dez/2026 19:20 UTC, tempo-limite 30 s. Voltar: `update ia_modelos_config set percentual = 0 where funcao = 'ingredientes-busca';` |
+| `ingredientes_config` | `busca_ligada` true, `teto_buscas_dia` 100, `dias_para_tentar_de_novo` 90, `teto_reserva_usd_dia` 3 (desde 09/dez/2026) |
 | `ingredientes_config` | busca ligada, teto 100 por dia, tenta de novo em 90 dias |
 | `motor_config` | ativo, lote v2 `todas` |
 | `cartas_config` | regras em [fluxos-do-app.md](fluxos-do-app.md#regras-de-jogo); modo pontos ativo pela versão do app |
@@ -213,6 +221,8 @@ Os antigos `morning-routine` e `night-routine` não existem mais; os lembretes s
 
 - 113 migrations aplicadas, até a `20261231250000` (produto dela com prioridade, 09/dez/2026; as de 180000 a 240000 vieram de outros branches). Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) foi aplicada à mão em 08/dez e registrada com `migration repair` em 09/dez.
 - `20261231180000` (salicilato de filtro solar não conta como salicílico em `texto_contraindicado`) e `20261231190000` (origem `seguranca` em `rotina_versoes`): aplicadas e registradas em 09/dez/2026 (PR #12).
+- `20261231230000` (fila e reserva da busca: `reservar_busca` com a regra de 1 h, `liberar_busca`, `reserva_busca_liberada`, `teto_reserva_usd_dia`, linha `ingredientes-busca` e 282 linhas presas de volta à fila): aplicada e registrada em 09/dez/2026.
+- `20261231210000` (colunas `produto_chave`, `perfil_hash`, `cache_de` e índice `product_scans_cache_idx` em `product_scans`) e `20261231220000` (linha `analisar-produto-identificar` em `ia_modelos_config`): aplicadas e registradas em 09/dez/2026.
 - RLS ligada em todas as tabelas de `public`.
 - Buckets públicos: `cartas`, `produtos`. Privados (URL assinada): `scans`, `product-scans`, `coach-images`, `colecao`, `grupos`, `rotina-lotes`, `routine-photos`, `skin-previews`.
 - `orphan_storage_folders` e `delete-account` cobrem `scans`, `product-scans`, `coach-images`, `routine-photos`, `colecao`, `rotina-lotes` e `grupos`.

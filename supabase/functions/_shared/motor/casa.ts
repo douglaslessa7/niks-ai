@@ -24,6 +24,7 @@ import { diasDoPasso, type Passo } from './conferencia.ts'
 import { normMarca, normNome, semelhanca } from '../ingredientes.ts'
 import { listaDoCatalogo, produtoBateComPasso, tipoDoPasso, type FiltrosPele, type ProdutoCatalogo, type TipoPasso } from './produtos.ts'
 import { avaliarProduto, textoReacao } from './reacoes.ts'
+import { ehMedicamento, remedioForte as remedioForteTexto, remedioQueEvitaGravidez as remedioGravidezTexto } from './remedio.ts'
 
 const norm = (s: string | null | undefined) => ` ${String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')} `.replace(/\s+/g, ' ')
 
@@ -76,16 +77,14 @@ export interface FichaCasa {
 }
 
 // Ingredientes que costumam estar no máximo em 1% (o que vem DEPOIS deles está abaixo disso).
-const MARCADOR_1PCT = /^ (phenoxyethanol|fenoxietanol|parfum|fragrance|perfume|aroma|sodium benzoate|potassium sorbate|chlorphenesin|disodium edta|tetrasodium edta|benzyl alcohol|ethylhexylglycerin) $/
+// Em português (site brasileiro, 09/dez/2026) os mesmos conservantes e a fragrância.
+const MARCADOR_1PCT = /^ (phenoxyethanol|fenoxietanol|parfum|fragrance|perfume|aroma|fragrancia|sodium benzoate|benzoato de sodio|potassium sorbate|sorbato de potassio|chlorphenesin|clorfenesina|disodium edta|edta dissodico|edetato dissodico|tetrasodium edta|edta tetrassodico|edetato tetrassodico|benzyl alcohol|alcool benzilico|ethylhexylglycerin|etil-?hexilglicerina|etilexilglicerina) $/
 // Salicilatos que NÃO são ácido salicílico (filtros solares e fragrância).
 const NAO_SALICILICO = /(ethylhexyl|octyl|benzyl|methyl|trolamine|isoamyl|butyloctyl|homo) ?salicylat/
 const SALICILICO_FRACO = /(capryloyl salicylic|betaine salicylate|salicilato de betaina|\blha\b)/
 const VITC_PURA_ITEM = /^ (l-)?ascorbic acid $|^ acido (l-)?ascorbico $/
 const FRAGRANCIA = /^ (parfum|fragrance|perfume|aroma|fragrancia) $/
-const ALCOOL = /^ (alcohol denat\.?|alcohol|sd alcohol[^,]*|ethanol|alcool( etilico)?) $/
-// "Pró-Adapaleno" (Creamy, adapalenato de oleíla) é cosmético: o "pro" antes não é remédio.
-// Nomes comerciais de remédio de receita (sem a lista, o nome é o que se sabe).
-const MEDICAMENTO = /((?<!pro[- ]?)\badapalene\b|(?<!pro[- ]?)\badapaleno\b|tretino|isotretino|benzoyl peroxide|peroxido de benzoila|hydroquinone|hidroquinona|clindamic|eritromic|erythromyc|\bepiduo\b|\bvitacid\b|\bdifferin\b|\badacne\b|\bderiva\b|retin-a\b|\bvitanol\b|\bbenzac ac\b|\bacnase\b|\bsolugel\b|\bclindoxyl\b|\bdalacin\b|\bclinagel\b|\bstieva\b)/
+const ALCOOL = /^ (alcohol denat\.?|alcohol|sd alcohol[^,]*|ethanol|alcool( etilico( (absoluto|hidratado|anidro))?| desnaturado)?|etanol) $/
 // Ativos que agem mesmo em concentração baixa (contam em qualquer posição da lista).
 const AGE_EM_POUCO: AtivoId[] = ['retinoide', 'salicilico', 'peroxido']
 
@@ -182,10 +181,12 @@ export function montarFicha(e: EntradaFicha): FichaCasa {
   let fragrancia = false
   let alcool = false
   if (inci) {
-    const marco = inci.findIndex((i) => MARCADOR_1PCT.test(norm(i)))
+    // "Parfum (Fragrance)", "Fragrância (Perfume)": o parêntese é só a tradução do nome.
+    const semParenteses = (s: string) => norm(s.replace(/\([^)]*\)/g, ' '))
+    const marco = inci.findIndex((i) => MARCADOR_1PCT.test(semParenteses(i)))
     const limite = marco >= 0 ? marco : 15
     inci.forEach((item, i) => {
-      const t = norm(item)
+      const t = semParenteses(item)
       const acima = i < limite
       if (FRAGRANCIA.test(t)) fragrancia = true
       if (acima && ALCOOL.test(t)) alcool = true
@@ -233,7 +234,7 @@ export function montarFicha(e: EntradaFicha): FichaCasa {
     corpo: e.corpo === true || /\b(corpo|corporal|body)\b/.test(textoNome),
     fragrancia,
     alcool,
-    medicamento: MEDICAMENTO.test(texto),
+    medicamento: ehMedicamento(texto),
     texto,
   }
 }
@@ -353,21 +354,9 @@ export function memoriaDeReacao(f: FichaCasa, memorias: { type?: string; value?:
   })
 }
 
-// Remédio reconhecido só pelo nome comercial (sem a lista, o detector de ativos não vê o
-// retinoide nem o peróxido): de que ele é feito, para gravidez e isotretinoína.
-const REMEDIO_RETINOIDE = /(tretino|isotretino|(?<!pro[- ]?)\badapalen|\bepiduo\b|\bvitacid\b|\bdifferin\b|\badacne\b|\bderiva\b|retin-a\b|\bvitanol\b|\bstieva\b)/
-const REMEDIO_PEROXIDO = /(benzoyl peroxide|peroxido de benzoila|\bepiduo\b|\bbenzac ac\b|\bacnase\b|\bsolugel\b|\bclindoxyl\b)/
-const REMEDIO_HIDROQUINONA = /(hydroquinone|hidroquinona)/
-function remedioForte(f: FichaCasa): string | null {
-  if (!f.medicamento) return null
-  if (REMEDIO_RETINOIDE.test(f.texto)) return 'retinoide (tretinoína ou adapaleno)'
-  if (REMEDIO_PEROXIDO.test(f.texto)) return 'peróxido de benzoíla'
-  return null
-}
-function remedioQueEvitaGravidez(f: FichaCasa): string | null {
-  if (!f.medicamento) return null
-  return remedioForte(f) ?? (REMEDIO_HIDROQUINONA.test(f.texto) ? 'hidroquinona' : null)
-}
+// Remédio reconhecido só pelo nome comercial: de que ele é feito, para gravidez e isotretinoína.
+const remedioForte = (f: FichaCasa) => f.medicamento ? remedioForteTexto(f.texto) : null
+const remedioQueEvitaGravidez = (f: FichaCasa) => f.medicamento ? remedioGravidezTexto(f.texto) : null
 
 const SAI_COM_AGUA: CategoriaCasa[] = ['limpeza', 'limpeza_oleosa']
 
