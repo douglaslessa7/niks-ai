@@ -29,9 +29,9 @@ export function notaDoScan(result: any, ctx: ProductContext, lista: ListaDoProdu
   }, h, idioma)
 }
 
-// Textos novos (PROPOSTOS — aguardam aprovação do produto).
-const TEXTO_LIBERADO = 'Pela composição, este produto pode entrar na sua pele.'
-const TEXTO_LIBERADO_EN = 'Based on its ingredients, this product can work for your skin.'
+// Textos novos: aprovados pelo produto em 09/dez/2026.
+const TEXTO_LIBERADO = 'Pela composição, este produto combina com a sua pele.'
+const TEXTO_LIBERADO_EN = 'Based on its ingredients, this product is a good match for your skin.'
 
 function textoBloqueio(r: NotaRegua, en: boolean): string | null {
   const b = r.bloqueio

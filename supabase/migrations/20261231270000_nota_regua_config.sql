@@ -2,7 +2,7 @@
 -- Uma linha só. Quem cai no percentual (sorteio estável por conta) recebe a nota da régua
 -- no scan de produto e na recomendação de produtos. Mudar o percentual não pede deploy
 -- (as funções releem a tabela a cada 60 s). Desligar: update nota_regua_config set percentual = 0;
--- NÃO aplicada: só com OK do Felipe.
+-- Aplicada com OK do Felipe em 09/dez/2026.
 create table if not exists public.nota_regua_config (
   id int primary key default 1 check (id = 1),
   percentual int not null default 0 check (percentual between 0 and 100),

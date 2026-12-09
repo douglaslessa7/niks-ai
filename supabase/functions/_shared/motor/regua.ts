@@ -88,7 +88,7 @@ const n = (s: unknown) => String(s ?? '').toLowerCase().normalize('NFD').replace
 const MEMORIA_SENSIVEL = /sens[ií]vel|sensibilidade|reativ|reag|rea[cç][aã]o|irrit|ard[eê]ncia|alergi/i
 const FORTE_ESCRITO = /\bforte\b|\bstrong\b|\bgrave\b|\bsevere\b/i
 
-// Textos dos motivos (PROPOSTOS — aguardam aprovação do produto).
+// Textos dos motivos: aprovados pelo produto em 09/dez/2026.
 const TEXTO: Record<Exclude<CodigoRessalva, 'reacao_familia' | 'gestacao_sem_resposta' | 'medicamento'>, [string, string]> = {
   sensibilidade: ['Tem ativo forte, e sua pele é sensível: comece devagar, 2 a 3 vezes por semana.', 'It has a strong active and your skin is sensitive: start slowly, 2 to 3 times a week.'],
   sensibilidade_fragrancia: ['Tem fragrância, que pode irritar pele sensível.', 'It has fragrance, which can irritate sensitive skin.'],

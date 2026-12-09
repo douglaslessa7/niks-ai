@@ -1,4 +1,4 @@
-// Chave da régua da nota (tabela `nota_regua_config`, migration 20261231260000).
+// Chave da régua da nota (tabela `nota_regua_config`, migration 20261231270000).
 // Sorteio estável por conta (mesmo hash do `balde` de _shared/modelo-novo.ts, com prefixo
 // próprio, para não cair no mesmo grupo de outra troca). Qualquer falha ao ler = desligado.
 

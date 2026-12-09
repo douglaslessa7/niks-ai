@@ -10,7 +10,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 | Função | Versão | JWT | Repo × ar | O que faz |
 |---|---|---|---|---|
-| `analisar-produto` | 59 | não | difere | Analisa um produto escaneado |
+| `analisar-produto` | 60 | não | difere | Analisa um produto escaneado |
 | `analise-rapida` | 16 | sim | igual | Análise leve antes da compra |
 | `analyze-food` | 44 | não | difere | Refeição (aposentada) |
 | `analyze-skin` | 64 | não | difere | Análise completa do onboarding, depois da compra |
@@ -50,6 +50,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 São 16 com diferença, contando a `motor-teste`. Conferido arquivo por arquivo em 09/dez/2026, contra todo o histórico do git: **nada no ar está à frente do repo**. Os três consertos que só existiam no ar (conferência de segurança do `analisar-produto`, recorte sem reuso, lote antigo que completa o período vazio) entraram pelo `fix/consolidar-ar`. Toda diferença que sobra é código do repo ainda não publicado. As principais:
 
+- Régua da nota no scan (09/dez/2026, ~21:24 UTC): `analisar-produto` v60 (v59 + só a régua; checagem de login igual à da v59). Ligada para todas às 21:25 UTC pela `nota_regua_config`.
 - Lista inteira na conferência (09/dez/2026): `analisar-produto` v59 (v58 + gestação, isotretinoína e reação pela lista de ingredientes conferida; `conferir.ts` e `index.ts`). Checagem de login do gateway igual à da v58.
 - Detector em português (09/dez/2026, 20:05 a 20:13 UTC): `analisar-produto` v58 (v57 + português), `montar-rotina-com-produtos` v40 (v39 + português), `recomendar-produtos` v46, `identificar-produto-casa` v4 e `generate-protocol` v69 (cada uma + português + filtro de salicilato de filtro solar, que não tinham). A v67 e a v68 do `generate-protocol` saíram sem a checagem de login do gateway (cerca de 2 minutos; nenhuma chamada de IA no período); a v69 é o mesmo pacote com ela ligada.
 - Filtro de salicilato no `reacoes.ts` (09/dez/2026, cerca de 20:45 UTC): `generate-protocol` v70 (v69 + só esse diff, checagem de login ligada) e `recomendar-produtos` v47 (v46 + só esse diff, checagem de login desligada). Sem efeito no resultado: no `reacoes.ts` o texto só procura glicólico, lático e mandélico (400 casos comparados, 0 diferenças); serve para o ar ficar igual ao newdesign3.
@@ -191,7 +192,7 @@ Migration `20261231170000_rotina_gravador_unico`, aplicada em 09/dez/2026 às 16
 | `ia_modelos_config` | criada em 09/dez/2026 (migrations `20261231200000` e `20261231240000`). `gpt-6-luna` a **100%** nas quatro funções; tempo-limite: scan 25 s, rosto 40 s, rápida 10 s; `esforco` `low` no scan, vazio (padrão) no resto. Voltar: `update ia_modelos_config set percentual = 0 where funcao in (…)` — nunca sem `where`: a tabela tem linhas de outras funções |
 | `ia_modelos_config` · identificação do scan | linha `analisar-produto-identificar` (migration `20261231220000`): `gpt-6-luna` a **100%** desde 09/dez/2026 18:51 UTC, tempo-limite 8 s. Voltar: `update ia_modelos_config set percentual = 0 where funcao = 'analisar-produto-identificar';` |
 | `ia_modelos_config` · busca de ingredientes | linha `ingredientes-busca` (migration `20261231230000`): `gpt-6-luna` a **100%** desde 09/dez/2026 19:20 UTC, tempo-limite 30 s. Voltar: `update ia_modelos_config set percentual = 0 where funcao = 'ingredientes-busca';` |
-| `nota_regua_config` | **ainda não existe no banco**: migration `20261231260000_nota_regua_config` no PR `feat/nota-regua`, NÃO aplicada. Uma linha, `percentual` 0. Quem cai no percentual (sorteio estável por conta, prefixo `regua:`) recebe a nota da régua no `analisar-produto` e no `recomendar-produtos` (`_shared/motor/regua-config.ts`; relida a cada 60 s; falha de leitura = desligada). Desligar: `update nota_regua_config set percentual = 0;` |
+| `nota_regua_config` | Migration `20261231270000_nota_regua_config` (aplicada em 09/dez/2026). Uma linha, `percentual` 100 desde 09/dez/2026 21:25 UTC. Quem cai no percentual (sorteio estável por conta, prefixo `regua:`) recebe a nota da régua no `analisar-produto` e no `recomendar-produtos` (`_shared/motor/regua-config.ts`; relida a cada 60 s; falha de leitura = desligada). Desligar: `update nota_regua_config set percentual = 0;` |
 | `ingredientes_config` | `busca_ligada` true, `teto_buscas_dia` 100, `dias_para_tentar_de_novo` 90, `teto_reserva_usd_dia` 3 (desde 09/dez/2026) |
 | `ingredientes_config` | busca ligada, teto 100 por dia, tenta de novo em 90 dias |
 | `motor_config` | ativo, lote v2 `todas` |
@@ -222,11 +223,11 @@ Os antigos `morning-routine` e `night-routine` não existem mais; os lembretes s
 
 ## Banco e Storage
 
-- 113 migrations aplicadas, até a `20261231250000` (produto dela com prioridade, 09/dez/2026; as de 180000 a 240000 vieram de outros branches). Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) foi aplicada à mão em 08/dez e registrada com `migration repair` em 09/dez.
+- 114 migrations aplicadas, até a `20261231270000` (régua da nota, 09/dez/2026; a `20261231260000`, da etapa 4, ainda não; as de 180000 a 240000 vieram de outros branches). Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) foi aplicada à mão em 08/dez e registrada com `migration repair` em 09/dez.
 - `20261231180000` (salicilato de filtro solar não conta como salicílico em `texto_contraindicado`) e `20261231190000` (origem `seguranca` em `rotina_versoes`): aplicadas e registradas em 09/dez/2026 (PR #12).
 - `20261231230000` (fila e reserva da busca: `reservar_busca` com a regra de 1 h, `liberar_busca`, `reserva_busca_liberada`, `teto_reserva_usd_dia`, linha `ingredientes-busca` e 282 linhas presas de volta à fila): aplicada e registrada em 09/dez/2026.
 - `20261231210000` (colunas `produto_chave`, `perfil_hash`, `cache_de` e índice `product_scans_cache_idx` em `product_scans`) e `20261231220000` (linha `analisar-produto-identificar` em `ia_modelos_config`): aplicadas e registradas em 09/dez/2026.
-- `20261231260000` (tabela `nota_regua_config`, régua da nota a 0%): só no PR `feat/nota-regua`, **não aplicada**.
+- `20261231270000` (tabela `nota_regua_config`, régua da nota, criada a 0%): aplicada e registrada em 09/dez/2026 21:23 UTC. A `20261231260000` é da etapa 4 (`rotina_regenerar_estante`).
 - RLS ligada em todas as tabelas de `public`.
 - Buckets públicos: `cartas`, `produtos`. Privados (URL assinada): `scans`, `product-scans`, `coach-images`, `colecao`, `grupos`, `rotina-lotes`, `routine-photos`, `skin-previews`.
 - `orphan_storage_folders` e `delete-account` cobrem `scans`, `product-scans`, `coach-images`, `routine-photos`, `colecao`, `rotina-lotes` e `grupos`.
