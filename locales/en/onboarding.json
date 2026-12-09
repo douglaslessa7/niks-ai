@@ -1932,5 +1932,12 @@
   "Usar a nova rotina": "Use the new routine",
   "Manter a atual": "Keep my current one",
   "Montamos uma nova rotina para você": "We built a new routine for you",
-  "Não deu certo. Tentar de novo": "That didn't work. Try again"
+  "Não deu certo. Tentar de novo": "That didn't work. Try again",
+  "Como pedir reembolso": "How to request a refund",
+  "O reembolso é feito pela Apple": "Refunds are handled by Apple",
+  "A assinatura é cobrada pela Apple, então o reembolso é pedido direto a ela. Na página da Apple, entre com o seu Apple ID, escolha a opção de pedir reembolso e selecione a assinatura do NIKS.": "Your subscription is billed by Apple, so refunds are requested from Apple directly. On Apple's page, sign in with your Apple ID, choose the option to request a refund and select the NIKS subscription.",
+  "Abrir página da Apple": "Open Apple's page",
+  "Ajuda e suporte": "Help & support",
+  "Termos e privacidade": "Terms & privacy",
+  "Excluir minha conta e meus dados": "Delete my account and data"
 }

@@ -13,7 +13,7 @@ Ordem do guard (`app/(app)/_layout.tsx`): sessão → versão mínima → nome (
 
 Links externos passam por `app/+native-intent.tsx`. Telas de câmera, scan, share, foto e cadastro não abrem por link. **Tela nova em `(scan)`, `(share)` ou `(foto)` precisa entrar em `SEM_LINK`.**
 
-Login por Apple, Google e e-mail. Apagar conta usa a função `delete-account`.
+Login por Apple, Google e e-mail. "Excluir minha conta e meus dados" (Perfil) usa a função `delete-account`.
 
 ## Onboarding (antes da compra)
 
@@ -91,7 +91,7 @@ Com o gravador único ([servidor](servidor-e-funcoes.md#gravador-único-da-minha
 
 **Avisos.** Lembretes da rotina são locais (manhã, noite e "ainda dá tempo"). Do servidor: grupo, falta você, espinha, scan disponível, lote, denúncia, resumo diário.
 
-**Suporte.** Só pelo e-mail do NIKS (Perfil). Planejado: chat no app para a usuária falar com a equipe (ver [servidor](servidor-e-funcoes.md#suporte-planejado)).
+**Suporte.** Só pelo e-mail do NIKS (Perfil › "Ajuda e suporte"). O Perfil também tem "Gerenciar assinatura" (assinaturas da App Store), "Como pedir reembolso" (explica e abre reportaproblem.apple.com) e "Termos e privacidade" (Política de Privacidade e Termos de Uso, links de `lib/linksLegais.ts`). Branch `feat/perfil-ajuda-legal`. Planejado: chat no app para a usuária falar com a equipe (ver [servidor](servidor-e-funcoes.md#suporte-planejado)).
 
 **Idiomas.** Português e inglês. Qualquer idioma do celular que não seja português vira inglês.
 
