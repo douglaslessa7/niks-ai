@@ -159,7 +159,7 @@ Item 7: depois do scan, "Identificamos X. É esse?", com alternativas e busca po
   - pula a identificação por IA e usa `produtoCorrigido` para `produto_chave`, para a busca da lista de ingredientes e para a análise;
   - grava um scan novo com um vínculo ao corrigido (coluna nova, por exemplo `corrige_de`).
 - Resposta: igual à de hoje, mais `produto_corrigido: true`.
-- Busca por nome: no começo o app busca só no catálogo (`produtos`, leitura que o app já faz). Uma busca mais ampla (tabela de ingredientes) fica para depois: a busca está desligada até o OK (ver memória da tabela de ingredientes).
+- Busca por nome: no começo o app busca só no catálogo (`produtos`, leitura que o app já faz). Uma busca mais ampla (tabela de ingredientes) fica para depois: a busca está desligada até o OK (regra da `produtos_ingredientes`: busca e integração só com OK do Felipe).
 
 ### S5. Coluna de variante na estante
 
