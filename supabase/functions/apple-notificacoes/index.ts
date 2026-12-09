@@ -2,11 +2,13 @@
 // apple-notificacoes (19/nov/2026) — recebe as App Store Server Notifications V2 do NIKS no
 // lugar do Superwall, repassa TODAS, intactas, para a URL do Superwall, e responde os pedidos
 // de reembolso (CONSUMPTION_REQUEST) conforme a chave `apple_reembolso_config.responder`.
+// Desde dez/2026 repassa também à Adapty (modo observador), em segundo plano: ver adapty.ts.
 //
 // Deploy SEM verificação de JWT (quem chama é a Apple; a confiança vem da assinatura dela):
 //   supabase functions deploy apple-notificacoes --no-verify-jwt --project-ref utpljvwmeyeqwrfulbfr
 // Segredos: SUPERWALL_APPLE_URL (+ SUPERWALL_APPLE_URL_SANDBOX, se for outra), APPLE_IAP_KEY_P8,
-//   APPLE_IAP_KEY_ID, APPLE_ISSUER_ID, APPLE_NOTIF_ADMIN_SECRET.
+//   APPLE_IAP_KEY_ID, APPLE_ISSUER_ID, APPLE_NOTIF_ADMIN_SECRET, ADAPTY_APPLE_URL (opcional:
+//   sem ele, nada vai à Adapty).
 //
 // Ações de administração (cabeçalho x-admin-secret = APPLE_NOTIF_ADMIN_SECRET), body JSON:
 //   { acao: 'pendentes' }                          → tarefa agendada (a cada 15 min)
@@ -18,6 +20,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { lerJwsApple } from '../_shared/appleJws.ts'
 import { credenciaisDoAmbiente, pedirNotificacaoTeste, statusNotificacaoTeste, type AmbienteApple } from '../_shared/appleApi.ts'
 import { receber } from './nucleo.ts'
+import { repassarAdapty } from './adapty.ts'
 import { depsDoBanco, processarPedido, processarPendentes } from './banco.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void }
@@ -68,6 +71,8 @@ Deno.serve(async (req) => {
 
   // Notificação da Apple: lê o corpo CRU antes de qualquer coisa (o repasse manda igual).
   const raw = await req.text()
+  // Adapty: em segundo plano, nunca muda a resposta à Apple (adapty.ts).
+  EdgeRuntime.waitUntil(repassarAdapty(raw, Deno.env.get('ADAPTY_APPLE_URL')))
   const banco = db()
   const status = await receber(raw, {
     repassar: (r, amb) => repassar(r, amb, req.headers.get('content-type')),

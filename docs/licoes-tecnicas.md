@@ -87,6 +87,9 @@ Tudo atrás de `Platform.OS === 'android'`. Teclado com `keyboardDidShow/Hide`, 
 
 - `supabase db query` pode devolver um JSON de erro da API (502 do Cloudflare) em vez das linhas. Script que age sozinho (vigia, rollback) tem de exigir a chave esperada na resposta e tratar o resto como leitura que falhou; senão o erro vira disparo (09/dez/2026: a lista do gravador único foi esvaziada por isso).
 
+- `react-native-adapty` 4.x instala o SDK nativo por SPM, que pede `use_frameworks` dinâmico. Aqui a ligação é estática (MediaPipe, Google Sign-In, `-ObjC`): use `["react-native-adapty", { "iosDisableSPM": true }]`, que vai por CocoaPods e só acrescenta `adapty_disable_spm!` no `Podfile`.
+- `npx expo prebuild -p ios` sobre um `ios/` vazio falha no plugin `niks-action` (o storyboard da Share Extension ainda não existe). Para testar plugin novo, faça o prebuild sobre uma cópia do `ios/` da pasta oficial, sem `Pods` e `build`.
+
 ## Servidor e IA
 - Arquivo temporário com nome fixo no Storage (`<scan>_tmp.png`) quebra quando duas execuções rodam no mesmo item: a primeira a terminar apaga o arquivo da outra, e a que perde grava "falhou" por cima do "ok". Caso real: o recorte do scan (`analisar-produto`, em segundo plano) e o pedido do app (`recortar-produto`, ao pôr o produto na estante) no mesmo scan; ~0,5% dos scans e 211 marcados `falhou` com o recorte pronto no bucket (09/dez/2026). Use nome único por execução e grave a falha só se o estado ainda não for de sucesso.
 

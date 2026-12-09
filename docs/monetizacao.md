@@ -10,6 +10,7 @@ Painel do Superwall e banco lidos em 01/dez/2026.
 | Servidor (`assinaturas_loja`) | Sabe quem paga: webhook do Superwall, prova da Apple, notificações da Apple |
 | RevenueCat | **Reserva legada.** Não é mais pago nem fonte principal desde nov/2026. Segue configurado no portão; não remover sem decisão. Entitlements não confirmados. Ver [revenuecat-legado.md](revenuecat-legado.md) |
 | Paywallo | Só atribuição e funil |
+| Adapty | **Modo observador**, só para ver a receita (adiantamento). Não mostra paywall, não compra, não decide acesso. Ver "Adapty" abaixo |
 
 ## Paywalls no ar (iOS)
 
@@ -52,6 +53,16 @@ Superwall → servidor e prova da Apple → RevenueCat como reserva. Nada confir
 ## Reembolso
 
 A Apple manda o pedido a `apple-notificacoes`, que repassa tudo ao Superwall e responde conforme `apple_reembolso_config.responder` (ligado). Responde só se a conta é conhecida, aceitou os Termos antes e recebeu algo. No app não há tela: "Gerenciar assinatura" abre a loja.
+
+## Adapty (modo observador)
+
+Decisão de 09/dez/2026: a Adapty só vê a receita. O Superwall continua mostrando o paywall, comprando e finalizando; o portão e o RevenueCat não mudam; nada muda na tela.
+
+- **Servidor (preparado, não publicado):** a `apple-notificacoes` repassa cada notificação da Apple também à Adapty, em segundo plano (`adapty.ts`). O repasse nunca muda a resposta à Apple nem o reembolso: só o Superwall decide o 500. Sem o segredo `ADAPTY_APPLE_URL`, não manda nada. A URL no App Store Connect continua sendo a da `apple-notificacoes`.
+- **App (PR #31 para a `release/1.68`, sem compilar):** SDK `react-native-adapty` com `observerMode`, mesmo id do Supabase, `reportTransaction` uma vez por compra do Superwall, sem IP e sem IDFA. Sem `EXPO_PUBLIC_ADAPTY_IOS_KEY` no `.env`, fica desligado.
+- **Histórico:** arquivo para importar, gerado em 09/dez/2026, fora do repo (`~/Developer/niks-ai-backups/2026-12-09_adapty/adapty_import_ios.csv`): compras de produção da Apple ligadas a uma conta, uma linha por `original_transaction_id`. Ficam de fora as sem conta (a Adapty exige `user_id`), as de sandbox e as concessões do RevenueCat (`rc_promo_premium_lifetime`). Não enviado.
+- Sem integração Adapty → Mixpanel: o Mixpanel continua recebendo do app.
+- Segredos: a URL de notificações e a chave pública do SDK ficam em `~/Developer/niks-ai-segredos/adapty.env` (fora do repo). A URL vale como senha: nunca em doc, código ou log.
 
 ## Regras
 

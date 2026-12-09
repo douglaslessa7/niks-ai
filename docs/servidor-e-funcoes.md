@@ -15,7 +15,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `analyze-food` | 44 | não | difere | Refeição (aposentada) |
 | `analyze-skin` | 64 | não | difere | Análise completa do onboarding, depois da compra |
 | `analyze-skin-app` | 31 | não | difere | Análise do scan dentro do app |
-| `apple-notificacoes` | 3 | não | igual | Notificações da Apple: repassa ao Superwall e responde reembolso |
+| `apple-notificacoes` | 3 | não | difere | Notificações da Apple: repassa ao Superwall e responde reembolso. O repo também repassa à Adapty (`adapty.ts`, preparado em 09/dez/2026, não publicado; pasta em `~/Developer/niks-ai-backups/2026-12-09_adapty/`) |
 | `approve-coach-protocol-change` | 38 | não | difere | Aprova ou recusa a mudança proposta no chat |
 | `assinatura` | 14 | não | difere | Vincula e confere a assinatura da conta |
 | `atribuir-cupom` | 22 | não | igual | Completa o cupom com a conta real (cupom aposentado) |
@@ -257,4 +257,4 @@ Hoje o suporte é só por e-mail. O plano é um chat no app para a usuária fala
 
 ## Segredos (só nomes)
 
-OpenAI, Anthropic (3), Gemini, Replicate (`REPLICATE_API_TOKEN` é o usado; `REPLICATE_API_KEY` e `FAL_API_KEY` sobraram), Apple IAP, Superwall, RevenueCat, JWT próprio, e um por rotina de cron (`CLEANUP_SECRET`, `ORPHAN_CLEANUP_SECRET`, `SEND_NOTIFICATIONS_SECRET`, `CATALOG_CUTOUT_SECRET`, `SUPORTE_EQUIPE_SECRET`, `APPLE_NOTIF_ADMIN_SECRET`). `CATALOG_CUTOUT_SECRET` também está no Vault: troque nos dois. Existe um segredo chamado `NIKS 2` de uso desconhecido; fica por enquanto, não apagar.
+OpenAI, Anthropic (3), Gemini, Replicate (`REPLICATE_API_TOKEN` é o usado; `REPLICATE_API_KEY` e `FAL_API_KEY` sobraram), Apple IAP, Superwall, RevenueCat, JWT próprio, e um por rotina de cron (`CLEANUP_SECRET`, `ORPHAN_CLEANUP_SECRET`, `SEND_NOTIFICATIONS_SECRET`, `CATALOG_CUTOUT_SECRET`, `SUPORTE_EQUIPE_SECRET`, `APPLE_NOTIF_ADMIN_SECRET`). `ADAPTY_APPLE_URL` (repasse à Adapty) ainda não gravado. `CATALOG_CUTOUT_SECRET` também está no Vault: troque nos dois. Existe um segredo chamado `NIKS 2` de uso desconhecido; fica por enquanto, não apagar.
