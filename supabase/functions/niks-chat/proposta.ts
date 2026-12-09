@@ -116,8 +116,26 @@ export function descreverProposta(raw: unknown, en = false): string {
   return `Preparei para você: incluir ${item} na sua rotina ${quando}.`
 }
 
+/** Resumo curto de uma proposta, para avisar que a nova ficou no lugar dela. */
+export function resumirProposta(raw: unknown, en = false): string {
+  const pc = (raw ?? {}) as Record<string, any>
+  const item = [pc.step_name, pc.ingredient && pc.ingredient !== pc.step_name ? `(${pc.ingredient})` : ''].filter(Boolean).join(' ')
+  if (en) {
+    const when = pc.period === 'am' ? 'morning' : 'evening'
+    if (pc.action === 'replace_period') return `a new ${when} routine`
+    if (pc.action === 'remove') return `remove ${item} from your ${when} routine`
+    if (pc.action === 'replace') return `swap ${pc.replaces ? `${pc.replaces} for ` : ''}${item} in your ${when} routine`
+    return `add ${item} to your ${when} routine`
+  }
+  const quando = pc.period === 'am' ? 'da manhã' : 'da noite'
+  if (pc.action === 'replace_period') return `rotina ${quando} nova`
+  if (pc.action === 'remove') return `tirar ${item} da rotina ${quando}`
+  if (pc.action === 'replace') return `trocar ${pc.replaces ? `${pc.replaces} por ` : ''}${item} na rotina ${quando}`
+  return `incluir ${item} na rotina ${quando}`
+}
+
 export type ResultadoProposta =
-  | { ok: true; id: string; action: ProposedChanges['action']; period: 'am' | 'pm' }
+  | { ok: true; id: string; action: ProposedChanges['action']; period: 'am' | 'pm'; substituiu?: unknown }
   | { ok: false; reason: string; period: 'am' | 'pm' }
 
 export async function registrarProposta(
@@ -163,7 +181,7 @@ export async function registrarProposta(
 
   // A nova substitui qualquer pendente dela (de qualquer conversa).
   const { data: subst, error: eSub } = await supabase.from('coach_protocol_suggestions')
-    .update({ status: 'superseded' }).eq('user_id', userId).eq('status', 'pending').select('id')
+    .update({ status: 'superseded' }).eq('user_id', userId).eq('status', 'pending').select('id, proposed_changes, created_at')
   if (eSub) console.error('PROTOCOL_SUPERSEDE_FAILED', JSON.stringify({ userId, error: eSub.message }))
   else console.log('PROTOCOL_SUPERSEDED', JSON.stringify({ userId, ids: (subst ?? []).map((x: any) => x.id) }))
 
@@ -178,5 +196,7 @@ export async function registrarProposta(
     console.error('PROTOCOL_SUGGESTION_INSERT_FAILED', JSON.stringify({ userId, conversationId, error: error?.message }))
     return { ok: false, reason: 'insert-failed', period: changes.period }
   }
-  return { ok: true, id: data.id, action: changes.action, period: changes.period }
+  // A mais recente das que saíram: ela é avisada de que a nova ficou no lugar.
+  const anterior = [...(subst ?? [])].sort((a: any, b: any) => String(b.created_at).localeCompare(String(a.created_at)))[0]
+  return { ok: true, id: data.id, action: changes.action, period: changes.period, substituiu: anterior?.proposed_changes ?? undefined }
 }

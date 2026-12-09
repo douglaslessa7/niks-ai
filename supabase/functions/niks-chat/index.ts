@@ -7,7 +7,7 @@ import { criarConsultas } from './consultas.ts'
 import { detectEvolutionIntent } from './safety.ts'
 import { extractAndSave } from './memory.ts'
 import { checkApprovalIntent, extractJSON } from './protocol-actions.ts'
-import { ferramentaProposta, registrarProposta, motivoSimples, descreverProposta, type ResultadoProposta } from './proposta.ts'
+import { ferramentaProposta, registrarProposta, motivoSimples, descreverProposta, resumirProposta, type ResultadoProposta } from './proposta.ts'
 import { verifyJWT } from '../_shared/jwt.ts'
 
 const corsHeaders = {
@@ -320,6 +320,12 @@ Deno.serve(async (req) => {
             : (resultado.action === 'remove' ? 'Posso remover isso do seu protocolo?' : 'Posso incluir isso no seu protocolo?')
           // Chamou a ferramenta sem escrever nada: descreve a proposta (ela precisa saber o que aprova).
           if (!temTexto) emit(controller, descreverProposta(propostaRaw, en))
+          // Havia outra esperando aprovação: ela sai, e a usuária fica sabendo.
+          if (resultado.substituiu) {
+            emit(controller, en
+              ? `\n\nThis suggestion replaces the previous one (${resumirProposta(resultado.substituiu, true)}), which was still waiting for your approval.`
+              : `\n\nEssa sugestão fica no lugar da anterior (${resumirProposta(resultado.substituiu)}), que ainda esperava sua aprovação.`)
+          }
           if (!v2 && !lower.includes(frase.toLowerCase())) emit(controller, `\n\n${frase}`)
           else if (v2 && !temTexto) emit(controller, en ? '\n\nCheck the card below and tap Approve if everything looks right.' : '\n\nConfere no cartão abaixo e toca em Aprovar se estiver tudo certo.')
         } else if (resultado && !resultado.ok) {

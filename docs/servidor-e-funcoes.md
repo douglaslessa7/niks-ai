@@ -33,7 +33,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `identificar-produto-casa` | 4 | sim | igual | Identifica produto de casa no pós-compra |
 | `montar-rotina-com-produtos` | 41 | não | difere | Monta a rotina com os produtos dela |
 | `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
-| `niks-chat` | 79 | não | difere | Chat |
+| `niks-chat` | 80 | não | difere | Chat |
 | `recomendar-produtos` | 50 | não | difere | Produtos por passo da rotina |
 | `recortar-catalogo` | 21 | não | igual | Recorta fotos do catálogo |
 | `recortar-produto` | 30 | não | difere | Recorta foto de produto sob demanda |
@@ -65,6 +65,7 @@ São 16 com diferença, contando a `motor-teste`. Conferido arquivo por arquivo 
 - `approve-coach-protocol-change`: texto antigo da ferramenta de proposta e remoção sem ingrediente.
 - `montar-rotina-com-produtos` v41 (09/dez/2026, 20:30 UTC) = v40 + o diff do produto dela com prioridade (`fichasDaEstante` conta o produto dos passos dela; o lote grava `resultado.fora_colecao`). Junto, a migration `20261231250000_rotina_produto_dela` (20:27 UTC): `categoria_passo`, `passos_equivalentes`, `rotina_com_preservados` com contexto e `aplicar_lote_rotina_v2` passando o que ficou de fora. Só para as contas da chave do gravador. Volta em `supabase/rollback/20261231250000_rotina_produto_dela_volta.sql`.
 - `montar-rotina-com-produtos` (v37), `approve-coach-protocol-change` (v38) e `niks-chat` (v79), publicadas em 09/dez/2026: a versão anterior do ar mais só o diff do gravador único (PR #11). O resto da diferença acima continua de fora ([em-aberto.md](em-aberto.md#técnico)).
+- `niks-chat` v80 (09/dez/2026, ~23:20 UTC) = v79 do ar + só o aviso de proposta substituída (`proposta.ts`: `resumirProposta` e `substituiu` no resultado; `index.ts`: o aviso no fim da resposta). Checagem de login como na v79; conferido depois: OPTIONS 200, sem login 401, pacote no ar igual ao publicado. Backup da v79: `~/Developer/niks-ai-backups/2026-12-09_chat_substituida/ar`.
 - Todas as que levam `_shared/motor`: sem os termos em inglês.
 
 Publicar uma dessas leva junto tudo o que o repo tem a mais nela. Confira o diff da pasta baixada antes.
@@ -180,6 +181,7 @@ Migration `20261231170000_rotina_gravador_unico`, aplicada em 09/dez/2026 às 16
   - foto de lote ou do pós-compra (a migration marca as de hoje pela data de criação).
 
   O "tenho" automático fica sem marca: produto posto num passo, scan pedido por um passo, a migration de out/2026. O paliativo do lote só usa os itens marcados.
+- Proposta nova do chat tira de cena a pendente dela (`superseded`, de qualquer conversa) e avisa no fim da resposta: "Essa sugestão fica no lugar da anterior ({resumo}), que ainda esperava sua aprovação." O resumo é o da mais recente que saiu (ex.: "incluir Sérum (Retinol) na rotina da noite"). Em inglês: "This suggestion replaces the previous one ({resumo}), which was still waiting for your approval." (`niks-chat` v80). Cada proposta continua com um período só; manhã e noite juntas ficam para a próxima build ([em-aberto.md](em-aberto.md#planejado)).
 - O chat (`niks-chat` e `approve-coach-protocol-change`) grava pela `aplicar_rotina`, com a revisão lida antes como base e `recusar`. Em conflito, relê e tenta mais uma vez. O approve devolve `passos_pedidos`, `passos_gravados`, `passos_barrados` e `passos_sem_produto`.
 - A edição manual pelo app (passo, adicionar do scan, adicionar da ideal, reordenar) ainda grava direto e só sobe a revisão. Passa a usar a `aplicar_rotina` na etapa 5.
 - Teste: `supabase/tests/rotina_gravador_test.mjs` (PGlite).
@@ -229,10 +231,12 @@ Os antigos `morning-routine` e `night-routine` não existem mais; os lembretes s
 - `20261231180000` (salicilato de filtro solar não conta como salicílico em `texto_contraindicado`) e `20261231190000` (origem `seguranca` em `rotina_versoes`): aplicadas e registradas em 09/dez/2026 (PR #12).
 - `20261231230000` (fila e reserva da busca: `reservar_busca` com a regra de 1 h, `liberar_busca`, `reserva_busca_liberada`, `teto_reserva_usd_dia`, linha `ingredientes-busca` e 282 linhas presas de volta à fila): aplicada e registrada em 09/dez/2026.
 - `20261231210000` (colunas `produto_chave`, `perfil_hash`, `cache_de` e índice `product_scans_cache_idx` em `product_scans`) e `20261231220000` (linha `analisar-produto-identificar` em `ia_modelos_config`): aplicadas e registradas em 09/dez/2026.
+- `20261231280000` (exclusão de conta: gatilho `users_apagada_limpa_logs` e índice `ia_custos_user_id_idx`): aplicada e registrada em 09/dez/2026 ~23:00 UTC. Volta: `~/Developer/niks-ai-backups/2026-12-09_exclusao_logs/volta.sql`.
 - `20261231270000` (tabela `nota_regua_config`, régua da nota, criada a 0%): aplicada e registrada em 09/dez/2026 21:23 UTC. A `20261231260000` é da etapa 4 (`rotina_regenerar_estante`).
 - RLS ligada em todas as tabelas de `public`.
 - Buckets públicos: `cartas`, `produtos`. Privados (URL assinada): `scans`, `product-scans`, `coach-images`, `colecao`, `grupos`, `rotina-lotes`, `routine-photos`, `skin-previews`.
 - `orphan_storage_folders` e `delete-account` cobrem `scans`, `product-scans`, `coach-images`, `routine-photos`, `colecao`, `rotina-lotes` e `grupos`.
+- Exclusão de conta: as tabelas ligadas à conta saem em cascata a partir de `auth.users`. O gatilho `users_apagada_limpa_logs` (AFTER DELETE em `public.users`, migration `20261231280000`) tira o id de `ia_custos`, `ia_ferramentas` e `apple_pedidos_reembolso` e apaga a linha dela em `termos_retroativo_log`; vale para a `delete-account`, a RPC `delete_user` e o painel. `assinatura_transferencias` e `loja_eventos` ficam (trilha de compra). Testado em 09/dez/2026 numa conta de teste criada para isso: 6 fotos (rosto, produto, coleção, rotina, chat) apagadas, contas e registros técnicos limpos.
 - Catálogo: 326 produtos. Marca nova entra em `marcas_faixa_preco` antes do produto.
 - Quem redefinir `estado_cartas_v2` mantém `poderes.scan_antecipado` (senão a trava de 7 dias volta para as contas liberadas).
 - `delete_user` (RPC) fica: builds antigas usam.
