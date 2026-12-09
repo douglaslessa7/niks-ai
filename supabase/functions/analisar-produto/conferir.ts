@@ -7,13 +7,14 @@
 //    (_shared/motor): no máximo 2 ativos fortes, sem ativo repetido, substituir só um passo
 //    do mesmo ativo, ativo forte com no máximo 3 dias por semana e fora dos dias de um ativo
 //    incompatível no mesmo turno, e as mesmas travas de segurança.
-// Textos novos ao usuário: PROPOSTOS (aguardam aprovação do produto).
+// Textos novos ao usuário: PROPOSTOS (aguardam aprovação do produto), exceto os de "segurança
+// sem base no motor" (TEXTO_LIBERADO), aprovados em 08/dez/2026.
 
 import { ATIVOS, DIAS, FORTES, INCOMPATIVEIS, type AtivoId, type Dia } from '../_shared/motor/ativos.ts'
 import { detectarAtivos } from '../_shared/motor/detectar.ts'
 import { perfilMotor } from '../_shared/motor/perfil.ts'
 import { avaliarProduto, lerReacoes, textoReacao } from '../_shared/motor/reacoes.ts'
-import { bloqueioDeSeguranca, type Motivo } from '../_shared/motor/plano.ts'
+import { bloqueioDeSeguranca, type Motivo, type PerfilMotor } from '../_shared/motor/plano.ts'
 import { ativosDoPasso, diasDoPasso } from '../_shared/motor/conferencia.ts'
 import type { ProductContext } from './context.ts'
 
@@ -124,6 +125,34 @@ export function conferirResultado(resultIn: any, ctx: ProductContext, idioma: 'p
     }
     if (texto && !(Array.isArray(result.avisos) && result.avisos.some((x: string) => (en ? /obstetr|OB-GYN|isotretino|reaction|barrier|rosacea|redness/i : /obstetra|isotretino|reação|barreira|rosácea/i).test(String(x))))) {
       result.avisos = [texto, ...(Array.isArray(result.avisos) ? result.avisos : [])]
+    }
+  }
+
+  // Segurança sem base no motor (08/dez/2026): o motor é a única fonte da verdade nos dois
+  // sentidos. A IA (sobretudo a reserva) às vezes dá "evitaria" ou avisos de gravidez,
+  // isotretinoína, barreira ou vermelhidão para um produto cujos ativos o motor libera
+  // (06/dez: niacinamida 10% para quem tentava engravidar → 35). Sem bloqueio do motor, o alerta
+  // sai, o "evitaria" vira "pode_usar" 80 e o resumo diz que, pela composição, não há restrição.
+  if (!bloqueios.length && reacao?.tipo !== 'bloqueia') {
+    const motivo = semBaseNoMotor(result, produto, ativosProduto, perfil)
+    if (motivo) {
+      const ativos = [...new Set(ativosProduto.map(nomeAtivo))]
+      const texto = (en ? TEXTO_LIBERADO_EN : TEXTO_LIBERADO)[motivo](lista(ativos), ativos.length > 1)
+      const desfez = result.veredito === 'evitaria'
+      if (desfez) {
+        mudancas.push(`seguranca_sem_base:${motivo}:evitaria->pode_usar`)
+        result.veredito = 'pode_usar'
+        result.compatibilidade = 80
+        result.ressalvas = []
+      } else {
+        mudancas.push(`seguranca_sem_base:${motivo}:texto`)
+      }
+      if (temAlerta(result.resumo) || temAlerta(result.explicacao) || desfez) {
+        result.resumo = texto
+        result.explicacao = null
+      }
+      if (Array.isArray(result.avisos)) result.avisos = result.avisos.filter((x: unknown) => !temAlerta(x))
+      if (Array.isArray(result.ressalvas)) result.ressalvas = result.ressalvas.filter((r: any) => !temAlerta(r?.texto))
     }
   }
 
@@ -305,4 +334,78 @@ function espalhar(livres: Dia[], n: number): Dia[] {
     if (!ultimo || DIAS.indexOf(x) - DIAS.indexOf(ultimo) >= 2) out.push(x)
   }
   return out.length ? out : livres.slice(0, n)
+}
+
+// ── Alerta de segurança da IA sem base no motor ─────────────────────────────
+type MotivoLiberado = 'gravidez' | 'isotretinoina' | 'barreira' | 'rosacea'
+// Ordem de prioridade quando o texto toca em mais de uma.
+const CATEGORIAS: [MotivoLiberado, RegExp][] = [
+  ['gravidez', /gr[aá]vid|gesta[cç]|gestante|amament|lactant|engravid|tentante|obstetr|pregnan|breastfeed|conceiv|OB-?GYN/i],
+  ['isotretinoina', /isotretino|roacutan|accutane/i],
+  ['barreira', /barreira[^.;]{0,30}(comprometid|fragil|danificad|sensibilizad)|(compromised|damaged|weakened)[^.;]{0,20}barrier|barrier[^.;]{0,30}(compromised|damaged|weakened)/i],
+  ['rosacea', /ros[aá]cea|rosacea|vermelhid|redness/i],
+]
+const CAUTELA = /evit|n[aã]o use|n[aã]o usar|n[aã]o recomend|cuidado|confirm|consult|risco|contraindic|suspend|avoid|skip|don'?t use|not recommend|careful|check with|risk|contraindicat/i
+const POSITIVO = /(?<!n[aã]o)(^|\s)(é|são)\s+(considerad[oa]s?\s+)?segur|(?<!not\s)\b(is|are)\s+(considered\s+)?safe|sem restri|no restriction|pode usar|can use/i
+// Ingredientes de risco que o prompt manda evitar e o motor não enxerga: com qualquer um
+// deles no produto (ou citado pela IA), a conferência não desfaz nada.
+const RISCO_FORA_DO_MOTOR = /hidroquinon|hydroquinon|k[oó]jic|fragr[aâ]nc|fragrance|parfum|perfume|[áa]lcool\s+(denat|et[ií]lico)|alcohol\s+denat|sd\s+alcohol|esfolia[cç][aã]o\s+f[ií]sica|esfoliante\s+f[ií]sico|physical\s+exfoliant|scrub|[óo]leos?\s+essencia(l|is)|essential\s+oils?/i
+
+const frases = (t: unknown): string[] => typeof t === 'string' ? t.split(/(?<=[.!?;])\s+/) : []
+const alertaDe = (f: string): MotivoLiberado | null => {
+  if (!CAUTELA.test(f) || POSITIVO.test(f)) return null
+  return CATEGORIAS.find(([, re]) => re.test(f))?.[0] ?? null
+}
+const temAlerta = (t: unknown) => frases(t).some((f) => alertaDe(f) != null)
+
+// Maior concentração (%) escrita junto do ativo; null se não está escrita.
+function concentracao(a: AtivoId, textos: string[]): number | null {
+  let max: number | null = null
+  for (const t of textos) {
+    if (!detectarAtivos(t).includes(a)) continue
+    for (const m of t.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)) {
+      const n = Number(m[1].replace(',', '.'))
+      if (Number.isFinite(n)) max = max == null ? n : Math.max(max, n)
+    }
+  }
+  return max
+}
+
+// A categoria do alerta de segurança que a IA deu sem base no motor, ou null (sem alerta, ou
+// com alguma razão para não mexer). Chamada só quando o motor não achou bloqueio.
+function semBaseNoMotor(result: any, produto: any, ativos: AtivoId[], perfil: PerfilMotor): MotivoLiberado | null {
+  const textosIA = [result.resumo, result.explicacao, ...(Array.isArray(result.avisos) ? result.avisos : []),
+    ...(Array.isArray(result.ressalvas) ? result.ressalvas.map((r: any) => r?.texto) : [])]
+  const achadas = new Set(textosIA.flatMap(frases).map(alertaDe).filter((x): x is MotivoLiberado => x != null))
+  const motivo = CATEGORIAS.map(([c]) => c).find((c) => achadas.has(c))
+  if (!motivo) return null
+  // Sem ativo detectado, o motor não tem base para liberar.
+  if (!ativos.length) return null
+  const escritos = [String(produto.nome ?? ''), ...(Array.isArray(produto.ativos_detectados) ? produto.ativos_detectados.map(String) : [])]
+  const ingredientes = Array.isArray(produto.ingredientes) ? produto.ingredientes.map(String) : []
+  if ([...escritos, ...ingredientes, ...textosIA.map((x) => String(x ?? ''))].some((t) => RISCO_FORA_DO_MOTOR.test(t))) return null
+  // Cortes por concentração que o motor não enxerga (sem concentração escrita: mantém).
+  if (perfil.barreiraComprometida && ativos.includes('niacinamida')) {
+    const c = concentracao('niacinamida', escritos)
+    if (c == null || c > 5) return null
+  }
+  if (perfil.rosacea && ativos.includes('salicilico')) {
+    const c = concentracao('salicilico', escritos)
+    if (c == null || c > 0.5) return null
+  }
+  return motivo
+}
+
+// Textos aprovados em 08/dez/2026. `varios`: concordância no plural.
+const TEXTO_LIBERADO: Record<MotivoLiberado, (a: string, varios: boolean) => string> = {
+  gravidez: (a, v) => `Pela composição, ${a} não ${v ? 'estão' : 'está'} entre os ativos que eu evitaria na gestação, na amamentação ou para quem está tentando engravidar. Na dúvida, confirme com seu obstetra.`,
+  isotretinoina: (a, v) => `Pela composição, ${a} não ${v ? 'estão' : 'está'} entre os ativos que eu evitaria durante a isotretinoína. Na dúvida, confirme com seu dermatologista.`,
+  barreira: (a, v) => `Pela composição, ${a} não ${v ? 'são ativos que agridam' : 'é um ativo que agrida'} a barreira da pele.`,
+  rosacea: (a, v) => `Pela composição, ${a} não ${v ? 'costumam' : 'costuma'} piorar vermelhidão e sensibilidade.`,
+}
+const TEXTO_LIBERADO_EN: Record<MotivoLiberado, (a: string, varios: boolean) => string> = {
+  gravidez: (a, v) => `Based on its ingredients, ${a} ${v ? "aren't among the actives" : "isn't one of the actives"} I'd avoid during pregnancy, breastfeeding or while trying to conceive. If in doubt, check with your OB-GYN.`,
+  isotretinoina: (a, v) => `Based on its ingredients, ${a} ${v ? "aren't among the actives" : "isn't one of the actives"} I'd avoid while you're on isotretinoin. If in doubt, check with your dermatologist.`,
+  barreira: (a, v) => `Based on its ingredients, ${a} ${v ? "aren't actives that harm" : "isn't an active that harms"} your skin barrier.`,
+  rosacea: (a, v) => `Based on its ingredients, ${a} ${v ? "don't" : "doesn't"} usually worsen redness and sensitivity.`,
 }
