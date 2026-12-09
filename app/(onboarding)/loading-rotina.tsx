@@ -14,6 +14,7 @@ import {
   ESPERA_SEGUNDO_PLANO_MS, FALHAS_PARA_ENTRAR, abandonarExecucao, adiarCompraPendente, concluirCompraPendente, tentarEmSegundoPlano,
 } from '../../lib/concluirCompra';
 import { esperarRotina } from '../../lib/esperaDaRotina';
+import { useFaceScan } from '../../hooks/useFaceScan';
 
 // TELA DE ESPERA depois da compra (06/nov/2026) — "Criando uma rotina só sua, <nome>". O
 // visual é o da antiga tela 23 do fluxo completo (fora do fluxo desde out/2026): anel R 122
@@ -50,6 +51,7 @@ export default function LoadingRotina() {
   const { track } = useMixpanel();
   const name = useObName();
   const { buttonBottom } = useObFrame();
+  const { startFaceScan } = useFaceScan();
   const onboarding = useAppStore((s) => s.onboarding);
   const skinType = useAppStore((s) => s.scanResult?.skin_type_detected);
   const lines = useRef(routineLoadingLines(onboarding, skinType)).current;
@@ -70,6 +72,13 @@ export default function LoadingRotina() {
     });
     if (r.fim === 'ok') { ready.current = true; return; }
     if (r.fim === 'sem_sessao') { router.replace('/'); return; }
+    // O scan se perdeu entre a compra e o cadastro (09/dez/2026): não termina como se estivesse
+    // tudo certo. Vai ao app e abre o scan do rosto que já existe (sem tela nova).
+    if (r.fim === 'sem_scan') {
+      router.replace('/(app)/home');
+      setTimeout(() => startFaceScan('compra_sem_scan'), 600);
+      return;
+    }
     // Não deu nas tentativas: segue para o app; o resto termina em segundo plano.
     track('rotina_seguiu_para_o_app', { tentativas: r.tentativas, motivos: r.motivos.join(',') });
     await adiarCompraPendente(r.tentativas);

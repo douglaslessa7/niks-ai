@@ -64,3 +64,10 @@ Deno.test('fetchComTeto: cancela a requisição que passa do limite', async () =
   assert(Date.now() - t0 < 400, 'não esperou o servidor');
   await srv.shutdown();
 });
+
+Deno.test('scan perdido: para na hora, sem tentar de novo', async () => {
+  let n = 0;
+  const r = await esperarRotina({ tentar: () => { n++; return Promise.resolve({ status: 'sem_scan' as const }); }, abandonar: () => {}, tetoMs: 30 });
+  assertEquals(r.fim, 'sem_scan');
+  assertEquals(n, 1);
+});

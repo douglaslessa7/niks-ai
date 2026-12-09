@@ -53,6 +53,9 @@ Armadilhas já pagas. Cada uma custou um bug.
 
 ## Estado e dados
 
+- `useCachedQuery`: um erro seguido de outro erro não muda o `state` (continua `'error'`), então a tela não é redesenhada. Quem põe a tela em "carregando" antes de um `refresh()` tem de conferir o resultado depois (ex.: `peekCache(chave)` vazio → erro de novo). A Rotina ficava em "Carregando…" para sempre no 2º "Tentar novamente" (09/dez/2026).
+- Consulta sem tempo-limite pendura a tela para sempre: o `useCachedQuery` não tem teto. Leituras que seguram a tela vão com `comTeto` (`lib/esperaDaRotina.ts`).
+
 - Dado de rede por `useCachedQuery`; escreveu no banco, `invalidateCache`. Cache é por usuária e o logout limpa tudo. Não cachear URL assinada nem base64.
 - `partialize` do store é lista branca.
 - Usuária por `getUserId()` ou `useUserId()`, não `supabase.auth.getUser()`.

@@ -29,8 +29,8 @@ export async function fetchComTeto(url: string, init: RequestInit = {}, ms: numb
   }
 }
 
-export type StatusTentativa = 'ok' | 'sem_sessao' | 'falhou' | 'interrompida';
-export type FimDaEspera = 'ok' | 'sem_sessao' | 'adiada';
+export type StatusTentativa = 'ok' | 'sem_sessao' | 'falhou' | 'interrompida' | 'sem_scan';
+export type FimDaEspera = 'ok' | 'sem_sessao' | 'adiada' | 'sem_scan';
 
 export const TETO_TENTATIVA_MS = 75_000;
 export const TENTATIVAS_NA_TELA = 2;
@@ -62,6 +62,8 @@ export async function esperarRotina(op: {
     }
     if (status === 'ok') return { fim: 'ok', tentativas: n, motivos };
     if (status === 'sem_sessao') return { fim: 'sem_sessao', tentativas: n, motivos };
+    // O scan da compra se perdeu: tentar de novo não adianta, ela precisa escanear.
+    if (status === 'sem_scan') return { fim: 'sem_scan', tentativas: n, motivos };
     if (motivos.length < n) motivos.push(status);
     if (n < max) op.aoTentarDeNovo?.(n + 1, motivos[motivos.length - 1]);
   }

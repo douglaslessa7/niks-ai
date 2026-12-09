@@ -1,7 +1,7 @@
 // Reproduz o caso de suporte (30/nov/2026) e falha se o bug voltar.
 // Rodar: deno test --no-lock --no-config lib/regraRotinaCompra_test.ts
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { decidirGravacaoDaCompra, perfilIncompleto } from './regraRotinaCompra.ts';
+import { decidirGravacaoDaCompra, perfilIncompleto, scanDaCompraPerdido } from './regraRotinaCompra.ts';
 import { comTravaDaRotina } from './travaRotina.ts';
 
 const COMPRA = '2026-11-30T02:20:00.000Z'; // rotina pré-gerada na compra
@@ -50,4 +50,11 @@ Deno.test('uma geração por vez: a 2ª só começa quando a 1ª termina, mesmo 
   await a.catch(() => {});
   assertEquals(await b, 'ok');
   assertEquals(ordem, ['a-começa', 'a-termina', 'b-começa', 'b-termina']);
+});
+
+Deno.test('scan da compra perdido: só sem scan no aparelho, sem scan salvo e sem scan na conta', () => {
+  assertEquals(scanDaCompraPerdido({ temScanNoAparelho: false, scanSalvoDaCompra: null, scanNaConta: false }), true);
+  assertEquals(scanDaCompraPerdido({ temScanNoAparelho: true, scanSalvoDaCompra: null, scanNaConta: false }), false);
+  assertEquals(scanDaCompraPerdido({ temScanNoAparelho: false, scanSalvoDaCompra: 'id-do-scan', scanNaConta: false }), false);
+  assertEquals(scanDaCompraPerdido({ temScanNoAparelho: false, scanSalvoDaCompra: undefined, scanNaConta: true }), false);
 });

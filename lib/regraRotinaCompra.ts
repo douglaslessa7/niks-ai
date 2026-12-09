@@ -48,3 +48,14 @@ export function perfilIncompleto(u: { pregnancy_status?: string | null; concerns
   const semQueixas = !Array.isArray(u?.concerns) || (u!.concerns as unknown[]).length === 0;
   return semGravidez && semQueixas;
 }
+
+/**
+ * O scan da compra se perdeu entre a compra e o cadastro? (09/dez/2026, "Carregando…" sem fim)
+ * Sem foto e sem relatório no aparelho, sem scan já gravado por esta compra e sem nenhum scan
+ * na conta: não há de onde tirar a rotina. Antes, a compra terminava como "ok" e ela caía no app
+ * sem scan e sem rotina. Agora ela é levada ao scan de novo. Quem já tem scan na conta
+ * (ex.: fez um dentro do app) segue como antes.
+ */
+export function scanDaCompraPerdido(p: { temScanNoAparelho: boolean; scanSalvoDaCompra: string | null | undefined; scanNaConta: boolean }): boolean {
+  return !p.temScanNoAparelho && !p.scanSalvoDaCompra && !p.scanNaConta;
+}

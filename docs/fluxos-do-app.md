@@ -36,6 +36,7 @@ Um só fluxo para todas, sem flag (`INICIO_DO_POS_COMPRA` em `lib/paywallFlow.ts
 pc-boas-vindas → pc-criar-rotina → (pc-camera) → pc-gerando → pc-rotina-pronta → pc-foto → pc-projecao → bv-pacto → pc-recompensa → pc-sequencia → pc-tudo-pronto → pc-exclusivos.
 
 - Saída: sem conta vai ao cadastro e depois a `loading-rotina`; já logada vai direto a `loading-rotina`; ex-convidada vai à Home e abre um scan novo.
+- Scan perdido entre a compra e o cadastro (sem foto nem relatório no aparelho e nenhum scan na conta): a compra grava o resto, mas não termina como "ok". Da `loading-rotina` ela vai à Home e o scan do rosto abre; em segundo plano, a aba Rotina mostra "Escanear minha pele".
 - Produtos de casa: cada foto é identificada na hora; +20 pontos por produto reconhecido e único, até 7. A fila de envio vale 7 dias.
 - Retomada: volta à tela em que parou. A ex-convidada nunca retoma. Limite real em [em-aberto.md](em-aberto.md).
 - Lembrete local 10 minutos depois, só sem conta e com permissão já dada.
@@ -54,7 +55,7 @@ Ligado no servidor (`grupos_config.convidada_ligada`). A convidada entra com o c
 
 **Home.** Herói do skincare, missões, pontos do dia, "Pra você" (espinha, scan, chat, progresso, produto, conquistas), grupo e produtos. O botão de skincare só acende na janela do horário dela.
 
-**Rotina.** A ideal (`protocolos`) é só leitura e nasce na compra, é refeita uma vez no primeiro scan dentro do app e quando a aba abre sem rotina. A Minha rotina (`minha_rotina_passos`) é a que ela edita. A sessão vai de `/skincare` a `/skincare-sessao`, check-in e carta ou pontos. Horários só se editam no Perfil. Na lista, só o passo que vale hoje leva número (1…n, o mesmo n do contador "k/n"); o de outro dia, apagado, fica com o círculo vazio e não vira check na rotina concluída. O banco tira contraindicações antes de gravar (ver [servidor](servidor-e-funcoes.md#trava-de-contraindicação)).
+**Rotina.** A ideal (`protocolos`) é só leitura e nasce na compra, é refeita uma vez no primeiro scan dentro do app e quando a aba abre sem rotina. A Minha rotina (`minha_rotina_passos`) é a que ela edita. A sessão vai de `/skincare` a `/skincare-sessao`, check-in e carta ou pontos. Horários só se editam no Perfil. A leitura da rotina tem tempo-limite (20 s; Minha rotina 30 s; geração 90 s): estourou, a tela de erro de sempre, com "Tentar novamente". Sem usuária com a aba na tela: sem sessão vai ao login, senão à mesma tela de erro. Na lista, só o passo que vale hoje leva número (1…n, o mesmo n do contador "k/n"); o de outro dia, apagado, fica com o círculo vazio e não vira check na rotina concluída. O banco tira contraindicações antes de gravar (ver [servidor](servidor-e-funcoes.md#trava-de-contraindicação)).
 
 **Lote.** Monta a rotina com até 7 produtos de casa, um lote por dia. Entradas: primeira opção do chat, tutorial da Rotina e atalho do guia. Só a frente do produto.
 

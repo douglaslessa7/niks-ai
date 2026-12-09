@@ -92,6 +92,8 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 | `login_sem_onboarding` | Login em conta sem onboarding | `conta`, `origem` | `lib/onboardingObrigatorio.ts` |
 | `onboarding_refeito_concluido` | Fim das boas-vindas já logada | — | `lib/onboardingObrigatorio.ts` |
 | `rotina_tentou_de_novo` / `rotina_seguiu_para_o_app` | Tela de espera da rotina | `tentativa`, `motivo(s)`, `tentativas` | `app/(onboarding)/loading-rotina.tsx` |
+| `compra_sem_scan` | O scan da compra se perdeu antes do cadastro e a conta não tem scan: ela é levada ao scan do rosto | — | `lib/concluirCompra.ts` |
+| `rotina_sem_sessao` | Aba Rotina na tela sem usuária: foi ao login ou à tela de erro | `destino`: `login` \| `erro` | `app/(app)/(abas)/protocolo.tsx` |
 | `rotina_nao_salva` / `rotina_adiada` / `rotina_recuperada` / `rotina_desistiu` | Compra sem rotina pronta | `tentativa`, `falhas` | `lib/concluirCompra.ts`, `app/index.tsx` |
 | `codigo_tela_vista` / `codigo_digitado` / `codigo_pulado` | Tela do código do grupo | `resultado`, `origem` | `app/(onboarding)/codigo-grupo.tsx` |
 
