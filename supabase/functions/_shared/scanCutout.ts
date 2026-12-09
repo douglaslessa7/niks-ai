@@ -4,8 +4,7 @@
 // recortar-produto (sob demanda: scans antigos, coleção/estante). Ordem:
 //   1. catálogo  — marca + nome batem (com segurança) com um produto do catálogo que já
 //                  tem recorte → usa a URL pública dele (sem custo);
-//   2. reuso     — a mesma usuária já tem um scan recortado do mesmo produto → copia;
-//   3. replicate — BiRefNet (sprited/birefnet) na foto do scan → corta bordas
+//   2. replicate — BiRefNet (sprited/birefnet) na foto do scan → corta bordas
 //                  transparentes com folga → máx. 1024px → WebP com transparência
 //                  (qualidade 90, convertido pelo Storage) → product-scans/{user}/{scan}_recorte.webp.
 // Grava em product_scans.recorte_* ('ok' ou 'falhou'). Nunca lança: falha vira 'falhou'
@@ -146,7 +145,9 @@ async function avisarFaltaCredito(supabase: any, scanId: string) {
   } catch (e) { console.error('scanCutout: alerta 402 falhou', String(e)) }
 }
 
-// fromPhoto: pula catálogo/reuso e recorta a foto do scan · force: refaz mesmo já estando 'ok'
+// Sem "reuso" de scan anterior da usuária (08/dez/2026): um scan novo sempre recorta a foto
+// NOVA (ou usa o catálogo). O reuso repetia a foto antiga mesmo depois de ela escanear de novo.
+// fromPhoto: pula o catálogo e recorta a foto do scan · force: refaz mesmo já estando 'ok'
 type Opts = { fromPhoto?: boolean; force?: boolean }
 
 // Garante o recorte do scan. Devolve o estado final ('ok' | 'falhou') e de onde veio.
@@ -179,23 +180,9 @@ export async function ensureScanCutout(supabase: any, scanId: string, opts: Opts
         await done({ recorte_status: 'ok', recorte_origem: 'catalogo', recorte_url: hit.imagem_recorte_url, recorte_path: null, recorte_w: hit.imagem_recorte_w, recorte_h: hit.imagem_recorte_h, recorte_erro: null })
         return { status: 'ok', origem: 'catalogo' }
       }
-      // 2. Reuso — scan anterior da MESMA usuária, mesmo produto, já recortado.
-      const { data: prev } = await supabase
-        .from('product_scans')
-        .select('id, produto_nome, produto_marca, recorte_origem, recorte_path, recorte_url, recorte_w, recorte_h')
-        .eq('user_id', scan.user_id)
-        .eq('recorte_status', 'ok')
-        .neq('id', scanId)
-        .order('created_at', { ascending: false })
-        .limit(200)
-      const same = (prev ?? []).find((p: any) => sameBrand(norm(p.produto_marca), marca) && sameName(norm(p.produto_nome), nome))
-      if (same) {
-        await done({ recorte_status: 'ok', recorte_origem: 'reuso', recorte_url: same.recorte_url, recorte_path: same.recorte_path, recorte_w: same.recorte_w, recorte_h: same.recorte_h, recorte_erro: null })
-        return { status: 'ok', origem: 'reuso' }
-      }
     }
 
-    // 3. Replicate na foto do scan.
+    // 2. Replicate na foto do scan (a foto NOVA, deste scan).
     if (!scan.image_path) throw new Error('scan sem foto')
     const token = Deno.env.get('REPLICATE_API_TOKEN')
     if (!token) throw new Error('REPLICATE_API_TOKEN ausente')
