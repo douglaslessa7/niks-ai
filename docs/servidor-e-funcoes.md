@@ -179,6 +179,10 @@ Migration `20261231170000_rotina_gravador_unico`, aplicada em 09/dez/2026 às 16
 - O chat (`niks-chat` e `approve-coach-protocol-change`) grava pela `aplicar_rotina`, com a revisão lida antes como base e `recusar`. Em conflito, relê e tenta mais uma vez. O approve devolve `passos_pedidos`, `passos_gravados`, `passos_barrados` e `passos_sem_produto`.
 - A edição manual pelo app (passo, adicionar do scan, adicionar da ideal, reordenar) ainda grava direto e só sobe a revisão. Passa a usar a `aplicar_rotina` na etapa 5.
 - Teste: `supabase/tests/rotina_gravador_test.mjs` (PGlite).
+- Etapa 4, rotina a partir da estante (PR `feat/rotina-da-estante`, **não publicado**; hoje o ar é o descrito acima):
+  - `_shared/motor/estante.ts`: quem é dela (`classificarEstante`: passo dela, marcado, scan dela sem marcação em estante de até 40 itens), fichas com a lista da tabela de ingredientes (`carregarEstante`) e o esqueleto (`montarDaEstante`: rotina ideal + essenciais que faltarem + tônico e olhos só com produto dela) decidido pelo `decidirCasa`;
+  - lote (`montar-rotina-com-produtos`) e geração/regeneração (`recomendar-produtos`, `montarProdutosV2`) usam isso nas contas da chave do gravador; as outras seguem como antes;
+  - `regenerar_minha_rotina(uid, passos, fora)` (migration `20261231260000`): sem rotina, cria; com rotina, cópia e troca só os passos do motor, preservando os dela (`rotina_com_preservados`), pela `aplicar_rotina` (origem `geracao`, aplica direto). Fora da chave, repassa para a `montar_minha_rotina_v2`. Teste: `supabase/tests/rotina_regenerar_estante_test.mjs`. Volta: `supabase/rollback/20261231260000_rotina_regenerar_estante_volta.sql`.
 
 ## Configs em produção
 

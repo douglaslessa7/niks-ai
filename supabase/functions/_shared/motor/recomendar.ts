@@ -14,8 +14,11 @@ import { montarPlano } from './plano.ts'
 import { ativoLegivelEn, PEDIDO_COPIES_EN, SEM_PRODUTO_EN, type Idioma } from './ingles.ts'
 import {
   ativosDoScan, escolherProdutos, fortesDaRotina, listaDoCatalogo, passosVazios, tipoDoPasso,
-  type Escolha, type ItemCasa, type ProdutoCatalogo, type TipoPasso, produtosQueNaoBatem, produtoBateComPasso,
+  type Escolha, type ItemCasa, type ProdutoCatalogo, type ResultadoProdutos, type TipoPasso, produtosQueNaoBatem, produtoBateComPasso,
 } from './produtos.ts'
+import type { ContextoCasa, ResultadoCasa } from './casa.ts'
+import { carregarEstante, marcarPassosDela, montarDaEstante } from './estante.ts'
+import { foraDaColecao, FORTE_SEM_LISTA } from './lote.ts'
 
 const ROTULO: Record<TipoPasso, string> = {
   limpeza: 'Limpeza', tonico: 'Tônico', tratamento: 'Tratamento', olhos: 'Tratamento', hidratante: 'Hidratação', protetor: 'Proteção',
@@ -117,6 +120,38 @@ export interface OpcoesRecomendar {
   protocolo?: { id?: string; rotina_am: unknown[]; rotina_pm: unknown[]; dicas?: (string | null)[] }
   /** Idioma do celular (etapa 3 da tradução): textos para ela em inglês. Padrão: português. */
   idioma?: Idioma
+  /** Força (teste) a rotina a partir da estante; sem o campo, vale a chave do gravador único. */
+  estante?: boolean
+}
+
+/** Esta conta grava pela `aplicar_rotina`? (chave `rotina_config.gravador`; erro = não). */
+async function usaGravador(db: any, uid: string): Promise<boolean> {
+  const { data, error } = await db.rpc('usa_gravador_unico', { p_uid: uid })
+  return !error && data === true
+}
+
+/**
+ * Etapa 4: a decisão da estante no formato da escolha de sempre (`recomendacoes_produtos`,
+ * cópias, estabilidade). `extras`: passos fora da rotina ideal (sem `passo_ideal`).
+ */
+function escolhasDaEstante(d: ResultadoCasa, produtoDe: Map<string, string | null>, forteSemLista: string[]): ResultadoProdutos & { extras: Set<Escolha> } {
+  const extras = new Set<Escolha>()
+  const escolhas = d.passos.map((x) => {
+    const c = x.casa
+    const e: Escolha = {
+      passo: x.passo, periodo: x.periodo, ativo: x.ativo,
+      casa: c && c.colecaoId ? {
+        colecaoId: c.colecaoId, produtoId: produtoDe.get(c.colecaoId) ?? null, nome: c.nome, marca: c.marca, categoria: c.categoria,
+        ativos: [...new Set([...c.papel, ...c.seguranca.filter((a) => ATIVOS[a].forte)])], alergenos: [], seguroGestante: null,
+      } : null,
+      principal: c ? null : x.principal, alternativas: x.alternativas, foraDoOrcamento: false,
+    }
+    if (x.extra) extras.add(e)
+    return e
+  })
+  const casaFora = d.fora.filter((x) => x.ficha.colecaoId).map((x) => ({ colecaoId: x.ficha.colecaoId!, motivo: x.motivo.texto }))
+  for (const id of forteSemLista) if (!casaFora.some((x) => x.colecaoId === id)) casaFora.push({ colecaoId: id, motivo: FORTE_SEM_LISTA.pt })
+  return { escolhas, casaFora, avisos: [], extras }
 }
 
 // Rotina do motor novo tem "ativo" em todo passo.
@@ -233,7 +268,33 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
 
   const passos = passosComAtivo(rotina, efetivo)
 
-  const r = escolherProdutos(passos, catalogo, casa, filtros, op.idioma ?? 'pt')
+  // Etapa 4 (09/dez/2026): contas da chave do gravador único montam a rotina a partir da estante
+  // (`estante.ts`: regra A + B + C, esqueleto, segurança do casa.ts). As outras: como antes.
+  const comEstante = !!uid && (op.estante ?? await usaGravador(db, uid))
+  const forteSemLista: string[] = []
+  let decisaoEstante: ReturnType<typeof montarDaEstante> | null = null
+  let foraDaIdeal = new Set<Escolha>()
+  let fichasEstante: Awaited<ReturnType<typeof carregarEstante>> = []
+  let r: ResultadoProdutos
+  if (comEstante) {
+    const produtoDe = new Map<string, string | null>()
+    const fichas = fichasEstante = await carregarEstante(db, uid!, [], log, forteSemLista, produtoDe)
+    const ctxCasa: ContextoCasa = {
+      perfil, plano, filtros, alergiaDescricao: onboarding.allergy_description ?? null, memorias,
+      fortesPermitidos: filtros.fortesPermitidos as AtivoId[], ativosDoPlano: [...efetivo] as AtivoId[],
+    }
+    decisaoEstante = montarDaEstante(passos, fichas, catalogo, filtros, ctxCasa)
+    const x = escolhasDaEstante(decisaoEstante, produtoDe, forteSemLista)
+    foraDaIdeal = x.extras
+    r = x
+    log('ESTANTE_DECISAO', {
+      fichas: fichas.length, na_rotina: decisaoEstante.passos.filter((d) => d.casa).length,
+      sugestoes: decisaoEstante.passos.filter((d) => !d.casa && d.principal).length,
+      fora: decisaoEstante.fora.map((y) => y.motivo.tipo), acrescentados: decisaoEstante.acrescentados,
+    })
+  } else {
+    r = escolherProdutos(passos, catalogo, casa, filtros, op.idioma ?? 'pt')
+  }
 
   // Produtos estáveis (01/dez/2026): o principal de antes fica enquanto o passo/ativo não mudar e
   // ele ainda servir para o perfil de agora; o que mudar fica registrado com o motivo (o app mostra).
@@ -288,7 +349,8 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
   // Minha rotina já com produto (o que vai para montar_minha_rotina_v2).
   const indice = { am: 0, pm: 0 }
   const passosMinha = r.escolhas.map((e) => {
-    const i = indice[e.periodo]++
+    // Passo fora da rotina ideal (estante: pré-limpeza, tônico, olhos, sérum suave): sem passo_ideal.
+    const i = foraDaIdeal.has(e) ? null : indice[e.periodo]++
     return {
       periodo: e.periodo,
       nome: e.passo.name,
@@ -298,7 +360,7 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
       tempo_espera: e.passo.waitTime ?? null,
       cor: e.passo.color ?? null,
       dias: Array.isArray(e.passo.dias) && e.passo.dias.length ? e.passo.dias : null,
-      passo_ideal: { periodo: e.periodo, indice: i, id: e.passo.id ?? null, nome: e.passo.name },
+      passo_ideal: i == null ? null : { periodo: e.periodo, indice: i, id: e.passo.id ?? null, nome: e.passo.name },
       produto: e.casa ? { colecao_id: e.casa.colecaoId } : e.principal ? { produto_id: e.principal.id } : null,
       // Só para leitura humana no teste (a função SQL ignora):
       produto_nome: e.casa ? `${e.casa.marca} ${e.casa.nome} (de casa)` : e.principal ? `${e.principal.marca} ${e.principal.nome}` : null,
@@ -308,7 +370,7 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
   if (op.simular) {
     return {
       simulado: true, plano, recomendacao, passosMinha, fortes, vazios: vazios.length, troca,
-      avisos: r.avisos, casaFora: r.casaFora,
+      avisos: r.avisos, casaFora: r.casaFora, estante: comEstante,
     }
   }
 
@@ -323,9 +385,16 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
     await db.from('protocolos').update({ dicas }).eq('id', proto.id)
   }
 
-  const { data: nMinha, error: eMinha } = await db.rpc('montar_minha_rotina_v2', {
-    p_uid: uid, p_passos: passosMinha, p_substituir: op.substituir === true,
-  })
+  if (comEstante) await marcarPassosDela(db, uid!, fichasEstante, log)
+  // Estante: regenera a Minha rotina (troca só os passos do motor; os dela ficam), pela
+  // `aplicar_rotina` (migration 20261231260000). As outras contas: como antes.
+  const { data: nMinha, error: eMinha } = comEstante
+    ? await db.rpc('regenerar_minha_rotina', {
+      p_uid: uid, p_passos: passosMinha, p_fora: foraDaColecao(decisaoEstante!, () => null, forteSemLista),
+    })
+    : await db.rpc('montar_minha_rotina_v2', {
+      p_uid: uid, p_passos: passosMinha, p_substituir: op.substituir === true,
+    })
   if (eMinha) log('MINHA_ROTINA_ERRO', { erro: eMinha.message })
 
   // Produtos de casa: motivo de quem ficou de fora; limpa o de quem entrou.

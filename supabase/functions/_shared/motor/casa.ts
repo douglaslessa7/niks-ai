@@ -74,6 +74,14 @@ export interface FichaCasa {
   medicamento: boolean
   /** Nome + lista, normalizados (alergênicos e memória de reação). */
   texto: string
+  /**
+   * Estante (etapa 4, 09/dez/2026): de onde vem a certeza de que ela tem o produto.
+   * 0 = produto num passo que ELA montou; 1 = foto de lote/pós-compra ou marcado por ela;
+   * 2 = "tenho" vindo de scan dela, sem marcação. Sem o campo (fotos do lote) = 1.
+   */
+  prioridade?: number
+  /** Estante: "tenho" sem marcação e sem lista de ingredientes → só passos básicos, nunca tratamento. */
+  soBasico?: boolean
 }
 
 // Ingredientes que costumam estar no máximo em 1% (o que vem DEPOIS deles está abaixo disso).
@@ -295,6 +303,13 @@ export interface ContextoCasa {
   fortesPermitidos: AtivoId[]
   /** Ativos do plano efetivo. */
   ativosDoPlano: AtivoId[]
+  /** Rotina montada a partir da estante (`estante.ts`, só contas da chave do gravador). */
+  estante?: boolean
+  /**
+   * Estante: passos opcionais do esqueleto (tônico, olhos) que só existem se ela tiver o
+   * produto: sem sugestão do catálogo e sem ativo forte nem ativo fora do turno.
+   */
+  opcionais?: Set<Passo>
 }
 
 export type TipoMotivo =
@@ -507,6 +522,15 @@ function pontos(f: FichaCasa, plano: Plano, d?: { passo: Passo; periodo: 'am' | 
     -f.indice,                                        // o escaneado primeiro
   ]
 }
+/**
+ * PONTO DE ESCOLHA entre dois produtos DELA que servem no mesmo passo (negativo = `a` vem antes).
+ * Primeiro a certeza de que ela tem o produto (`prioridade`: passo dela > foto/marcado > scan
+ * sem marcação), depois o critério de sempre (`pontos`). A régua de nota de compatibilidade
+ * (outra sessão, em andamento) vai substituir o critério de `pontos` AQUI, sem mexer no resto.
+ */
+export function escolherEntreDela(a: FichaCasa, b: FichaCasa, plano: Plano, d?: { passo: Passo; periodo: 'am' | 'pm' }): number {
+  return ((a.prioridade ?? 1) - (b.prioridade ?? 1)) || melhor(a, b, plano, d)
+}
 function melhor(a: FichaCasa, b: FichaCasa, plano: Plano, d?: { passo: Passo; periodo: 'am' | 'pm' }): number {
   const pa = pontos(a, plano, d)
   const pb = pontos(b, plano, d)
@@ -518,12 +542,18 @@ const POSSESSIVO: Record<Dor, string> = {
   'Acne/espinhas': 'as suas', 'Manchas': 'as suas', 'Cravos': 'os seus', 'Oleosidade': 'a sua', 'Rugas': 'as suas',
   'Poros dilatados': 'os seus', 'Olheiras': 'as suas', 'Ressecamento': 'o seu', 'Textura irregular': 'a sua',
 }
-function textoRepetido(vencedor: FichaCasa, plano: Plano, perdedor?: FichaCasa): string {
+function textoRepetido(vencedor: FichaCasa, plano: Plano, perdedor?: FichaCasa, estante = false): string {
   // O mesmo produto escaneado duas vezes.
   if (perdedor && norm(nomeDoProduto(perdedor)) === norm(nomeDoProduto(vencedor))) {
     return 'Você escaneou este produto duas vezes; ele já está na sua rotina.'
   }
   const d = plano.marcadas.find((x) => (DOR_ATIVOS[x] ?? []).some((a) => vencedor.papel.includes(a)))
+  // Estante (etapa 4): texto aprovado em 09/dez/2026.
+  if (estante) {
+    return d
+      ? `Você já usa o ${nomeDoProduto(vencedor)} para isso, e ele trata melhor ${POSSESSIVO[d]} ${DOR_NOME[d]}.`
+      : `Você já usa o ${nomeDoProduto(vencedor)} para isso.`
+  }
   return d
     ? `Sua rotina já usa o ${nomeDoProduto(vencedor)}, que trata melhor ${POSSESSIVO[d]} ${DOR_NOME[d]}.`
     : `Sua rotina já usa o ${nomeDoProduto(vencedor)}, que faz o mesmo papel.`
@@ -628,19 +658,26 @@ export function decidirCasa(
 
   // Produtos de casa que servem no passo, os bons em ordem e os "claramente piores".
   const opcoesDeCasa = (d: { passo: Passo; periodo: 'am' | 'pm'; ativo: AtivoId | null }, ignorar?: DecisaoPasso) => {
-    const cands = aptas.filter((x) => !finais.has(x.indice) && livre(x, d, ignorar) && fazOPapel(x, d.passo, ativoExigido(d), ctx))
+    // "Tenho" sem marcação e sem lista (estante): só passos básicos, nunca tratamento.
+    const soBasicoNao = (x: FichaCasa) => !!x.soBasico && (tipoDoPasso(d.passo) === 'tratamento' || !!ativoExigido(d))
+    const opcionalNao = (x: FichaCasa) => !!ctx.opcionais?.has(d.passo) &&
+      (fortesDe(x).length > 0 || !x.papel.every((a) => ATIVOS[a].periodos.includes(d.periodo)))
+    const cands = aptas.filter((x) => !finais.has(x.indice) && !soBasicoNao(x) && !opcionalNao(x) && livre(x, d, ignorar) && fazOPapel(x, d.passo, ativoExigido(d), ctx))
     const piores = new Map<number, Motivo>()
     for (const x of cands) { const m = claramentePior(x, d.passo, d.ativo, ctx); if (m) piores.set(x.indice, m) }
-    let boas = cands.filter((x) => !piores.has(x.indice)).sort((a, b) => melhor(a, b, ctx.plano, d))
+    let boas = cands.filter((x) => !piores.has(x.indice)).sort((a, b) => escolherEntreDela(a, b, ctx.plano, d))
     // Dois hidratantes em casa: usa os dois (um de manhã, outro à noite) antes de repetir o mesmo.
+    // Estante: só dentro da mesma prioridade (o "tenho" sem marcação não tira o lugar de outro dela).
     if (tipoDoPasso(d.passo) === 'hidratante') {
       const usado = (x: FichaCasa) => decisoes.some((y) => y !== ignorar && y.casa?.indice === x.indice)
-      boas = [...boas.filter((x) => !usado(x)), ...boas.filter(usado)]
+      const nivel = (x: FichaCasa) => x.prioridade ?? 1
+      boas = [...boas].sort((a, b) => (nivel(a) - nivel(b)) || (Number(usado(a)) - Number(usado(b))))
     }
     return { boas, cands, piores }
   }
 
   const catalogoDoPasso = (d: { passo: Passo; ativo: AtivoId | null }, ignorar?: DecisaoPasso) => {
+    if (ctx.opcionais?.has(d.passo)) return [] // passo opcional: só com produto dela
     let lista = listaDoCatalogo(d.passo, d.ativo, catalogo, f)
     // O mesmo produto do catálogo não vai em dois passos de tratamento diferentes.
     if (EH_TRAT(d.passo)) {
@@ -654,7 +691,7 @@ export function decidirCasa(
     const d: DecisaoPasso = { passo, periodo, ativo, casa: null, principal: null, alternativas: [] }
     const { boas, cands, piores } = opcoesDeCasa(d)
     d.casa = boas[0] ?? null
-    for (const x of boas.slice(1)) anota(x, { tipo: 'repetido', texto: textoRepetido(d.casa!, ctx.plano, x) })
+    for (const x of boas.slice(1)) anota(x, { tipo: 'repetido', texto: textoRepetido(d.casa!, ctx.plano, x, ctx.estante) })
     if (!d.casa) for (const x of cands) anota(x, piores.get(x.indice)!)
     const lista = catalogoDoPasso(d)
     d.principal = d.casa ? null : lista[0] ?? null
@@ -688,11 +725,11 @@ export function decidirCasa(
   //     passo extra: no máximo 1 por turno, sem ativo forte, sem um ativo que o plano já trata
   //     em outro passo, e só com ativos que podem naquele turno (19/nov/2026: usar o máximo
   //     do que ela já tem). Antes dos olhos/hidratante/protetor do turno.
-  const suave = (x: FichaCasa) => x.categoria === 'serum' && !fortesDe(x).length &&
+  const suave = (x: FichaCasa) => x.categoria === 'serum' && !x.soBasico && !fortesDe(x).length &&
     !x.papel.some((a) => ctx.ativosDoPlano.includes(a)) && !decisoes.some((d) => d.casa?.indice === x.indice)
   for (const per of ['am', 'pm'] as const) {
     const pode = (x: FichaCasa) => suave(x) && x.papel.every((a) => ATIVOS[a].periodos.includes(per))
-    const x = aptas.filter(pode).sort((a, b) => melhor(a, b, ctx.plano))[0]
+    const x = aptas.filter(pode).sort((a, b) => escolherEntreDela(a, b, ctx.plano))[0]
     if (!x) continue
     const a = x.papel[0]
     const modelo = a ? ATIVOS[a].passoModelo : null

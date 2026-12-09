@@ -133,7 +133,7 @@ Tudo certo: `gravador = 'todas'`. Os eventos `rotina_substituida` de menos de 1 
 
 ### Etapas 4 a 7 (estimativa: 13 a 17 dias)
 
-- **4. `montar-rotina`:**
+- **4. `montar-rotina`** (PR `feat/rotina-da-estante`, 09/dez/2026, não publicado; detalhes em [em-aberto](em-aberto.md)):
   - plano de ativos (`montarPlano`);
   - `decidirCasa` sobre a estante inteira;
   - esqueleto por categoria (limpeza, tônico, sérum ou tratamento, olhos, hidratante, protetor);
