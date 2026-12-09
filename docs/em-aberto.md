@@ -25,16 +25,21 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
 ## Técnico
 
-- **Troca para o `gpt-6-luna` (09/dez/2026): publicada a 0%, falta subir para 10% (aguarda OK).** Migration `20261231200000_ia_modelos_config` aplicada e registrada em 09/dez. Publicadas em 09/dez, cada uma montada sobre o download do ar só com a troca de modelo:
+- **Troca para o `gpt-6-luna` (09/dez/2026): no ar a 100% nas quatro funções.**
 
-  | Função | Antes | Agora |
-  |---|---|---|
-  | `analisar-produto` | 53 | **54** |
-  | `analyze-skin` | 61 | 62 |
-  | `analyze-skin-app` | 28 | 29 |
-  | `analise-rapida` | 15 | 16 |
+  | Função | Antes | Versões publicadas | `ia_modelos_config` |
+  |---|---|---|---|
+  | `analisar-produto` | 53 | 54 (luna), **57** (effort pela config) | 100%, `esforco = 'low'` desde 19:29 UTC |
+  | `analyze-skin` | 61 | **62** | 100%, effort padrão |
+  | `analyze-skin-app` | 28 | **29** | 100%, effort padrão |
+  | `analise-rapida` | 15 | **16** | 100%, effort padrão |
 
-  Conferido em cada uma: OPTIONS 200, sem login igual a antes, chamada real com a conta interna respondida pelo `gpt-5.4-mini` (a 0%, o mesmo de antes). Backup das versões anteriores: `~/Developer/niks-ai-backups/2026-12-09_luna/ar/`. **Quem for mexer no `analisar-produto` (filtro solar, nota estável) parte da v54**: o código dela está no PR da troca (`roteador.ts`, `index.ts`, `_shared/modelo-novo.ts`, `_shared/ia-custos.ts`). Se baixar do ar, o download já traz a v54.
+  - Linha do tempo (UTC): 0% ao publicar; 10% às 18:32; 100% às 18:37. Migrations `20261231200000_ia_modelos_config` e `20261231240000_ia_modelos_esforco` (coluna `esforco`; vazio = padrão do modelo) aplicadas e registradas.
+  - A v57 do `analisar-produto` é a v56 do ar (v55 da nota estável + reserva da busca de ingredientes, da outra sessão) mais só o meu diff: `esforco` em `_shared/modelo-novo.ts` e `reasoning_effort` no `roteador.ts`. Só o modelo novo recebe o effort; o mini de reserva segue sem. Conferido depois de publicar: OPTIONS 200, sem login 401, `produto_chave` e `perfil_hash` gravando, identificação pelo luna. **Quem for mexer no `analisar-produto` parte da v57.**
+  - Por que `low` no scan (teste offline, 40 produtos × 3 perfis × 3 rodadas): 7,5 s de média e p90 de 9,4 s, contra 12,4 s e 17,1 s do luna padrão (`medium`). Qualidade quase igual à do padrão e bem melhor que a do mini: falso alarme para gestante 3 de 119 (mini 14), veredito mudou entre rodadas 6% (mini 16%).
+  - Rosto com `low` (teste offline no `analyze-skin`, 60 selfies × 3 rodadas): 14,1 s de média e p90 de 15,5 s, contra 23,3 s e 26,9 s do padrão, com consistência parecida. Mais peles classificadas como normal e menos como mista; a concordância com a produção não piorou. **Não aplicado**: as funções de rosto ainda não leem `esforco`, e aplicar pede publicar as duas. Aguarda decisão.
+  - Vigia até 10/dez 21:00 UTC: volta as quatro funções para 0% (só configuração, nunca publica) se a reserva passar de 20% ou o tempo médio passar do tempo-limite numa função com ≥ 5 tentativas, ou se aparecer erro novo em `erros_app` no scan, no rosto ou na rápida. Erro da API conta como leitura que falhou, nunca como disparo. Log: `~/Developer/niks-ai-backups/2026-12-09_luna/vigia/vigia.log`.
+  - Backups: v53/v61/v28/v15 em `~/Developer/niks-ai-backups/2026-12-09_luna/ar/`; v56 em `~/Developer/niks-ai-backups/2026-12-09_luna_esforco/ar-v56/`. Voltar o effort: `update ia_modelos_config set esforco = null where funcao = 'analisar-produto';`
 - Apagar `motor-teste` (era temporária).
 - Cupom aposentado: desligar a campanha no Superwall, as funções e a tela.
 - Refeição aposentada: remover `analyze-food`, `food-camera` e `food-report` quando nenhuma versão em uso chamar.

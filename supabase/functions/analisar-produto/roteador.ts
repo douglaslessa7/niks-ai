@@ -204,6 +204,7 @@ async function chamarClaude(cfg: Config, apiKey: string, systemPrompt: string, t
 // pelo mesmo caminho, só com outro `modelo` e o `signal` do tempo-limite.
 async function chamarOpenAI(
   systemPrompt: string, texto: string, imagens: Imagem[], modelo: string = MODELO_OPENAI, signal?: AbortSignal,
+  esforco: string | null = null,
 ): Promise<{ texto: string; uso: Uso }> {
   const userContent: any[] = [{ type: 'text', text: texto }]
   for (const img of imagens) {
@@ -224,6 +225,8 @@ async function chamarOpenAI(
       },
       body: JSON.stringify({
         model: modelo,
+        // Effort do modelo novo pela config (`ia_modelos_config.esforco`); vazio = padrão do modelo.
+        ...(esforco ? { reasoning_effort: esforco } : {}),
         max_completion_tokens: 4096,
         stream: false,
         response_format: { type: 'json_object' },
@@ -355,9 +358,9 @@ export async function analisar(args: {
       novo,
       chamarNovo: (modelo, signal) => {
         const inicio = Date.now()
-        const promessa = chamarOpenAI(systemPrompt, texto + textoExtra, imagens, modelo, signal)
+        const promessa = chamarOpenAI(systemPrompt, texto + textoExtra, imagens, modelo, signal, novo?.esforco ?? null)
         chamadaNova = {
-          provedor: 'openai', modelo, esforco: null, conta: null,
+          provedor: 'openai', modelo, esforco: novo?.esforco ?? null, conta: null,
           // Cortada pelo tempo-limite: a API não informa o uso → linha com 0 e `uso_estimado`.
           uso: promessa.then((o) => o.uso, (e) => (e as { uso?: Uso })?.uso ?? { ...USO_ZERO, estimado: true }),
           duracaoMs: promessa.then(() => Date.now() - inicio, () => Date.now() - inicio),

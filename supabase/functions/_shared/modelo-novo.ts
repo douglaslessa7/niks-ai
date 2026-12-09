@@ -12,7 +12,8 @@
 
 import { verifyJWT } from './jwt.ts'
 
-export type ConfigModelo = { modelo: string; percentual: number; timeoutMs: number }
+// `esforco` (dez/2026): reasoning_effort pedido ao modelo novo; null = padrão do modelo.
+export type ConfigModelo = { modelo: string; percentual: number; timeoutMs: number; esforco?: string | null }
 
 /** Lance esta quando o modelo respondeu, mas a resposta não serve (JSON inválido, incompleta). */
 export class RespostaInvalida extends Error {}
@@ -30,7 +31,7 @@ export async function lerConfigModelo(funcao: string): Promise<ConfigModelo | nu
     const chave = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
     if (!url || !chave) throw new Error('sem SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY')
     const res = await fetch(
-      `${url}/rest/v1/ia_modelos_config?funcao=eq.${encodeURIComponent(funcao)}&select=modelo,percentual,timeout_ms`,
+      `${url}/rest/v1/ia_modelos_config?funcao=eq.${encodeURIComponent(funcao)}&select=modelo,percentual,timeout_ms,esforco`,
       { headers: { apikey: chave, Authorization: `Bearer ${chave}` }, signal: AbortSignal.timeout(3_000) },
     )
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -38,7 +39,8 @@ export async function lerConfigModelo(funcao: string): Promise<ConfigModelo | nu
     const percentual = Number(linha?.percentual)
     const timeoutMs = Number(linha?.timeout_ms)
     if (linha?.modelo && Number.isFinite(percentual) && percentual > 0 && Number.isFinite(timeoutMs) && timeoutMs > 0) {
-      valor = { modelo: String(linha.modelo), percentual: Math.min(100, percentual), timeoutMs }
+      const esforco = typeof linha.esforco === 'string' && linha.esforco ? linha.esforco : null
+      valor = { modelo: String(linha.modelo), percentual: Math.min(100, percentual), timeoutMs, esforco }
     }
   } catch (e) {
     console.error('[modelo-novo] config ilegível, modelo novo desligado', funcao, String((e as Error)?.message ?? e))

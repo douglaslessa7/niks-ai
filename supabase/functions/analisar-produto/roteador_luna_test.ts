@@ -17,6 +17,7 @@ type Resp = { status?: number; corpo: unknown } | 'trava'
 let anthropic: () => Resp = () => ({ corpo: {} })
 let openai: (modelo: string) => Resp = () => ({ corpo: {} })
 const pedidos: string[] = []
+const esforcos: (string | null)[] = []
 
 const responder = (r: Resp, signal?: AbortSignal | null): Promise<Response> => {
   if (r === 'trava') {
@@ -33,12 +34,13 @@ globalThis.fetch = (async (entrada: string | URL | Request, init?: RequestInit) 
   const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url
   const signal = init?.signal ?? (entrada instanceof Request ? entrada.signal : null)
   if (url.includes('ia_modelos_config')) {
-    return responder({ corpo: [{ modelo: 'gpt-6-luna', percentual: 100, timeout_ms: 300 }] })
+    return responder({ corpo: [{ modelo: 'gpt-6-luna', percentual: 100, timeout_ms: 300, esforco: 'low' }] })
   }
   if (url.includes('api.anthropic.com')) { pedidos.push('claude'); return responder(anthropic(), signal) }
   if (url.includes('api.openai.com')) {
     const corpo = JSON.parse(String(init?.body ?? (entrada instanceof Request ? await entrada.clone().text() : '{}')))
     pedidos.push(corpo.model)
+    esforcos.push(corpo.reasoning_effort ?? null)
     return responder(openai(corpo.model), signal)
   }
   throw new Error(`fetch inesperado: ${url}`)
@@ -86,6 +88,7 @@ const { analisar } = await import('./roteador.ts')
 
 async function rodar() {
   pedidos.length = 0
+  esforcos.length = 0
   linhas = []
   const r = await analisar({
     supabase, userId: 'usuaria-teste', systemPrompt: 'sistema', texto: 'contexto',
@@ -122,6 +125,8 @@ Deno.test('3. luna ok (já sem Claude na fila)', async () => {
   assertEquals([r.modelo, r.reserva], ['gpt-6-luna', false])
   assertEquals(pedidos, ['gpt-6-luna'])
   assertEquals(linhas.map((l) => l.modelo), ['gpt-6-luna'])
+  assertEquals(esforcos, ['low']) // effort da config vai só para o modelo novo
+  assertEquals(linhas[0].esforco, 'low')
 })
 
 Deno.test('4. luna falha (HTTP 400) → mini', async () => {
@@ -130,6 +135,7 @@ Deno.test('4. luna falha (HTTP 400) → mini', async () => {
   assertEquals(r.result.produto.nome, 'gpt-5.4-mini')
   assertEquals([r.modelo, r.reserva], ['gpt-5.4-mini', true])
   assertEquals(pedidos, ['gpt-6-luna', 'gpt-5.4-mini'])
+  assertEquals(esforcos, ['low', null]) // a reserva (mini) segue sem effort, como antes
   const [luna, mini] = linhas
   assert(luna.fallback_motivo.startsWith('abandonada: gpt-6-luna: erro'), luna.fallback_motivo)
   assert(mini.fallback_motivo.includes('gpt-6-luna: erro'), mini.fallback_motivo)

@@ -109,7 +109,9 @@ Deno.test('config ilegível, vazia ou inválida → modelo novo desligado (null)
       assertEquals(await lerConfigModelo(funcao), null, funcao)
     }
     globalThis.fetch = (async () => new Response('[{"modelo":"gpt-6-luna","percentual":10,"timeout_ms":25000}]')) as typeof fetch
-    assertEquals(await lerConfigModelo('valida'), { modelo: 'gpt-6-luna', percentual: 10, timeoutMs: 25000 })
+    assertEquals(await lerConfigModelo('valida'), { modelo: 'gpt-6-luna', percentual: 10, timeoutMs: 25000, esforco: null })
+    globalThis.fetch = (async () => new Response('[{"modelo":"gpt-6-luna","percentual":100,"timeout_ms":25000,"esforco":"low"}]')) as typeof fetch
+    assertEquals((await lerConfigModelo('com-esforco'))?.esforco, 'low')
   } finally {
     globalThis.fetch = real
   }
