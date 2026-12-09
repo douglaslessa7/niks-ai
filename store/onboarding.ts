@@ -275,6 +275,15 @@ type AppStore = {
   // Rotina limpa ao voltar ao foco — um scan avulso depois nunca cai num passo.
   rotinaPassoAlvo: { passoId: string; nome: string; periodo: 'am' | 'pm'; em: number } | null
   setRotinaPassoAlvo: (v: { passoId: string; nome: string; periodo: 'am' | 'pm'; em: number } | null) => void
+  // Pedido da PRÓXIMA análise de produto (item 7 da build 1.68): "Analisar de novo"
+  // (`novaAnalise`, sem o cache da nota estável) ou produto corrigido por ela (pedido S4).
+  // Lido UMA vez pelo useProductAnalysis e limpo no sucesso. Em memória.
+  produtoReanalise: { novaAnalise: true; corrigeScanId?: string | null; produtoCorrigido?: { produto_id: string | null; marca: string | null; nome: string; variante?: string | null } | null } | null
+  setProdutoReanalise: (v: AppStore['produtoReanalise']) => void
+  // Item da estante que espera a foto nova ("Trocar foto" do Editar produto): o resultado do
+  // scan troca a foto e o scan desse item, em vez de criar outro. Vale 15 min. Em memória.
+  estanteItemAlvo: { colecaoId: string; em: number } | null
+  setEstanteItemAlvo: (v: { colecaoId: string; em: number } | null) => void
   // Regiões do rosto que ela marcou no mapa do onboarding (`mapa-rosto.tsx`: 'testa' |
   // 'nariz' | 'bochechas' | 'queixo'), para a linha "Região" da rotina pronta
   // (`rotina-pronta-v2.tsx`, 04/nov/2026). FORA do `onboarding` de propósito: não entra na
@@ -518,6 +527,10 @@ export const useAppStore = create<AppStore>()(persist((set, get) => ({
   setProductDetailTarget: (id) => set({ productDetailTarget: id }),
   rotinaPassoAlvo: null,
   setRotinaPassoAlvo: (v) => set({ rotinaPassoAlvo: v }),
+  produtoReanalise: null,
+  setProdutoReanalise: (v) => set({ produtoReanalise: v }),
+  estanteItemAlvo: null,
+  setEstanteItemAlvo: (v) => set({ estanteItemAlvo: v }),
   regioesFoco: [],
   setRegioesFoco: (v) => set({ regioesFoco: v }),
   escolhaParaPasso: null,
@@ -762,7 +775,7 @@ export const useAppStore = create<AppStore>()(persist((set, get) => ({
     }
   },
 
-  reset: () => set({ onboarding: initialOnboarding, scanResult: null, scanImageUri: null, foodImageBase64: null, foodImageMimeType: null, productImageBase64: null, productImageMimeType: null, productScanResult: null, pendingShare: null, productSourceUrl: null, productSourceTitle: null, collagePhotos: [], collageGrid: 'grid4', stickerSpec: null, stickerSheetSeen: false, homePhotoDraft: null, skinImageBase64: null, skinImageUri: null, skinCollagesBase64: [], skinScanLayout: null, skinFaceLandmarks: null, skinLadosBase64: [], skinScanId: null, protocolResult: null, prefetchedProtocol: null, skinPreviewUrl: null, selectedScan: null, selectedFoodResult: null, selectedFoodImageUrl: null, rotinaPassoAlvo: null, escolhaParaPasso: null, regioesFoco: [], analiseRapida: null, cartaChegadaVista: false, etapaCartaOb: null }),
+  reset: () => set({ onboarding: initialOnboarding, scanResult: null, scanImageUri: null, foodImageBase64: null, foodImageMimeType: null, productImageBase64: null, productImageMimeType: null, productScanResult: null, pendingShare: null, productSourceUrl: null, productSourceTitle: null, collagePhotos: [], collageGrid: 'grid4', stickerSpec: null, stickerSheetSeen: false, homePhotoDraft: null, skinImageBase64: null, skinImageUri: null, skinCollagesBase64: [], skinScanLayout: null, skinFaceLandmarks: null, skinLadosBase64: [], skinScanId: null, protocolResult: null, prefetchedProtocol: null, skinPreviewUrl: null, selectedScan: null, selectedFoodResult: null, selectedFoodImageUrl: null, rotinaPassoAlvo: null, produtoReanalise: null, estanteItemAlvo: null, escolhaParaPasso: null, regioesFoco: [], analiseRapida: null, cartaChegadaVista: false, etapaCartaOb: null }),
 }), {
   // ── Persistência em disco (AsyncStorage) ──────────────────────────────────
   // O store era 100% em memória, então TODO cache dele morria ao fechar o app —

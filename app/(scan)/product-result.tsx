@@ -9,7 +9,9 @@ import { clearShareResume } from '../../lib/shareResume';
 import { useColecaoToggle } from '../../hooks/useColecaoToggle';
 import { supabase } from '../../lib/supabase';
 import { getUserId } from '../../lib/currentUser';
-import { addToColecao } from '../../lib/colecao';
+import { addToColecao, trocarFotoDoItem } from '../../lib/colecao';
+import { CORRIGIR_PRODUTO_NO_SERVIDOR, alternativasDoScan, type ProdutoAlternativo } from '../../lib/correcaoProduto';
+import CorrigirProdutoSheet from '../../components/product/CorrigirProdutoSheet';
 import { avaliarProduto } from '../../lib/avisoProduto';
 import { definirProdutoDoPasso, garantirMinhaRotina } from '../../lib/minhaRotina';
 import { adicionarDoScan, desfazerAdicao, type Desfazer } from '../../lib/adicionarDoScan';
@@ -79,6 +81,40 @@ export default function ProductResult() {
     irParaGuia('d2-pronto');
     void verificarDesafios();
   }, [passoGuia, col.owned]);
+
+  // ── Item 7 (build 1.68): "Analisar de novo" e "Não é esse" ───────────────────
+  // Os dois refazem a análise com a MESMA foto (está no store) pela tela de carregamento;
+  // o pedido vai pelo store (`produtoReanalise`), lido uma vez pelo useProductAnalysis.
+  const reanalisar = (pedido: NonNullable<ReturnType<typeof useAppStore.getState>['produtoReanalise']>) => {
+    if (!productImageBase64) return;
+    useAppStore.getState().setProdutoReanalise(pedido);
+    trackFora('product_reanalise', { tipo: pedido.produtoCorrigido ? 'corrigido' : 'de_novo', catalogo: !!pedido.produtoCorrigido?.produto_id });
+    router.replace('/(scan)/product-loading' as any);
+  };
+  const [corrigindo, setCorrigindo] = useState(false);
+  const corrigirPara = (p: ProdutoAlternativo) => {
+    setCorrigindo(false);
+    // Modal fechando: espera a animação antes de trocar de tela (dois Modais falham no iOS).
+    setTimeout(() => reanalisar({
+      novaAnalise: true, corrigeScanId: r?.scan_id ?? null,
+      produtoCorrigido: { produto_id: p.produto_id, marca: p.marca, nome: p.nome },
+    }), 350);
+  };
+  const podeReanalisar = r?.status === 'ok' && !!r?.scan_id && !!productImageBase64;
+
+  // ── "Trocar foto" do Editar produto da estante (item 7) ─────────────────────
+  // O scan novo troca a foto (e o scan) do item que pediu, em vez de criar outro.
+  const itemAlvo = useAppStore((st) => st.estanteItemAlvo);
+  const trocouRef = useRef(false);
+  useEffect(() => {
+    if (trocouRef.current || !itemAlvo || r?.status !== 'ok' || !r?.scan_id) return;
+    useAppStore.getState().setEstanteItemAlvo(null);
+    if (Date.now() - itemAlvo.em > 15 * 60_000) return;
+    trocouRef.current = true;
+    void trocarFotoDoItem(itemAlvo.colecaoId, r.scan_id, typeof r.compatibilidade === 'number' ? r.compatibilidade : null)
+      .then(() => { haptics.success(); col.recheck(); Alert.alert(t('Foto trocada'), t('A foto nova já está na sua estante.')); })
+      .catch(() => { haptics.error(); Alert.alert(t('Não deu para trocar a foto'), t('Tente de novo em instantes.')); });
+  }, [itemAlvo, r?.status, r?.scan_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── "Escanear produto" da folha "Escolher produto" (Rotina, Fase 2) ──────────
   // Se a usuária veio da folha (`rotinaPassoAlvo`, válido por 15 min), o produto
@@ -264,6 +300,16 @@ export default function ProductResult() {
       rescanLabel={productScanResult?.status === 'precisa_foto' ? t('Tirar outra foto') : t('Escanear outro produto')}
       colecao={colecaoSrc && col.owned !== null ? { owned: col.owned, busy: col.busy, onToggle: col.toggle } : undefined}
       rotina={!veioDaRotina && !alvo && r?.status === 'ok' && r?.scan_id ? { estado: rotinaEstado, onAdd: () => { void adicionarNaRotina(); } } : undefined}
+      identificacao={podeReanalisar ? {
+        onCorrigir: CORRIGIR_PRODUTO_NO_SERVIDOR ? () => setCorrigindo(true) : undefined,
+        onAnalisarDeNovo: () => reanalisar({ novaAnalise: true }),
+      } : undefined}
+    />
+    <CorrigirProdutoSheet
+      aberta={corrigindo}
+      alternativas={alternativasDoScan(r)}
+      onEscolher={corrigirPara}
+      onFechar={() => setCorrigindo(false)}
     />
     {/* "Adicionado à sua rotina da manhã, depois do sérum · Desfazer" */}
     {!!aviso && (

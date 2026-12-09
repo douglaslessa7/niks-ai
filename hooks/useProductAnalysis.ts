@@ -67,6 +67,8 @@ export function useProductAnalysis({
   const countdownRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const demandTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const productNameRef = useRef(productName);
+  // undefined = ainda não leu o store; null = análise normal.
+  const reanaliseRef = useRef<ReturnType<typeof useAppStore.getState>['produtoReanalise'] | undefined>(undefined);
   productNameRef.current = productName;
 
   useEffect(() => {
@@ -109,6 +111,10 @@ export function useProductAnalysis({
         if (!accessToken) throw new Error('Sem sessão válida');
 
         const name = productNameRef.current?.trim();
+        // "Analisar de novo" / produto corrigido (item 7): o pedido guardado no store vale
+        // para esta análise (todas as tentativas dela) e é limpo no sucesso.
+        if (reanaliseRef.current === undefined) reanaliseRef.current = useAppStore.getState().produtoReanalise;
+        const re = reanaliseRef.current;
         const response = await fetch(`${SUPABASE_URL}/functions/v1/analisar-produto`, {
           method: 'POST',
           headers: {
@@ -121,6 +127,9 @@ export function useProductAnalysis({
             clientScanId: clientScanIdRef.current,
             idioma,
             ...(name ? { productName: name } : {}),
+            ...(re ? { novaAnalise: true } : {}),
+            ...(re?.corrigeScanId ? { corrige_scan_id: re.corrigeScanId } : {}),
+            ...(re?.produtoCorrigido ? { produtoCorrigido: re.produtoCorrigido } : {}),
           }),
         });
         if (!response.ok) {
@@ -132,6 +141,7 @@ export function useProductAnalysis({
         if (!mountedRef.current) return;
 
         if (progressTimerRef.current) clearTimeout(progressTimerRef.current);
+        if (re) useAppStore.getState().setProdutoReanalise(null);
         setProductScanResult(data);
         currentPercentageRef.current = 100;
         setPercentage(100);
@@ -145,6 +155,7 @@ export function useProductAnalysis({
           ia_reserva: typeof data?.ia_reserva === 'boolean' ? data.ia_reserva : null,
           veio_do_cache: data?.veio_do_cache === true,
           produto_chave: typeof data?.produto_chave === 'string' ? data.produto_chave : null,
+          reanalise: re ? (re.produtoCorrigido ? 'corrigido' : 'de_novo') : null,
         });
 
         if (navigateOnSuccess) {

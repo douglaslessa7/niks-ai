@@ -75,6 +75,7 @@ const TELAS_DA_PILHA = [
   'set-name', 'skin-result', 'calendario', 'conquistas', 'alarme', 'progresso', 'dica-do-dia',
   'caminhada', 'seus-grupos', 'grupo', 'grupo-ranking', 'grupo-jornada', 'checkin', 'skincare',
   'skincare-sessao', 'revisao-denuncias', 'produto-amiga', 'checkin-detalhe', 'convidar-grupo',
+  'editar-produto',
 ];
 // Rolagem horizontal ou grade que se arrasta de lado: voltar só pela borda esquerda.
 const SO_BORDA = new Set(['skin-result', 'calendario', 'conquistas', 'progresso', 'grupo-ranking', 'checkin-detalhe', 'alarme']);
@@ -196,6 +197,7 @@ function GlobalBottomBar() {
   const isActive = (route: string) => pathname === route || pathname.startsWith(`${route}/`)
     || (route === '/protocolo' && (pathname === '/alarme' || pathname === '/progresso'))
     || (route === '/perfil' && pathname === '/set-name')
+    || (route === '/recomendacao-produtos' && pathname === '/editar-produto')
     || (route === '/grupos' && ['/seus-grupos', '/grupo', '/grupo-ranking', '/grupo-jornada'].includes(pathname));
 
   const activeColor = isDark ? NAV_ACTIVE_DARK : NAV_ACTIVE;

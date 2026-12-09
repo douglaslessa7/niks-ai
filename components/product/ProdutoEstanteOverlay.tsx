@@ -530,6 +530,10 @@ export default function ProdutoEstanteOverlay({ item, origem, onVisivel, onFecho
                   <Icone d="M12 15V4M8 7.5L12 3.5l4 4M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13" />
                 </BotaoBase>
               )}
+              {/* Editar nome, marca e foto (item 7 da build 1.68): tela própria (dois Modais falham). */}
+              <BotaoBase rotulo={t('Editar')} onPress={() => { haptics.tap(); fechar(() => router.push({ pathname: '/editar-produto', params: { id: item.id } } as any)); }}>
+                <Icone d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3zM13.5 6.5l3 3" />
+              </BotaoBase>
               <BotaoBase rotulo={t('Remover')} cor="#D8483F" onPress={remover}>
                 <Icone cor="#D8483F" d="M4.5 7h15M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M6.5 7l.8 12a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1l.8-12M10 11v5M14 11v5" />
               </BotaoBase>
