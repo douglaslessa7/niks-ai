@@ -62,6 +62,7 @@ export function foraDaColecao(
 export function resultadoDoLote(r: ResultadoCasa, fichas: FichaCasa[], total: number) {
   const porIndice = new Map(fichas.map((f) => [f.indice, f]))
   const foraPorIndice = new Map(r.fora.map((x) => [x.ficha.indice, x.motivo]))
+  const ressalvaPorIndice = new Map((r.ressalvas ?? []).map((x) => [x.indice, x.texto]))
   const naRotina = r.passos.filter((d) => d.casa)
 
   const produtos = []
@@ -79,6 +80,8 @@ export function resultadoDoLote(r: ResultadoCasa, fichas: FichaCasa[], total: nu
     const seg = ehCorteDeSeguranca(m)
     const remedio = m?.tipo === 'medicamento'
     const passo = naRotina.find((d) => d.casa!.indice === i)
+    // Reação leve (09/dez/2026): o produto da mesma família entra "com ressalva", com o aviso leve.
+    const ressalva = !m && passo ? ressalvaPorIndice.get(i) ?? null : null
     const dias = passo ? diasDoPasso(passo.passo) : null
     produtos.push({
       indice: i, identificado: true, nome: f.nome, marca: f.marca, categoria: CATEGORIA_TEXTO[f.categoria],
@@ -87,11 +90,11 @@ export function resultadoDoLote(r: ResultadoCasa, fichas: FichaCasa[], total: nu
       ativos_detectados: f.papel.map((a) => ATIVOS[a].nome),
       // Remédio de receita nunca sai "pode usar" (sem selo verde): com ressalva e a orientação
       // do dermatologista. Se o perfil contraindica, o corte de segurança vem antes (evitaria).
-      veredito: seg ? 'evitaria' : remedio ? 'com_ressalva' : 'pode_usar',
-      compatibilidade: remedio ? null : seg ? 25 : 80,
-      nivel_aviso: seg ? (FORTE_AVISO.includes(m!.tipo) || m!.forte ? 'forte' : 'leve') : remedio ? 'leve' : 'nenhum',
-      motivo: m?.texto ?? null,
-      motivo_tipo: m?.tipo ?? null,
+      veredito: seg ? 'evitaria' : remedio || ressalva ? 'com_ressalva' : 'pode_usar',
+      compatibilidade: remedio || ressalva ? null : seg ? 25 : 80,
+      nivel_aviso: seg ? (FORTE_AVISO.includes(m!.tipo) || m!.forte ? 'forte' : 'leve') : remedio || ressalva ? 'leve' : 'nenhum',
+      motivo: m?.texto ?? ressalva,
+      motivo_tipo: m?.tipo ?? (ressalva ? 'reacao_familia' : null),
       avisos: [],
       uso: { diario: !dias, dias },
     })

@@ -23,7 +23,7 @@ import type { PerfilMotor, Plano } from './plano.ts'
 import { diasDoPasso, type Passo } from './conferencia.ts'
 import { normMarca, normNome, semelhanca } from '../ingredientes.ts'
 import { listaDoCatalogo, produtoBateComPasso, tipoDoPasso, type FiltrosPele, type ProdutoCatalogo, type TipoPasso } from './produtos.ts'
-import { avaliarProduto, textoReacao } from './reacoes.ts'
+import { ativosCortados, avaliarProduto, lerReacoes, textoReacao, type Reacao } from './reacoes.ts'
 import { ehMedicamento, remedioForte as remedioForteTexto, remedioQueEvitaGravidez as remedioGravidezTexto } from './remedio.ts'
 
 const norm = (s: string | null | undefined) => ` ${String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')} `.replace(/\s+/g, ' ')
@@ -383,6 +383,22 @@ function fortesDe(f: FichaCasa): AtivoId[] {
   return f.seguranca.filter((a) => ATIVOS[a].forte)
 }
 
+// Reação "forte" escrita no texto (igual à régua da nota: `regua.ts`).
+const FORTE_ESCRITO = /\bforte\b|\bstrong\b|\bgrave\b|\bsevere\b/i
+
+/** Reações do perfil para o lote: sem "forte" escrito, todas valem como leves (régua da nota). */
+export function reacoesDoLote(ctx: ContextoCasa): Reacao[] {
+  const descr = String(ctx.alergiaDescricao ?? '')
+  const forte = FORTE_ESCRITO.test(descr)
+  return lerReacoes(descr).map((r) => (forte ? r : { ...r, intensidade: 'leve' as const, revisarDermato: false }))
+}
+
+/** Produto que entra, mas é da mesma família de uma reação leve: o texto da ressalva. */
+export function ressalvaDeReacao(f: FichaCasa, ctx: ContextoCasa): string | null {
+  const v = avaliarProduto({ ativos: f.seguranca, texto: f.texto }, reacoesDoLote(ctx))
+  return v?.tipo === 'ressalva' ? textoReacao(v) : null
+}
+
 /** Ela não pode usar este produto? (null = pode). */
 export function corteDeSeguranca(f: FichaCasa, ctx: ContextoCasa): Motivo | null {
   // Reação/alergia do perfil.
@@ -395,9 +411,13 @@ export function corteDeSeguranca(f: FichaCasa, ctx: ContextoCasa): Motivo | null
     if (a?.tem(f)) return { tipo: 'reacao', texto: `Você marcou reação a ${a.rotulo}, então ele fica fora.` }
   }
   // 23/nov/2026: por ingrediente (glicólico leve não tira o lático; forte tira a família).
-  const porReacao = avaliarProduto({ ativos: f.seguranca, texto: f.texto }, ctx.filtros.reacoes ?? [])
+  // 09/dez/2026 (a mesma regra da régua da nota): sem "forte" escrito, a reação vale como leve:
+  // sai o produto com o ingrediente; a mesma família entra com ressalva (`ressalvaDeReacao`).
+  const reacoes = reacoesDoLote(ctx)
+  const porReacao = avaliarProduto({ ativos: f.seguranca, texto: f.texto }, reacoes)
   if (porReacao?.tipo === 'bloqueia') return { tipo: 'reacao', texto: textoReacao(porReacao) }
-  const alerg = f.seguranca.find((a) => ctx.filtros.alergiaAtivos.includes(a))
+  const cortados = ativosCortados(reacoes)
+  const alerg = f.seguranca.find((a) => cortados.includes(a))
   if (alerg) return { tipo: 'reacao', texto: `Você marcou reação a ${nomeAtivo(alerg, f)}, então ele fica fora.` }
 
   // Memória de reação a este produto.
@@ -606,6 +626,8 @@ export interface ResultadoCasa {
   fora: { ficha: FichaCasa; motivo: Motivo }[]
   /** Registro das trocas da conferência final (log). */
   conferencia: string[]
+  /** Produtos na rotina com ressalva de reação (mesma família de uma reação leve). */
+  ressalvas?: { indice: number; texto: string }[]
 }
 
 
@@ -1017,5 +1039,11 @@ export function decidirCasa(
     })
   }
   fora.sort((a, b) => a.ficha.indice - b.ficha.indice)
-  return { passos: decisoes, fora, conferencia }
+  const ressalvas: { indice: number; texto: string }[] = []
+  for (const i of naRotina) {
+    const x = unicas.find((y) => y.indice === i)
+    const texto = x ? ressalvaDeReacao(x, ctx) : null
+    if (texto) ressalvas.push({ indice: i, texto })
+  }
+  return { passos: decisoes, fora, conferencia, ressalvas }
 }

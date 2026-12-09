@@ -390,3 +390,28 @@ Deno.test('estante: produto da estante entra na rotina, mas a tela do lote lista
   const passos = passosDaMinhaRotina(r, (i) => (i === 1001 ? 'item-estante' : null))
   assert(passos.some((x) => x.produto?.colecao_id === 'item-estante'), 'a Minha rotina recebe o item da estante')
 })
+
+// 09/dez/2026: reação no lote com a regra da régua da nota (sem "forte" escrito = leve).
+Deno.test('reação sem intensidade: sai só o ingrediente; a mesma família entra com ressalva', () => {
+  const gli = casa('Sérum Ácido Glicólico 8%', { categoria: 'serum', inci: ['Aqua', 'Glycolic Acid', 'Glycerin', 'Sodium Hydroxide', 'Phenoxyethanol'] })
+  const man = casa('Sérum Ácido Mandélico 10%', { categoria: 'serum', inci: ['Aqua', 'Mandelic Acid', 'Glycerin', 'Sodium Hydroxide', 'Phenoxyethanol'] })
+  const rot = rotina([{ nome: 'Sérum de AHA', ativo: 'aha', dias: ['Seg', 'Qua', 'Sex'] }])
+  const c = ctx({ alergiaDescricao: 'ácido glicólico', fortesPermitidos: ['aha'] }, ['aha'])
+  const r = rodar([gli, man], c, rot)
+  assertEquals(motivo(r, gli.indice)?.tipo, 'reacao')
+  assertEquals(ondeEsta(r, man.indice), ['pm:Sérum de AHA'])
+  assert(r.ressalvas?.some((x) => x.indice === man.indice))
+  const lote = resultadoDoLote(r, [gli, man], Math.max(gli.indice, man.indice))
+  const m = lote.produtos.find((x) => x.indice === man.indice)!
+  assertEquals(m.veredito, 'com_ressalva')
+  assertEquals(m.nivel_aviso, 'leve')
+  assert(String(m.motivo).startsWith('Você marcou reação leve a'))
+})
+
+Deno.test('reação com "forte" escrito: a família inteira sai', () => {
+  const man = casa('Sérum Ácido Mandélico 10%', { categoria: 'serum', inci: ['Aqua', 'Mandelic Acid', 'Glycerin', 'Sodium Hydroxide', 'Phenoxyethanol'] })
+  const rot = rotina([{ nome: 'Sérum de AHA', ativo: 'aha', dias: ['Seg', 'Qua', 'Sex'] }])
+  const r = rodar([man], ctx({ alergiaDescricao: 'reação forte a ácido glicólico', fortesPermitidos: ['aha'] }, ['aha']), rot)
+  assertEquals(ondeEsta(r, man.indice), [])
+  assertEquals(motivo(r, man.indice)?.tipo, 'reacao')
+})
