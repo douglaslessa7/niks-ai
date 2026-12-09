@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View, Text, Image, ScrollView, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { haptics } from '../../lib/haptics';
+import { t } from '../../lib/i18n';
 import { useAppStore } from '../../store/onboarding';
 import { useMixpanel } from '../../lib/mixpanel/MixpanelProvider';
 import {
@@ -25,6 +26,8 @@ const STEP_NAME = 'Tipo de Pele';
 const GAP = 9;
 const SIDE = 17;
 
+// Inglês (dez/2026): só o que aparece passa por `t()`; o valor gravado (`value`) continua em
+// português. Textos em inglês PROPOSTO, aguardam OK do Felipe.
 const GRID = [
   { value: 'Oleosa', sub: 'Brilha durante o dia', img: require('../../assets/onboarding/tipo-pele/oleosa.png') },
   { value: 'Seca', sub: 'Repuxa e descama', img: require('../../assets/onboarding/tipo-pele/seca.png') },
@@ -95,7 +98,7 @@ export function TipoPeleTela({ onContinue, onBack }: { onContinue: () => void; o
         contentContainerStyle={{ paddingTop: y(114), paddingBottom: buttonBottom + OB_BOTAO_H + 24 }}
       >
         {/* Sem subtítulo; "sua pele?" sempre na 2ª linha (pedido do produto). */}
-        <ObTitle>{'Como você descreveria\nsua pele?'}</ObTitle>
+        <ObTitle>{t('Como você descreveria\nsua pele?')}</ObTitle>
 
         {/* Respiro de 40 pt entre a pergunta e as opções (o design tinha 20; pedido do produto). */}
         <View style={{ marginTop: 40, marginHorizontal: SIDE, flexDirection: 'row', flexWrap: 'wrap', gap: GAP }}>
@@ -112,8 +115,8 @@ export function TipoPeleTela({ onContinue, onBack }: { onContinue: () => void; o
               >
                 <Circle img={o.img} />
                 <View style={{ gap: 2, paddingHorizontal: 12, alignItems: 'center' }}>
-                  <Text style={{ fontSize: 16, lineHeight: 21, color: OB.ink, textAlign: 'center' }}>{o.value}</Text>
-                  <Text style={{ fontSize: 14, lineHeight: 18, color: OB.sub, textAlign: 'center' }}>{o.sub}</Text>
+                  <Text style={{ fontSize: 16, lineHeight: 21, color: OB.ink, textAlign: 'center' }}>{t(o.value)}</Text>
+                  <Text style={{ fontSize: 14, lineHeight: 18, color: OB.sub, textAlign: 'center' }}>{t(o.sub)}</Text>
                 </View>
               </ObPress>
             );
@@ -130,8 +133,8 @@ export function TipoPeleTela({ onContinue, onBack }: { onContinue: () => void; o
           >
             <Circle img={UNSURE.img} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontSize: 16, lineHeight: 21, color: OB.ink }}>{UNSURE.value}</Text>
-              <Text style={{ fontSize: 14, lineHeight: 18, color: OB.sub }}>{UNSURE.sub}</Text>
+              <Text style={{ fontSize: 16, lineHeight: 21, color: OB.ink }}>{t(UNSURE.value)}</Text>
+              <Text style={{ fontSize: 14, lineHeight: 18, color: OB.sub }}>{t(UNSURE.sub)}</Text>
             </View>
           </ObPress>
         </View>
