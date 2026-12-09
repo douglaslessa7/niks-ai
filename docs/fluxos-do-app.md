@@ -19,7 +19,7 @@ Login por Apple, Google e e-mail. Apagar conta usa a função `delete-account`.
 
 abertura (vídeo) → nome → código de grupo (só com o modo convidada ligado) → objetivo → transformação → evolução → nascimento → queixas (até 3) → mapa do rosto → preparação → câmera → analisando → carta (2) → solução → seu caminho (pode pedir avaliação da App Store, só Brasil) → perguntas → demo de scan → horário → notificações → comunidade → rotina pronta → paywall.
 
-- Perguntas: sol, protetor, ácidos, maquiagem, gravidez, isotretinoína, alergia, orçamento.
+- Perguntas: tipo de pele, sol, protetor, ácidos, maquiagem, gravidez, isotretinoína, alergia, orçamento. O tipo de pele (Oleosa, Mista, Normal, Seca, Não sei) grava `skin_type`, como a tela antiga `skin-type`, que segue órfã; vai para `users.tipo_pele` e para a análise completa. Fica fora da numeração do funil (passo 0), como isotretinoína e orçamento.
 - O consentimento de IA fica dentro da câmera.
 - Antes da compra só roda `analise-rapida`. Análise completa e rotina vêm depois.
 - São números fixos, não calculados: 40% e 30% das cartas, "200 mil" e os passos da rotina pronta.
@@ -90,6 +90,11 @@ Com o gravador único ([servidor](servidor-e-funcoes.md#gravador-único-da-minha
 **Compartilhar score.** Colagem e adesivo, só pela tela de progresso.
 
 **Avisos.** Lembretes da rotina são locais (manhã, noite e "ainda dá tempo"). Do servidor: grupo, falta você, espinha, scan disponível, lote, denúncia, resumo diário.
+
+**Editar perfil** (Perfil › "Seu perfil de pele"; branch `feat/editar-perfil`, com a pergunta do tipo de pele). Todas as respostas do onboarding numa tela, com as mesmas opções e valores gravados: gestação primeiro, tipo de pele, preocupações (até 3), alergia e reação (com "qual ativo"), isotretinoína, sol, protetor, ácidos, maquiagem e orçamento. Ao salvar, grava em `users`, relê para conferir e classifica a mudança (`lib/perfilRestricao.ts`):
+- mais restritiva (gestação, tentante, amamentando, isotretinoína, pele sensível, reação nova): refaz a rotina sem perguntar e mostra o que saiu e por quê (pedido S3 ao servidor). Enquanto `REFAZER_NO_SERVIDOR` (`lib/refazerRotina.ts`) estiver `false`, só confere os passos com a regra de aviso do app e mostra os que pedem cuidado (nada é gravado);
+- menos restritiva ou outra resposta: pergunta "Quer refazer sua rotina?"; sim abre a proposta (S2) ou, sem o S2, o lote com fotos.
+- A tela `rotina-proposta` mostra a rotina refeita pelo servidor: proposta com os textos aprovados do lote, "Da sua estante" no produto dela e "Ficaram de fora". Textos novos PROPOSTO.
 
 **Suporte.** Só pelo e-mail do NIKS (Perfil). Planejado: chat no app para a usuária falar com a equipe (ver [servidor](servidor-e-funcoes.md#suporte-planejado)).
 
