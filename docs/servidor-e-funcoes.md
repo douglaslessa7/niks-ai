@@ -199,7 +199,7 @@ Migration `20261231170000_rotina_gravador_unico`, aplicada em 09/dez/2026 às 16
 | `ingredientes_config` | busca ligada, teto 100 por dia, tenta de novo em 90 dias |
 | `motor_config` | ativo, lote v2 `todas` |
 | `cartas_config` | regras em [fluxos-do-app.md](fluxos-do-app.md#regras-de-jogo); modo pontos ativo pela versão do app |
-| `grupos_config` | convidada ligada, versão mínima 1.66, cria grupo sem assinatura no servidor |
+| `grupos_config` | convidada ligada, versão mínima 1.67 (desde 09/dez/2026), cria grupo sem assinatura no servidor |
 | `avaliacao_config` | `brasil` |
 | `apple_reembolso_config` | `ligado` |
 

@@ -46,7 +46,7 @@ Superwall → servidor e prova da Apple → RevenueCat como reserva. Nada confir
 - Compra sem confirmação no aparelho: servidor e portão a cada 3 s por 30 s. **Nunca libera por tempo.** O servidor aceita compra deste aparelho de até 15 min sem conta, 60 min com conta.
 - Conta em `contas_teste` é sempre assinante.
 - A tabela `subscriptions` não é prova de pagamento.
-- Versão mínima: `grupos_config.versao_minima`. Desfazer: `update grupos_config set versao_minima = null where id = 1;`
+- Versão mínima: `grupos_config.versao_minima`, hoje `'1.67'` (desde 09/dez/2026; antes `'1.66'`). O app compara com a versão do `app.json` (`Constants.expoConfig.version`), não com o rótulo da loja. Quem está abaixo fica na tela de atualizar. Voltar: `update grupos_config set versao_minima = '1.66' where id = 1;` (ou `null` para desligar).
 - Desligar convidada: `update grupos_config set convidada_ligada = false where id = 1;`
 
 ## Reembolso

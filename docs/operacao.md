@@ -47,7 +47,7 @@ cd ios && pod install             # sempre de dentro de ios/
 ## Versão
 
 - Duas partes (1.67), nunca três.
-- O rótulo na App Store Connect tem de ser **igual** ao do binário. Incidente: a 1.66 saiu como "1.0.67" em 27/nov/2026 e o aviso de atualização nunca apareceu. Conferir:
+- O rótulo na App Store Connect tem de ser **igual** ao `app.json` (ex.: "1.68"). Senão o aviso de nova versão (`components/AvisoAtualizacao.tsx`, que compara o rótulo da loja com a versão instalada) não aparece. Incidentes: a 1.66 saiu como "1.0.67" em 27/nov/2026 e a 1.67 (5) como "1.0.68" em 02/dez/2026. A versão mínima não é afetada, porque lê o `app.json`. Conferir:
   `curl -s "https://itunes.apple.com/lookup?bundleId=br.com.niksai.app&country=br" | grep -o '"version":"[^"]*"'`
 - Subir versão: `app.json`, `ios/NIKS/Info.plist`, `ios/NIKS.xcodeproj/project.pbxproj` (6 blocos: app, NIKSShare, NIKSAction) e `EXUpdatesRuntimeVersion` em `ios/NIKS/Supporting/Expo.plist`.
 - Só o build:
