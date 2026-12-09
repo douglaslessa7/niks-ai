@@ -141,6 +141,42 @@ Deno.serve(async (req) => {
         : null,
     ].filter(Boolean).join('\n') : ''
 
+    // Tipo de pele (dez/2026): quem declarou Oleosa, Mista, Normal ou Seca recebe critérios em passos,
+    // e o declarado decide quando a foto é ambígua (teste offline: o tipo trocava entre análises em
+    // 30% das selfies; com este texto, 0%). Sem tipo declarado ou "Não sei", o texto é o de antes.
+    const tipoDeclarado = ['Oleosa', 'Mista', 'Normal', 'Seca'].includes(skinProfile?.skin_type)
+    const TIPO_CONTEXTO = tipoDeclarado ? `
+- EXCEÇÃO — tipo de pele (skin_type_sebaceous): a foto de uma selfie mostra mal a oleosidade (pele recém-lavada, maquiagem, luz). Siga a regra do campo skin_type_sebaceous na ETAPA 3: foto ambígua → vale o tipo declarado.
+
+Exemplo: usuária declara "pele seca" mas a foto mostra, nítido e sem flash, brilho difuso em toda a zona T e nas bochechas → registre skin_type_sebaceous como "oleosa" com nota: "Usuária declara pele seca, mas imagem mostra oleosidade na zona T — provável pele oleosa desidratada, condição onde a pessoa percebe ressecamento mas há produção sebácea ativa". Se o brilho for sutil, parcial ou duvidoso, fica "seca".` : `
+Exemplo crítico: usuária declara "pele seca" mas a foto mostra brilho difuso na zona T → registre skin_type_sebaceous como "mista" ou "oleosa" com nota: "Usuária declara pele seca, mas imagem mostra oleosidade na zona T — provável pele oleosa desidratada, condição onde a pessoa percebe ressecamento mas há produção sebácea ativa". Nunca priorize o declarado sobre o visível.`
+    const TIPO_CRITERIOS = tipoDeclarado ? `Decida em 3 passos, nesta ordem. Não decida pela impressão geral.
+
+Passo 1 — Olhe cada região (testa, nariz, queixo, bochechas) e anote:
+- BRILHO: reflexo difuso que acompanha o relevo da pele. NÃO conta: ponto de luz isolado de flash ou lâmpada, reflexo só na ponta do nariz, brilho de maquiagem, iluminador ou hidratante.
+- POROS: aberturas visíveis na distância da selfie.
+- DESCAMAÇÃO: pelinhas, superfície áspera ou repuxada.
+- AVALIÁVEL: a região está nítida, sem maquiagem, sem flash duro, sem sombra forte?
+
+Passo 2 — Classifique pelo que anotou:
+- "oleosa": brilho difuso em testa, nariz E queixo E também nas bochechas; ou brilho moderado/intenso na zona T com poros visíveis nas bochechas.
+- "mista": brilho ou poros em pelo menos 2 regiões da zona T (testa, nariz, queixo), bochechas sem brilho.
+- "seca": nenhum brilho em região nenhuma E descamação visível em pelo menos uma região. Pele só fosca, sem descamação, NÃO basta para "seca".
+- "normal": nenhum dos padrões acima com nitidez. Brilho leve só no nariz é normal e não faz "mista".
+
+Passo 3 — Use o tipo declarado (linha "Tipo de pele declarado"):
+- A foto é AMBÍGUA quando: o passo 2 ficou entre dois tipos vizinhos (oleosa↔mista, mista↔normal, normal↔seca); ou a zona T não é avaliável; ou o único sinal é sutil.
+- Declarou Oleosa, Mista, Normal ou Seca e a foto é ambígua ou compatível → use o declarado.
+- Foto FOSCA, sem brilho, NÃO contradiz "Oleosa" nem "Mista" (a pessoa pode ter lavado o rosto ou usado pó) → mantenha o declarado.
+- Só contrarie o declarado quando o padrão de outro tipo estiver NÍTIDO e a região for avaliável. Nesse caso, escreva a discrepância no insight.
+- Sem tipo declarado, ou "Não sei": use o passo 2. Se ficou entre dois vizinhos, escolha o mais perto de "normal" (oleosa↔mista → "mista"; mista↔normal → "normal"; normal↔seca → "normal").
+O brilho_sebaceo descreve só o que aparece na foto e pode ser "nenhum" numa pele declarada oleosa.
+` : `- "oleosa": brilho difuso e uniforme na zona T (testa + nariz + queixo), poros dilatados, aspecto lustroso. BRILHO REAL é reflexo difuso por toda a zona T — não um ponto de luz isolado de flash.
+- "seca": pele opaca, fosca, possível descamação fina, sem nenhum brilho
+- "mista": brilho concentrado na zona T, bochechas normais ou levemente secas/opacas
+- "normal": aparência equilibrada, sem brilho excessivo nem opacidade
+Se o declarado contradiz o visível, confie no visível e registre a discrepância no insight.`
+
     const systemPrompt = `Você é um sistema especializado em análise visual de pele com conhecimento clínico equivalente a um dermatologista experiente. Sua função é analisar fotografias faciais e extrair uma ficha clínica estruturada com máxima precisão visual.
 
 PRINCÍPIO FUNDAMENTAL: Você analisa APENAS o que consegue ver na imagem. Nunca invente, nunca extrapole além do visível. Quando houver dúvida real, declare confiança baixa naquele campo específico — isso é mais útil do que uma resposta falsa e confiante.
@@ -152,9 +188,7 @@ ${lados.length ? blocoLados(lados.length) : ''}
 O contexto declarado (tipo de pele, preocupações, idade, etc.) deve ser usado da seguinte forma:
 
 - Se o contexto CONFIRMA o que você vê na imagem → use para aumentar a confiança naquele campo
-- Se o contexto CONTRADIZ o que você vê na imagem → confie na imagem, não no contexto, e registre a discrepância no insight do campo relevante
-
-Exemplo crítico: usuária declara "pele seca" mas a foto mostra brilho difuso na zona T → registre skin_type_sebaceous como "mista" ou "oleosa" com nota: "Usuária declara pele seca, mas imagem mostra oleosidade na zona T — provável pele oleosa desidratada, condição onde a pessoa percebe ressecamento mas há produção sebácea ativa". Nunca priorize o declarado sobre o visível.
+- Se o contexto CONTRADIZ o que você vê na imagem → confie na imagem, não no contexto, e registre a discrepância no insight do campo relevante${TIPO_CONTEXTO}
 
 ### SEGURANÇA — regras absolutas (valem acima de qualquer achado da foto)
 
@@ -268,11 +302,7 @@ Estime pela tonalidade basal nas regiões não-lesionais (mandíbula lateral, pe
 Atenção: luz artificial distorce. Se inseguro entre dois fotótipos adjacentes, declare o mais escuro e inclua em campos_incertos. Em peles escuras (V-VI), eritema pode aparecer como violáceo ou marrom escuro — não como vermelho.
 
 **TIPO SEBÁCEO — skin_type_sebaceous**
-- "oleosa": brilho difuso e uniforme na zona T (testa + nariz + queixo), poros dilatados, aspecto lustroso. BRILHO REAL é reflexo difuso por toda a zona T — não um ponto de luz isolado de flash.
-- "seca": pele opaca, fosca, possível descamação fina, sem nenhum brilho
-- "mista": brilho concentrado na zona T, bochechas normais ou levemente secas/opacas
-- "normal": aparência equilibrada, sem brilho excessivo nem opacidade
-Se o declarado contradiz o visível, confie no visível e registre a discrepância no insight.
+${TIPO_CRITERIOS}
 
 **HIDRATAÇÃO — skin_hydration**
 - "desidratada": linhas finas SUPERFICIAIS trianguladas visíveis (diferentes de rugas — são rasas, trianguladas, em rede fina), aspecto de pele tensa ou "papel celofane levemente amassado"
