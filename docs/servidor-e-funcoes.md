@@ -16,7 +16,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `analyze-skin` | 61 | não | difere | Análise completa do onboarding, depois da compra |
 | `analyze-skin-app` | 28 | não | difere | Análise do scan dentro do app |
 | `apple-notificacoes` | 3 | não | igual | Notificações da Apple: repassa ao Superwall e responde reembolso |
-| `approve-coach-protocol-change` | 37 | não | difere | Aprova ou recusa a mudança proposta no chat |
+| `approve-coach-protocol-change` | 38 | não | difere | Aprova ou recusa a mudança proposta no chat |
 | `assinatura` | 14 | não | difere | Vincula e confere a assinatura da conta |
 | `atribuir-cupom` | 22 | não | igual | Completa o cupom com a conta real (cupom aposentado) |
 | `cartas` | 19 | não | igual | Cartas, pontos, missões, boas-vindas |
@@ -31,9 +31,9 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `generate-skin-preview` | 31 | sim | igual | Preview de pele; o app atual não chama (builds antigas) |
 | `grupos` | 26 | não | igual | Tudo dos grupos, moderação e `convidada_status` |
 | `identificar-produto-casa` | 3 | sim | igual | Identifica produto de casa no pós-compra |
-| `montar-rotina-com-produtos` | 36 | não | difere | Monta a rotina com os produtos dela |
+| `montar-rotina-com-produtos` | 37 | não | difere | Monta a rotina com os produtos dela |
 | `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
-| `niks-chat` | 78 | não | difere | Chat |
+| `niks-chat` | 79 | não | difere | Chat |
 | `recomendar-produtos` | 45 | não | difere | Produtos por passo da rotina |
 | `recortar-catalogo` | 21 | não | igual | Recorta fotos do catálogo |
 | `recortar-produto` | 30 | não | difere | Recorta foto de produto sob demanda |
@@ -56,6 +56,7 @@ São 16 com diferença, contando a `motor-teste`. Conferido arquivo por arquivo 
 - `niks-chat`: a estante ainda sem separar tenho, acabou e quero.
 - `analisar-produto` e `sos-espinha`: registro de custo pelo formato antigo. O custo é gravado.
 - `approve-coach-protocol-change`: texto antigo da ferramenta de proposta e remoção sem ingrediente.
+- `montar-rotina-com-produtos` (v37), `approve-coach-protocol-change` (v38) e `niks-chat` (v79), publicadas em 09/dez/2026: a versão anterior do ar mais só o diff do gravador único (PR #11). O resto da diferença acima continua de fora ([em-aberto.md](em-aberto.md#técnico)).
 - Todas as que levam `_shared/motor`: sem os termos em inglês.
 
 Publicar uma dessas leva junto tudo o que o repo tem a mais nela. Confira o diff da pasta baixada antes.

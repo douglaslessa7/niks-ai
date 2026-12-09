@@ -49,6 +49,7 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
 ## Técnico
 
+- `montar-rotina-com-produtos`, `approve-coach-protocol-change` e `niks-chat` foram publicadas em 09/dez/2026 como a versão que estava no ar mais o diff do PR #11 (gravador único), não a partir do `newdesign3`. O repo continua à frente do ar nessas três ([servidor-e-funcoes.md](servidor-e-funcoes.md#repo--ar)). O próximo deploy delas a partir do `newdesign3` leva junto o que ainda não foi publicado: tradução para inglês (etapa 3), estante separada em tenho, acabou e quero no chat, `rotina: 'ideal'` no contexto do lote e o `assinatura.ts` novo. Testar isso antes de publicar.
 - Apagar `motor-teste` (era temporária).
 - Cupom aposentado: desligar a campanha no Superwall, as funções e a tela.
 - Refeição aposentada: remover `analyze-food`, `food-camera` e `food-report` quando nenhuma versão em uso chamar.
