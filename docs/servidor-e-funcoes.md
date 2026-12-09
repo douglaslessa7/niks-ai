@@ -107,7 +107,7 @@ Migration `20261231140000`, no ar. Vale para qualquer caminho que grave.
 
 ## Gravador único da Minha rotina
 
-Migration `20261231170000_rotina_gravador_unico`, **no repo, ainda não aplicada** (pede OK). Etapa 1 do [plano da estante](plano-rotina-estante.md).
+Migration `20261231170000_rotina_gravador_unico`, aplicada em 09/dez/2026 às 16:38 UTC (8 s), com a chave em `contas` e a lista vazia. Etapa 1 do [plano da estante](plano-rotina-estante.md).
 
 - **Chave** `rotina_config.gravador`:
   - `desligado`, `contas` (a lista `rotina_config.contas`) ou `todas`;
@@ -196,7 +196,7 @@ Os antigos `morning-routine` e `night-routine` não existem mais; os lembretes s
 
 ## Banco e Storage
 
-- 111 migrations aplicadas, mais a `20261231170000` (gravador único), que está no repo e ainda não foi aplicada. Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) está no repo e no banco, mas não no registro de migrations: registrar com `migration repair`, sem reaplicar.
+- 113 migrations aplicadas, até a `20261231170000` (gravador único, 09/dez/2026). Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) foi aplicada à mão em 08/dez e registrada com `migration repair` em 09/dez.
 - RLS ligada em todas as tabelas de `public`.
 - Buckets públicos: `cartas`, `produtos`. Privados (URL assinada): `scans`, `product-scans`, `coach-images`, `colecao`, `grupos`, `rotina-lotes`, `routine-photos`, `skin-previews`.
 - `orphan_storage_folders` e `delete-account` cobrem `scans`, `product-scans`, `coach-images`, `routine-photos`, `colecao`, `rotina-lotes` e `grupos`.
