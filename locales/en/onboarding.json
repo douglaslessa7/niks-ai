@@ -1927,5 +1927,10 @@
   "Esse não parece um produto de skincare para o rosto. Ele entra na sua rotina, sem pontos.": "This doesn't look like a facial skincare product. It goes into your routine, without points.",
   "Não deu para ler o produto. Toque na foto para tentar de novo.": "Couldn't read the product. Tap the photo to try again.",
   "Toque na foto para tentar de novo": "Tap the photo to try again",
-  "Lendo o produto…": "Reading the product…"
+  "Lendo o produto…": "Reading the product…",
+  "Montamos uma rotina com {{usados}} dos seus {{total}} produtos. Sua rotina atual não foi alterada.": "We built a routine with {{usados}} of your {{total}} products. Your current routine hasn't changed.",
+  "Usar a nova rotina": "Use the new routine",
+  "Manter a atual": "Keep my current one",
+  "Montamos uma nova rotina para você": "We built a new routine for you",
+  "Não deu certo. Tentar de novo": "That didn't work. Try again"
 }

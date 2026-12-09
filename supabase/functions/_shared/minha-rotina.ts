@@ -9,7 +9,8 @@
 //
 // Cada passo mapeado carrega `_rowId` (o id do registro). `applyProposal` mantém os
 // passos que não toca (mesmo objeto) e cria os novos sem `_rowId` — é assim que
-// `gravarMudanca` sabe o que manter, apagar ou criar.
+// `gravarMudanca` sabe o que manter, apagar ou criar. Quem grava é a função do banco
+// `aplicar_rotina` (gravador único, 09/dez/2026), numa transação, com a revisão como base.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { classifyStep, detectTargetActive } from './protocol-write.ts'
@@ -88,13 +89,105 @@ function equivalente(novo: any, velho: PassoMinha, en = false): boolean {
   return true // limpeza/hidratante/protetor sem ativo: mesma categoria basta
 }
 
+/** Esta conta grava pela `aplicar_rotina`? (chave `rotina_config.gravador`; erro = não). */
+export async function usaGravadorUnico(supabase: any, userId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('usa_gravador_unico', { p_uid: userId })
+  if (error) { console.warn('usa_gravador_unico', error.message); return false }
+  return data === true
+}
+
+/** Revisão atual da Minha rotina (`rotina_estado`): leia ANTES de `lerMinhaRotina` e passe para `gravarMudanca`. */
+export async function lerRevisao(supabase: any, userId: string): Promise<number | null> {
+  const { data } = await supabase.from('rotina_estado').select('revisao').eq('user_id', userId).maybeSingle()
+  return data?.revisao == null ? null : Number(data.revisao)
+}
+
+export type ResultadoGravacao = {
+  status: 'aplicada' | 'igual' | 'conflito'
+  /** Passos do período que o chat pediu (a lista inteira do período depois da mudança). */
+  pedidos: { nome: string }[]
+  gravados: { nome: string }[]
+  /** O gatilho de trava não deixou entrar (contraindicado para o momento dela). */
+  barrados: { nome: string }[]
+  /** Entraram, mas sem o produto (o gatilho tirou o produto contraindicado). */
+  semProduto: { nome: string }[]
+}
+
 /**
+ * Grava na Minha rotina o resultado de `applyProposal` sobre `lerMinhaRotina`, só no
+ * período da mudança, numa transação só (`aplicar_rotina`, origem 'chat'): o que saiu sai,
+ * o que entrou é criado (origem 'chat'), o resto fica com o mesmo id. Passo criado vem sem
+ * produto — exceto na troca do período inteiro, em que herda o produto (e o aviso) de um
+ * passo antigo equivalente.
+ *
+ * `revisao` (de `lerRevisao`, lida antes de `antes`): se a rotina mudou desde então, nada é
+ * gravado e volta `status: 'conflito'` (quem chama relê e tenta de novo).
+ */
+export async function gravarMudanca(
+  supabase: any, userId: string,
+  antes: { rotina_am: PassoMinha[]; rotina_pm: PassoMinha[] },
+  depois: { rotina_am: any[]; rotina_pm: any[] },
+  changes: { period: 'am' | 'pm'; action?: string; ingredient: string; schedule_days?: string[] | null },
+  en = false,
+  revisao: number | null = null,
+): Promise<ResultadoGravacao> {
+  const per = changes.period
+  const outro = per === 'am' ? 'pm' : 'am'
+  const velhos = per === 'am' ? antes.rotina_am : antes.rotina_pm
+  const novos = per === 'am' ? depois.rotina_am : depois.rotina_pm
+  const doOutro = per === 'am' ? antes.rotina_pm : antes.rotina_am
+
+  const herdaveis = changes.action === 'replace_period' ? [...velhos] : []
+  const doPeriodo = novos.map((s) => {
+    if (s._rowId) return { id: s._rowId, periodo: per }
+    const k = herdaveis.findIndex((v) => v._colecao && equivalente(s, v, en))
+    const herda = k >= 0 ? herdaveis.splice(k, 1)[0] : null
+    const aviso = herda?._aviso as { nivel: string; texto: string | null } | undefined
+    return {
+      periodo: per,
+      nome: s.name ?? null,
+      ingrediente: (s._raw?.ingredient ?? changes.ingredient) || null,
+      instrucao: s.instruction ?? null,
+      dias: diasApp(s._raw ? s._raw.schedule_days : changes.schedule_days),
+      origem: 'chat',
+      colecao_item_id: herda?._colecao ?? null,
+      aviso_nivel: herda && aviso ? aviso.nivel : 'nenhum',
+      aviso_texto: herda && aviso ? aviso.texto : null,
+    }
+  })
+  const lista = [
+    ...doOutro.filter((s) => s._rowId).map((s) => ({ id: s._rowId, periodo: outro })),
+    ...doPeriodo,
+  ]
+  const pedidos = novos.map((s) => ({ nome: String(s.name ?? '') }))
+
+  const { data, error } = await supabase.rpc('aplicar_rotina', {
+    p_uid: userId, p_passos: lista, p_origem: 'chat',
+    p_base_revisao: revisao, p_base_em: null, p_se_mudou: 'recusar',
+    p_resumo: { acao: changes.action ?? null, periodo: per },
+  })
+  if (error) throw error
+  const r = data as { status: string; barrados?: { nome: string | null }[]; sem_produto?: { nome: string | null }[] }
+  if (r.status === 'conflito') return { status: 'conflito', pedidos, gravados: [], barrados: [], semProduto: [] }
+  const barrados = (r.barrados ?? []).map((b) => ({ nome: String(b.nome ?? '') }))
+  const fora = new Set(barrados.map((b) => b.nome))
+  return {
+    status: r.status === 'igual' ? 'igual' : 'aplicada',
+    pedidos,
+    gravados: pedidos.filter((p) => !fora.has(p.nome)),
+    barrados,
+    semProduto: (r.sem_produto ?? []).map((b) => ({ nome: String(b.nome ?? '') })),
+  }
+}
+
+/**
+ * CAMINHO DE ANTES (conta fora da chave `rotina_config.gravador`): grava direto, sem transação.
  * Grava na Minha rotina o resultado de `applyProposal` sobre `lerMinhaRotina`, só no
  * período da mudança: apaga o que saiu, cria o que entrou (origem 'chat') e renumera.
  * Passo criado vem sem produto — exceto na troca do período inteiro, em que herda o
  * produto (e o aviso) de um passo antigo equivalente.
  */
-export async function gravarMudanca(
+export async function gravarMudancaDireta(
   supabase: any, userId: string,
   antes: { rotina_am: PassoMinha[]; rotina_pm: PassoMinha[] },
   depois: { rotina_am: any[]; rotina_pm: any[] },

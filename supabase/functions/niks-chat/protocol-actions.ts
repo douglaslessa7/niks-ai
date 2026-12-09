@@ -1,4 +1,4 @@
-import { temMinhaRotina, lerMinhaRotina, gravarMudanca } from '../_shared/minha-rotina.ts'
+import { temMinhaRotina, lerMinhaRotina, lerRevisao, gravarMudanca, gravarMudancaDireta, usaGravadorUnico, type ResultadoGravacao } from '../_shared/minha-rotina.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { validateProposal, applyProposal, logRefusal, semCamposInternos } from '../_shared/protocol-write.ts'
 import { registrarChatOpenAI } from '../_shared/ia-custos.ts'
@@ -217,20 +217,42 @@ Mensagem da usuária: ${userMessage}`
 
     // Fase 8 (plano da Rotina): quem já tem Minha rotina → a mudança vai para ELA, com as
     // mesmas travas (applyProposal). Os demais seguem na rotina ideal, como antes.
+    // Gravação pela `aplicar_rotina` (09/dez/2026), com a revisão lida antes como base; se a
+    // rotina mudou no meio, relê e aplica de novo, uma vez.
     if (await temMinhaRotina(supabase, userId)) {
-      const antes = await lerMinhaRotina(supabase, userId)
-      const res = applyProposal(antes as any, validation.value)
-      if (!res.ok) {
-        logRefusal('apply-coach', res.reason, { userId, suggestionId: pendingSuggestion.id, payload: validation.value })
-        await supabase.from('coach_protocol_suggestions').update({ status: 'approved' }).eq('id', pendingSuggestion.id)
-        return
-      }
+      // Conta fora da chave do gravador único: grava direto, como antes.
+      const unico = await usaGravadorUnico(supabase, userId)
+      let gravacao: ResultadoGravacao | null = null
       try {
-        await gravarMudanca(supabase, userId, antes, res.next as any, validation.value)
+        for (let tentativa = 0; tentativa < 2; tentativa++) {
+          const revisao = unico ? await lerRevisao(supabase, userId) : null
+          const antes = await lerMinhaRotina(supabase, userId)
+          const res = applyProposal(antes as any, validation.value)
+          if (!res.ok) {
+            logRefusal('apply-coach', res.reason, { userId, suggestionId: pendingSuggestion.id, payload: validation.value })
+            await supabase.from('coach_protocol_suggestions').update({ status: 'approved' }).eq('id', pendingSuggestion.id)
+            return
+          }
+          if (!unico) {
+            await gravarMudancaDireta(supabase, userId, antes, res.next as any, validation.value)
+            gravacao = { status: 'aplicada', pedidos: [], gravados: [], barrados: [], semProduto: [] }
+            break
+          }
+          gravacao = await gravarMudanca(supabase, userId, antes, res.next as any, validation.value, false, revisao)
+          if (gravacao.status !== 'conflito') break
+        }
       } catch (e) {
         console.error('MINHA_ROTINA_WRITE_FAILED', JSON.stringify({ scope: 'apply-coach', userId, suggestionId: pendingSuggestion.id, error: String((e as Error)?.message ?? e) }))
         await supabase.from('coach_protocol_suggestions').update({ status: 'approved' }).eq('id', pendingSuggestion.id)
         return
+      }
+      if (!gravacao || gravacao.status === 'conflito') {
+        console.error('MINHA_ROTINA_WRITE_FAILED', JSON.stringify({ scope: 'apply-coach', userId, suggestionId: pendingSuggestion.id, error: 'conflito' }))
+        await supabase.from('coach_protocol_suggestions').update({ status: 'approved' }).eq('id', pendingSuggestion.id)
+        return
+      }
+      if (gravacao.barrados.length || gravacao.semProduto.length) {
+        console.warn('MINHA_ROTINA_BARRADOS', JSON.stringify({ scope: 'apply-coach', userId, suggestionId: pendingSuggestion.id, barrados: gravacao.barrados, sem_produto: gravacao.semProduto }))
       }
       const agora = new Date().toISOString()
       await supabase.from('coach_protocol_suggestions')

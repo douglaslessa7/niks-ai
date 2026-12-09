@@ -16,7 +16,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `analyze-skin` | 61 | não | difere | Análise completa do onboarding, depois da compra |
 | `analyze-skin-app` | 28 | não | difere | Análise do scan dentro do app |
 | `apple-notificacoes` | 3 | não | igual | Notificações da Apple: repassa ao Superwall e responde reembolso |
-| `approve-coach-protocol-change` | 37 | não | difere | Aprova ou recusa a mudança proposta no chat |
+| `approve-coach-protocol-change` | 38 | não | difere | Aprova ou recusa a mudança proposta no chat |
 | `assinatura` | 14 | não | difere | Vincula e confere a assinatura da conta |
 | `atribuir-cupom` | 22 | não | igual | Completa o cupom com a conta real (cupom aposentado) |
 | `cartas` | 19 | não | igual | Cartas, pontos, missões, boas-vindas |
@@ -33,7 +33,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `identificar-produto-casa` | 3 | sim | igual | Identifica produto de casa no pós-compra |
 | `montar-rotina-com-produtos` | 38 | não | difere | Monta a rotina com os produtos dela |
 | `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
-| `niks-chat` | 78 | não | difere | Chat |
+| `niks-chat` | 79 | não | difere | Chat |
 | `recomendar-produtos` | 45 | não | difere | Produtos por passo da rotina |
 | `recortar-catalogo` | 21 | não | igual | Recorta fotos do catálogo |
 | `recortar-produto` | 30 | não | difere | Recorta foto de produto sob demanda |
@@ -57,6 +57,7 @@ São 16 com diferença, contando a `motor-teste`. Conferido arquivo por arquivo 
 - `niks-chat`: a estante ainda sem separar tenho, acabou e quero.
 - `analisar-produto` e `sos-espinha`: registro de custo pelo formato antigo. O custo é gravado.
 - `approve-coach-protocol-change`: texto antigo da ferramenta de proposta e remoção sem ingrediente.
+- `montar-rotina-com-produtos` (v37), `approve-coach-protocol-change` (v38) e `niks-chat` (v79), publicadas em 09/dez/2026: a versão anterior do ar mais só o diff do gravador único (PR #11). O resto da diferença acima continua de fora ([em-aberto.md](em-aberto.md#técnico)).
 - Todas as que levam `_shared/motor`: sem os termos em inglês.
 
 Publicar uma dessas leva junto tudo o que o repo tem a mais nela. Confira o diff da pasta baixada antes.
@@ -106,6 +107,63 @@ Migration `20261231140000`, no ar. Vale para qualquer caminho que grave.
 - `aplicar_lote_rotina` (lote antigo): o período que o lote deixa vazio é completado com a rotina ideal. Aplicado à mão em 08/dez/2026; a migration `20261231160000` reproduz a função do banco e ainda falta registrá-la como aplicada.
 - O veredito exibido pelo scan de produto não passa pelos gatilhos.
 
+## Gravador único da Minha rotina
+
+Migration `20261231170000_rotina_gravador_unico`, aplicada em 09/dez/2026 às 16:38 UTC (8 s), com a chave em `contas` e a lista vazia. Etapa 1 do [plano da estante](plano-rotina-estante.md).
+
+- **Chave** `rotina_config.gravador`:
+  - `desligado`, `contas` (a lista `rotina_config.contas`) ou `todas`;
+  - a migration entra com `contas` e a lista vazia, então ninguém muda de comportamento até alguém virar a chave;
+  - desde 09/dez/2026 17:50 UTC, a lista tem 701 contas (10% sorteadas por hash fixo do id, sem `contas_teste` nem contas internas);
+  - quem está fora segue pelas funções de antes, guardadas como `criar_minha_rotina_antiga`, `montar_minha_rotina_v2_antiga`, `aplicar_lote_rotina_antiga` e `aplicar_lote_rotina_v2_antiga` (o corpo do banco em 09/dez);
+  - as Edge Functions consultam `usa_gravador_unico(uid)`, e um erro conta como fora.
+- **O que vale para todas, mesmo fora da chave:** a v0, `rotina_estado` e o gatilho `minha_rotina_edicao`. O gatilho marca `edicao` (app) ou `sistema` (gravação fora da `aplicar_rotina`).
+- **Volta:**
+  1. instantânea: `update rotina_config set gravador = 'desligado' where id = 1`;
+  2. completa: `supabase/rollback/20261231170000_rotina_gravador_unico_volta.sql` (as quatro funções de antes, sem o gatilho de edição; tabelas e linhas ficam, sem uso). Leva milissegundos, mais a espera do lock do `drop trigger` (`lock_timeout` de 5 s).
+- **Tempo da migration:** cerca de 5 s no PGlite com volume de produção (2.800 contas). O que mais pesa é a v0.
+- **Monitor diário:** `supabase db query --linked -f scripts/monitor/gravador-unico.sql` compara o grupo da chave com o resto nas últimas 24 h (trocas, lotes, erros, chat, passo em dobro e trava). O "passo em dobro" é aproximado: o resto fica perto de 24% (09/dez), então vale a comparação, não o número.
+
+- `aplicar_rotina(uid, passos, origem, base_revisao, base_em, se_mudou, resumo)` é a única que troca a rotina de uma vez:
+  - uma transação, travando `users`, os passos e `rotina_estado`, nessa ordem;
+  - mantém o id dos passos que ficam e só escreve o que mudou;
+  - os gatilhos de trava continuam valendo, e o passo que eles barram volta em `barrados`;
+  - lista sem nenhum passo válido nunca apaga a rotina.
+- Se a rotina mudou desde a base (`base_revisao` diferente, ou `rotina_estado.mudanca_em` depois de `base_em`), o comportamento depende de `se_mudou`:
+  - `propor`: grava uma proposta em `rotina_versoes`;
+  - `recusar`: devolve `conflito` e não grava nada;
+  - `aplicar`: aplica mesmo assim.
+
+  Sem rotina ainda, aplica sempre.
+- `rotina_estado`: guarda a revisão (sobe a cada mudança, inclusive edição direta pelo app pelo gatilho `minha_rotina_edicao`), a versão atual e quando e por quem a rotina mudou. A geração (`montar_minha_rotina_v2`) não conta como mudança para a base do lote.
+- `rotina_versoes`:
+  - guarda cada versão aplicada (retrato da tabela) ou proposta (a lista pedida), com origem e base;
+  - origens: `v0`, `criar`, `geracao`, `lote`, `lote_antigo`, `compra`, `chat`, `proposta`;
+  - a migration grava a v0 de todas as Minhas rotinas de hoje (2.783 contas em 09/dez), sem apagar nada.
+- Eventos em `rotina_eventos`:
+  - `rotina_substituida`: toda troca aplicada sobre uma rotina que já existia, com `origem`, `origem_anterior` e `minutos_desde_anterior`;
+  - `rotina_proposta`: o lote ou a compra virou proposta.
+- As funções antigas passam por ela, com a mesma assinatura (builds antigas seguem funcionando):
+  - `criar_minha_rotina`;
+  - `montar_minha_rotina_v2` (geração e primeiro scan: só completa produto quando a rotina já existe);
+  - `aplicar_lote_rotina` (lote antigo);
+  - `aplicar_lote_rotina_v2`.
+- Lote, novo e antigo:
+  - preserva os passos `usuaria` e `chat`, antes do protetor solar da manhã (paliativo até a etapa 4);
+  - vira proposta se a rotina mudou depois da base, **só quando o app avisa que sabe mostrar a proposta** (`rotina_lotes.aceita_proposta`, mandado pela build nova). Na build antiga, aplica direto, como antes (com os passos dela preservados);
+  - a base é o envio do lote, ou `rotina_lotes.base_em`, que a fila da compra manda com a data das fotos;
+  - o desfecho fica em `rotina_lotes.rotina_status` (`aplicada`, `proposta`, `recusada`, `igual`, `vazia`) e em `versao_id`.
+- `aplicar_proposta(versao)`: "Usar a nova rotina".
+- `recusar_proposta(versao)`: "Manter a atual". A proposta fica `descartada`, com `resumo.recusada`, e registra o evento `rotina_proposta_recusada`.
+- Estante: `colecao_produtos.marcado_em` diz quando foi ELA quem disse que tem:
+  - toque em "Tenho em casa", "Já comprei" ou "Comprei de novo" na build nova;
+  - foto de lote ou do pós-compra (a migration marca as de hoje pela data de criação).
+
+  O "tenho" automático fica sem marca: produto posto num passo, scan pedido por um passo, a migration de out/2026. O paliativo do lote só usa os itens marcados.
+- O chat (`niks-chat` e `approve-coach-protocol-change`) grava pela `aplicar_rotina`, com a revisão lida antes como base e `recusar`. Em conflito, relê e tenta mais uma vez. O approve devolve `passos_pedidos`, `passos_gravados`, `passos_barrados` e `passos_sem_produto`.
+- A edição manual pelo app (passo, adicionar do scan, adicionar da ideal, reordenar) ainda grava direto e só sobe a revisão. Passa a usar a `aplicar_rotina` na etapa 5.
+- Teste: `supabase/tests/rotina_gravador_test.mjs` (PGlite).
+
 ## Configs em produção
 
 | Tabela | Valor em 01/dez/2026 |
@@ -142,6 +200,7 @@ Os antigos `morning-routine` e `night-routine` não existem mais; os lembretes s
 
 ## Banco e Storage
 
+- 113 migrations aplicadas, até a `20261231170000` (gravador único, 09/dez/2026). Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) foi aplicada à mão em 08/dez e registrada com `migration repair` em 09/dez.
 - `20261231180000` (salicilato de filtro solar não conta como salicílico em `texto_contraindicado`) e `20261231190000` (origem `seguranca` em `rotina_versoes`): aplicadas e registradas em 09/dez/2026.
 - 111 migrations. Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) está no repo e no banco, mas não no registro de migrations: registrar com `migration repair`, sem reaplicar.
 - RLS ligada em todas as tabelas de `public`.

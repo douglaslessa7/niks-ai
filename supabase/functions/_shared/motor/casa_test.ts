@@ -371,3 +371,22 @@ Deno.test('isotretinoína: retinoide e peróxido (cosmético ou remédio) com av
     assertEquals([l.veredito, l.nivel_aviso], ['evitaria', nivel], nome)
   }
 })
+
+// ── Paliativo da etapa 1 (09/dez/2026): produto da estante fora das fotos do lote ──────────
+Deno.test('estante: produto da estante entra na rotina, mas a tela do lote lista só as fotos', () => {
+  const foto = montarFicha({ indice: 1, nome: 'Gel de Limpeza Facial', marca: 'Marca', categoria: 'limpeza' })
+  const daEstante = montarFicha({ indice: 1001, colecaoId: 'item-estante', nome: 'Protetor Solar FPS 50', marca: 'Outra', categoria: 'protetor', fps: 50 })
+  const r = rodar([foto, daEstante])
+  const protetor = r.passos.find((d) => d.casa?.indice === 1001)
+  assert(protetor, 'o protetor da estante entra na rotina')
+  const res = resultadoDoLote(r, [foto, daEstante], 1)
+  const linhas = [...res.rotina.am, ...res.rotina.pm]
+  assert(linhas.every((l) => l.produto_indice <= 1), 'a lista da tela só tem as fotos')
+  assert(res.fora_da_rotina.every((f) => f.produto_indice <= 1))
+  assertEquals(res.produtos.length, 1)
+  const completo = res.rotina_completa.am.find((x) => x.produto_estante)
+  assertEquals(completo?.produto_estante?.colecao_item_id, 'item-estante')
+  assertEquals(completo?.produto_indice, null)
+  const passos = passosDaMinhaRotina(r, (i) => (i === 1001 ? 'item-estante' : null))
+  assert(passos.some((x) => x.produto?.colecao_id === 'item-estante'), 'a Minha rotina recebe o item da estante')
+})

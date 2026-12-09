@@ -45,7 +45,7 @@ chat e edição manual ──► aplicar_rotina, como mudança sobre a versão a
 | # | Etapa | Situação |
 |---|---|---|
 | 0 | Consolidar o que está no ar: merge dos três consertos de 08/dez, repo × ar conferido, registro da migration do lote, docs | PR do `fix/consolidar-ar` |
-| 1 | Gravador único: `rotina_versoes`, `aplicar_rotina`, todos os gravadores passando por ela, evento `rotina_substituida`, paliativo do lote | Em andamento |
+| 1 | Gravador único: `rotina_versoes`, `aplicar_rotina`, todos os gravadores passando por ela, evento `rotina_substituida`, paliativo do lote | PR do `feat/rotina-gravador-unico` (depende do `fix/consolidar-ar`) |
 | 2 | Ficha única com cache | — |
 | 3 | Compatibilidade determinística | — |
 | 4 | `montar-rotina` a partir da estante | — |
@@ -66,6 +66,44 @@ chat e edição manual ──► aplicar_rotina, como mudança sobre a versão a
   - Cabe no `casa.ts` sem retrabalho: o `decidirCasa` recebe fichas de qualquer fonte (`montarFicha`).
   - O que é provisório é só a leitura da estante para a ficha, que a etapa 2 troca pela ficha em cache.
   - Sem o INCI, o item da estante entra pelos ativos do nome e da categoria, e nunca como tratamento forte.
+- Como ficou no código:
+  - `fichasDaEstante` em `montar-rotina-com-produtos/v2.ts` lê até 60 itens "Tenho" **marcados por ela** (`marcado_em`: toque em "Tenho em casa" ou "Já comprei", ou foto de lote ou do pós-compra), com a lista da tabela de ingredientes e sem busca na web;
+  - o "tenho" automático (produto posto num passo, scan pedido por um passo, migration de out/2026) não entra. Hoje são 15.836 de 20.905 itens;
+  - a preservação dos passos `usuaria` e `chat` e a proposta ficam no banco (`rotina_com_preservados` e `aplicar_rotina`), e valem também para o lote antigo;
+  - a adoção de ativo forte (`planoComCasa`) continua olhando só as fotos do lote.
+- Geração sob demanda e primeiro scan passam pela `aplicar_rotina` através de `criar_minha_rotina` e `montar_minha_rotina_v2`, com origem `criar` ou `geracao`. As duas não se distinguem na origem.
+- Edição manual pelo app continua direta (sobe a revisão) até a etapa 5.
+- Chave `rotina_config.gravador` (entra com `contas`, lista vazia). Teste em produção com uma conta interna antes de `todas`.
+- Build antiga: o lote aplica direto. A proposta só vale na build que a mostra (`aceita_proposta`).
+
+### Etapa 1: teste em produção com a conta interna (antes de `todas`)
+
+Pré-requisitos: migration aplicada, as três funções publicadas e a chave em `contas` com só a conta interna. Pôr o id dela em `rotina_config.contas` à mão (nunca escrever o id nos docs). Ela está em `contas_teste`, sem o teto de 1 lote por dia.
+
+1. **Chat:** pedir um passo novo e aprovar.
+   - Esperado: `rotina_versoes` com origem `chat`, `rotina_substituida` com os minutos, os ids dos passos que ficaram iguais, e o check do dia preservado.
+2. **Chat barrado:** pedir um passo com retinoide numa conta marcada como tentante ou gestante.
+   - A mudança do perfil da conta interna pede OK.
+   - Esperado: `passos_barrados` na resposta do approve e o passo fora da rotina.
+3. **Lote sem edição:** antes, criar um passo à mão e marcar "Tenho em casa" num produto.
+   - Esperado: aplica direto; o passo dela fica; o produto marcado pode entrar; o "tenho" automático não entra.
+4. **Lote com edição no meio** (build nova, TestFlight): enviar o lote e editar um passo antes de ele terminar.
+   - Esperado: a tela "Sua rotina atual não foi alterada".
+   - "Manter a atual" deixa o lote `recusada`. Repetir e tocar "Usar a nova rotina": a rotina muda e fica `rotina_substituida` com origem `proposta`.
+5. **Build da loja** (sem a tela): repetir o item 4.
+   - Esperado: aplica direto, como antes, com o passo dela preservado.
+6. **Fila da compra** (se der para reproduzir o pós-compra na conta interna):
+   - fotos antigas e rotina editada depois: proposta;
+   - sem rotina: aplica direto.
+7. **Volta:** `gravador = 'desligado'`.
+   - Esperado: o próximo lote segue o caminho de antes, sem versão nova.
+   - Religar.
+8. **Durante 2 a 3 dias,** acompanhar:
+   - `rotina_eventos` dos tipos `rotina_substituida`, `rotina_proposta`, `rotina_proposta_recusada` e `trava_contraindicacao`;
+   - `erros_app`;
+   - os logs das três funções (`LOTE_V2` `ESTANTE` e `PRONTO`, `MINHA_ROTINA_WRITE_FAILED`, `MINHA_ROTINA_BARRADOS`).
+
+Tudo certo: `gravador = 'todas'`. Os eventos `rotina_substituida` de menos de 1 minuto devem cair perto de zero.
 
 ### Etapa 2: ficha única (estimativa: 4 a 6 dias, mais o tempo da busca)
 

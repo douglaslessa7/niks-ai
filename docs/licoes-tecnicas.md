@@ -68,6 +68,9 @@ Armadilhas já pagas. Cada uma custou um bug.
 - "salicyl" no texto não é ácido salicílico: ethylhexyl salicylate, homosalate e octisalate são filtros solares. Tire-os antes de procurar o ativo (`semSalicilatoDeFiltro` no motor, `texto_contraindicado` no banco). Betaine salicylate conta como BHA.
 - `aplicar_rotina` pelo servidor (sem JWT) num passo com produto contraindicado reescreve a linha, e a trava trata como escrita do sistema: tira o produto, mesmo que só o aviso tenha mudado. Para manter a escolha dela, escreva como ela (`request.jwt.claims` com `role` authenticated e o `sub` dela) ou não toque no passo.
 - No motor, a ordem das checagens de `corteDeSeguranca` é regra de segurança: gravidez e isotretinoína vêm antes do caso de remédio, senão o remédio sai com a orientação do dermatologista em vez do corte.
+- `locales/*.json` tem chaves repetidas (ex.: "Rotina da noite"): editar com `json.load`/`json.dump` apaga as repetidas e muda a tradução que vale. Acrescente linhas como texto.
+- Gatilho AFTER em tabela filha de `users` que grava em outra tabela com FK para `users` quebra a exclusão de conta (a cascata dispara o gatilho com a usuária já apagada). Confira se ela ainda existe antes de gravar (`minha_rotina_edicao`).
+- Coluna nova no `select` do app só depois da migration aplicada: o PostgREST recusa a consulta inteira se a coluna não existe.
 
 ## Haptics
 
@@ -76,3 +79,7 @@ Todo clicável chama `haptics.*` de `lib/haptics.ts` na primeira linha. Nunca `e
 ## Android
 
 Tudo atrás de `Platform.OS === 'android'`. Teclado com `keyboardDidShow/Hide`, `paddingBottom = altura + insets.bottom`.
+
+## Operação e scripts
+
+- `supabase db query` pode devolver um JSON de erro da API (502 do Cloudflare) em vez das linhas. Script que age sozinho (vigia, rollback) tem de exigir a chave esperada na resposta e tratar o resto como leitura que falhou; senão o erro vira disparo (09/dez/2026: a lista do gravador único foi esvaziada por isso).

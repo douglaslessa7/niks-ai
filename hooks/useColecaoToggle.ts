@@ -52,7 +52,7 @@ export function useColecaoToggle(src: Source | null, onChange?: () => void) {
         await removeFromColecao(itemId);
         setItemId(null); setOwned(false);
       } else {
-        const id = await addToColecao(uid, src);
+        const id = await addToColecao(uid, src, { marcado: true });
         setItemId(id); setOwned(true);
         trackFora('product_add_estante', { origem: src.origem, compatibilidade: (src as { compat?: number | null }).compat ?? null });
         haptics.success();

@@ -24,7 +24,14 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
 - Alarme volta em breve.
 - Chat de suporte no app ([servidor](servidor-e-funcoes.md#suporte-planejado)).
-- Rotina a partir da estante: [plano](plano-rotina-estante.md), aprovado em 09/dez/2026. Etapas 0 e 1 em andamento.
+- Rotina a partir da estante: [plano](plano-rotina-estante.md), aprovado em 09/dez/2026. Etapa 0 (`fix/consolidar-ar`) no `newdesign3`. Etapa 1 (`feat/rotina-gravador-unico`): migration e as três funções no ar em 09/dez, chave em 10% das contas desde 09/dez/2026 17:50 UTC (701 sorteadas, sem contas internas; monitor diário em `scripts/monitor/gravador-unico.sql`). Em 09/dez, das 18:55 às 18:59 UTC, a lista ficou vazia por alarme falso do vigia automático (resposta 502 da API do Supabase lida como disparo; o grupo não tinha erro). Voltou com o mesmo sorteio: as mesmas 701 contas, lista de ids guardada na pasta de backups do gravador único; build e `todas` depois.
+- **Passo em dobro já existe, sem o gravador (entra no plano da etapa 4).** Em 09/dez/2026, 24% das contas com lote pronto nas 24 h tinham dois passos da mesma categoria no mesmo período (limpeza, tônico, hidratante, protetor ou olhos; séruns fora da conta). É a rotina que o lote e o motor gravam hoje. A etapa 4 (esqueleto por categoria) tem de impedir isso. A medida é aproximada (categoria pelo nome do passo).
+- **Obrigatório antes da etapa 4 do plano da estante: o produto dela tem prioridade no lote** (aprovado em 09/dez/2026). Hoje a `rotina_com_preservados` descarta o passo dela (`usuaria` ou `chat`) quando a rotina nova tem um passo de mesmo nome, sem olhar o produto; se o motor não usou o produto dela (não marcado, ou fora da decisão), ele some e pode entrar um do catálogo.
+  1. Mesmo nome: se o passo dela tem produto da estante com status `tenho` e o passo do motor não tem produto de casa, o passo novo fica com o produto dela.
+  2. Produto que ela pôs num passo dela conta como marcado (`marcado_em`) para o lote.
+  3. A trava continua valendo. Se o motor deixou o produto fora por segurança ou incompatibilidade, o passo dela fica, com o motivo visível, em vez de sumir.
+  4. Evento quando o lote mantiver o produto dela no lugar do motor.
+- **Pedido de produto: "Montar minha rotina com o que eu tenho" a qualquer momento**, com botão na aba Rotina e na Estante, não só depois da compra. Hoje a única entrada permanente é a 1ª opção da folha de início do chat ("Monte uma rotina para mim com os produtos que eu tenho em casa."), que só aparece numa conversa nova ("Conversas anteriores" → "Nova conversa"); a outra é o "Escanear meus produtos" do tutorial da Rotina, que some depois de respondido. O card da Rotina saiu em 10/out/2026. Sem deep link: `lote-camera` está em `SEM_LINK`. Texto e lugar do botão pedem OK do Felipe.
 
 ## Decisões de produto em aberto
 
@@ -35,9 +42,45 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 - **Textos propostos**: aviso de troca de produtos (há registro de aprovação em 01/dez; o comentário no código não mudou e o texto não tem inglês), perguntas e demo do onboarding, que usa uma marca real.
 - **SOS espinha** sem revisão médica dos prazos. Números ("200 mil", "237.887"), depoimentos e fotos: confirmar fonte e autorização.
 - **Funções do repo não publicadas**: publicar ou manter a diferença documentada.
+- **"Tenho" que veio do catálogo posto num passo** (bug corrigido no #11; os dados ainda não foram mexidos). Em 09/dez, entre os 1.719 itens do catálogo com "tenho":
+  - 898 (567 contas) nasceram na estante no mesmo instante, até 2 min, em que entraram num passo: é o caminho do bug;
+  - 242 entraram num passo depois;
+  - 579 estão só na estante: provavelmente "Tenho em casa".
+
+  Proposta de correção: aprovada em princípio pelo Felipe em 09/dez, **ainda não rodar**:
+  1. backup dos 898 (id e status);
+  2. `update colecao_produtos set status = 'quero_comprar' where id in (<lista>)`, só pela lista de ids e só nos que continuam `tenho` sem `marcado_em`.
+
+  **Condição:** rodar depois que a build nova (com o conserto) estiver na loja. Antes disso, a 1.66 continua criando itens assim, e a correção teria de ser repetida.
+
+  Conferido em 09/dez: a 1.66 (versão mínima) já exibe "quero_comprar":
+  - estante: item apagado, com ponto rosa;
+  - passo da rotina: selo "Quero comprar";
+  - já existem 7.044 passos de 1.542 contas apontando para itens "quero_comprar", criados pelo motor novo.
+
+  Efeitos de virar "quero_comprar" (o passo continua com o produto):
+  - `recomendar-produtos`: o item deixa de contar como "de casa"; o produto ainda pode ser recomendado como do catálogo;
+  - `niks-chat` e `analisar-produto`: o passo vai para a IA com "(ela ainda não tem, quer comprar)";
+  - `sos-espinha`: o produto entra na lista "não tem agora";
+  - app: o item sai da lista "Da sua estante" na escolha de produto do passo;
+  - missões: 73 contas ficam sem nenhum "tenho" e a missão de produto de casa volta a aparecer.
+- **Estante sem a marca dela:** hoje, 15.836 dos 20.905 itens "tenho" (1.963 de 2.284 contas) não têm a marca e ficam fora do paliativo do lote. 1.242 contas ficam só com as fotos do próximo lote. A marca vai se acumulando com a build nova; a confirmação da estante entra na etapa 5.
+- **Versão mínima 1.67** (`grupos_config.versao_minima`, linha 1; hoje `'1.66'`): subir quando a 1.67 estiver na loja. As builds antigas já gravam pela `aplicar_rotina` desde a etapa 1. Só as edições manuais diretas continuam.
+
+## Segurança (prioridade alta)
+
+- **A trava não revê a rotina quando o perfil muda.** O gatilho `minha_rotina_trava` só confere um passo quando ele é gravado (insert, ou update de produto, nome ou ingrediente). Se o perfil passa a gestante, amamentando, tentante, isotretinoína ou ganha uma alergia, os passos que já estão na Minha rotina ficam como estavam, sem aviso. Não há gatilho em `users` que refaça a conferência. Achado em 09/dez/2026 no teste do gravador único: um sérum de ácido salicílico continuaria na rotina de uma conta marcada como gestante (pela decisão de 16/nov, salicílico fica fora da gravidez).
+  - Tamanho em 09/dez/2026 (conta por baixo: só nome e ingrediente do passo e produto do catálogo, sem os scans): 36 contas e 49 passos que a trava barraria hoje, 32 deles sem aviso. São 6 contas com gravidez, tentativa ou amamentação declarada e 1 com isotretinoína; o resto entra pela regra de perfil incompleto.
+  - **Proposta (não implementada):**
+    1. Uma função `rever_rotina_por_perfil(uid)` com a mesma regra da trava (`perfil_seguranca`, `codigos_contraindicados`, `texto_contraindicado`, `seguro_gestante`). Passo contraindicado sai; passo cujo problema é só o produto fica, sem o produto. Grava pela `aplicar_rotina` (origem nova `perfil`), então a rotina anterior fica em `rotina_versoes` para voltar quando o perfil voltar.
+    2. Chamada por um gatilho `after update` em `users` quando o perfil fica mais restritivo (`pregnancy_status`, isotretinoína, alergia) e, com o mesmo critério, sobre a rotina ideal (`protocolos`) e o cache de `recomendacoes_produtos`.
+    3. Evento `rotina_revista_perfil` com a lista do que saiu e um aviso para ela no app (algo como "Por causa da gestação, tiramos X da sua rotina"). Texto pede OK do Felipe.
+    4. Passo que ela mesma escolheu (`usuaria`): decidir entre tirar ou só marcar com o aviso forte, como a trava já faz quando ela escolhe pelo app. CONFIRMAR COM FELIPE.
+    5. Uma passada única nas contas de hoje, com lista e OK antes, e backup.
 
 ## Técnico
 
+- `montar-rotina-com-produtos`, `approve-coach-protocol-change` e `niks-chat` foram publicadas em 09/dez/2026 como a versão que estava no ar mais o diff do PR #11 (gravador único), não a partir do `newdesign3`. O repo continua à frente do ar nessas três ([servidor-e-funcoes.md](servidor-e-funcoes.md#repo--ar)). O próximo deploy delas a partir do `newdesign3` leva junto o que ainda não foi publicado: tradução para inglês (etapa 3), estante separada em tenho, acabou e quero no chat, `rotina: 'ideal'` no contexto do lote e o `assinatura.ts` novo. Testar isso antes de publicar.
 - Apagar `motor-teste` (era temporária).
 - Cupom aposentado: desligar a campanha no Superwall, as funções e a tela.
 - Refeição aposentada: remover `analyze-food`, `food-camera` e `food-report` quando nenhuma versão em uso chamar.
@@ -47,7 +90,6 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 - **Anthropic: desde 07/dez/2026 nenhuma conta atende.** Contas 1 e 2 sem crédito, conta 3 no limite do ciclo. Chat, scan e SOS no `gpt-5.4-mini`, e o scan sem lista de ingredientes. A conta 1 renova no dia 17; a promoção da conta 3 acaba em 24/dez/2026.
 - Registrar a migration `20261231160000` (lote antigo, já no banco desde 08/dez) com `migration repair`, sem reaplicar. Aguarda OK.
 - Usuárias que ficaram sem rotina da noite pelo lote antigo antes de 08/dez (18, segundo a migration): reparadas? CONFIRMAR COM FELIPE. Em 09/dez, na Minha rotina: 1 com manhã sem noite, 12 com noite sem manhã.
-- `aplicar_lote_rotina` tem EXECUTE para `anon` no banco; a migration dá só a `authenticated` e `service_role`. Sem efeito prático (`auth.uid()` nulo), mas fora do padrão.
 - Mixpanel: a service account passou a ser só de ingestão (a JQL dá 403), e `scripts/relatorio-uso.py` parou. Quem mudou: CONFIRMAR COM FELIPE.
 - `montar-rotina-com-produtos` e `analisar-produto` no ar sem "perfil incompleto conta como gestante". No que é gravado, os gatilhos do banco cobrem; o veredito exibido pelo scan, não.
 - A geração sob demanda da aba Rotina não usa `comTravaDaRotina`.
