@@ -85,6 +85,7 @@ import { avancarGuiaDe, onAtalhoGuia, useGuia } from '../../../lib/guia';
 import { verificarDesafios } from '../../../lib/missoes';
 import InicialAvatar from '../../../components/InicialAvatar';
 import { textoDaDica } from '../../../lib/textoDaDica';
+import { numerarDoDia } from '../../../lib/numeroDoPasso';
 
 // LayoutAnimation no Android (iOS já vem ligado) — expandir "Como introduzir os ativos".
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -907,6 +908,9 @@ export default function Protocolo() {
   const steps = stepsAll.filter((st) => st.hoje);
   const n = steps.length;
   const k = steps.filter((st) => done.includes(st.key)).length;
+  // Número do círculo: só os passos de hoje (1…n, o mesmo n do contador). O de outro dia
+  // (já apagado, com "Hoje não · Use só …") fica com o círculo vazio.
+  const numeroDoDia = numerarDoDia(stepsAll.map((st) => st.hoje));
   const ft = steps.find((st) => !done.includes(st.key))?.i ?? -1; // índice na lista inteira
 
   // Toque em "Próximo passo": haptic + som + grava o passo (e a rotina no último).
@@ -1325,8 +1329,9 @@ export default function Protocolo() {
                 return (
                   <View key={`${period}-${s.i}`} style={{ flexDirection: 'row', gap: 10 }}>
                     <View style={{ width: 30, alignItems: 'center' }}>
-                      {finToday ? (
-                        // Rotina concluída (41f): todo passo vira check rosa.
+                      {finToday && s.hoje ? (
+                        // Rotina concluída (41f): todo passo DE HOJE vira check rosa (o de outro
+                        // dia não foi feito: fica com o círculo vazio, abaixo).
                         <View style={[styles.num, styles.numDone]}>
                           <Svg width={14} height={14} viewBox="0 0 24 24">
                             <Path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" />
@@ -1334,7 +1339,7 @@ export default function Protocolo() {
                         </View>
                       ) : (
                         <View style={[styles.num, s.i === ft ? { borderWidth: 2, borderColor: PINK } : { borderWidth: 1.5, borderColor: '#F4C2D7' }]}>
-                          <Text style={{ fontSize: 15, fontWeight: '600', color: PINK_TEXT }}>{s.i + 1}</Text>
+                          <Text style={{ fontSize: 15, fontWeight: '600', color: PINK_TEXT }}>{numeroDoDia[s.i] ?? ''}</Text>
                         </View>
                       )}
                       <DottedLine color={done.includes(s.key) ? PINK : 'rgba(192,32,106,0.28)'} hidden={s.i === stepsAll.length - 1} />

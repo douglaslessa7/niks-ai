@@ -21,7 +21,7 @@ import { useUserId } from '../../lib/currentUser';
 import { haptics } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { invalidateCache } from '../../lib/cache';
-import { buscarLote, fotosDoLote, lotePendente, marcarVisto, type Lote } from '../../lib/rotinaLotes';
+import { buscarLote, fotosDoLote, lotePendente, marcarVisto, temPropostaAberta, type Lote } from '../../lib/rotinaLotes';
 import { usePalco } from '../../lib/palco';
 
 const INK = '#121212';
@@ -115,6 +115,9 @@ export default function AvisoLote() {
 
   if (!lote || lote.status === 'processando') return null;
   const ok = lote.status === 'pronto';
+  // Lote que virou PROPOSTA: a rotina dela não mudou, então não é "Sua rotina está pronta"
+  // (informação errada). Título aprovado pelo Felipe em 09/dez/2026; o resto do aviso é o mesmo.
+  const proposta = ok && temPropostaAberta(lote);
   const r = lote.resultado;
   const naRotina = r ? [...new Set([...r.rotina.am, ...r.rotina.pm].map((p) => p.produto_indice))] : [];
   const total = lote.caminhos.length;
@@ -142,7 +145,7 @@ export default function AvisoLote() {
             </View>
           )}
           <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-            <Text style={st.titulo}>{ok ? t('Sua rotina está pronta') : t('Não deu para montar sua rotina')}</Text>
+            <Text style={st.titulo}>{proposta ? t('Montamos uma nova rotina para você') : ok ? t('Sua rotina está pronta') : t('Não deu para montar sua rotina')}</Text>
             <Text style={st.sub}>
               {ok
                 ? (naRotina.length ? t('Montei com {{usados}} dos seus {{total}} produtos.', { usados: naRotina.length, total }) : t('Veja o que achei dos seus produtos.'))

@@ -9,6 +9,7 @@ import { useObPassoVisto } from '../../components/onboarding/passo';
 import { ORDEM_FUNIL } from '../../components/onboarding/personalizacao';
 import { OB_STEPS } from '../../components/onboarding/kit';
 import { t } from '../../lib/i18n';
+import { TipoPeleTela } from '../(onboarding)/skin-type';
 
 // Onboarding — uma pergunta da personalização da rotina (`?q=<id>`; ordem, textos e opções em
 // `components/onboarding/personalizacao.ts`). Como as telas antigas de pergunta: uma tela por
@@ -45,6 +46,15 @@ export default function PerguntaPersonalizacao() {
   const voltar = primeira ? undefined : () => router.back();
 
   if (q === 'alergiaQual') return <AlergiaQual onContinue={seguir} onBack={() => router.back()} />;
+  // Tipo de pele: a tela antiga, igual (grava `skin_type` → `users.tipo_pele` no cadastro, como antes).
+  if (q === 'tipoPele') {
+    return (
+      <>
+        <Stack.Screen options={{ gestureEnabled: false }} />
+        <TipoPeleTela onContinue={() => seguir('')} onBack={voltar ?? (() => router.back())} />
+      </>
+    );
+  }
 
   const p = PERGUNTAS[q];
   const atual = onboarding[p.campo];

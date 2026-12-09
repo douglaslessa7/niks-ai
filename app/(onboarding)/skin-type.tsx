@@ -49,16 +49,30 @@ function Circle({ img }: { img: number }) {
   );
 }
 
+// Rota antiga (fora do fluxo desde 08/nov/2026): segue para `sun-exposure`, como sempre.
 export default function SkinType() {
   const router = useRouter();
   const { track } = useMixpanel();
+  useOnMount(() => track('onboarding_step_viewed', obStep(STEP, STEP_NAME)));
+  return (
+    <TipoPeleTela
+      onBack={() => router.back()}
+      onContinue={() => {
+        track('onboarding_step_completed', obStep(STEP, STEP_NAME));
+        router.push('/(onboarding)/sun-exposure');
+      }}
+    />
+  );
+}
+
+// A tela em si, sem mudança visual. Usada também pela personalização (`(scan)/pergunta`
+// `?q=tipoPele`, dez/2026), que decide para onde ir no "Continuar".
+export function TipoPeleTela({ onContinue, onBack }: { onContinue: () => void; onBack: () => void }) {
   const setOnboardingField = useAppStore((s) => s.setOnboardingField);
   const stored = useAppStore((s) => s.onboarding.skin_type);
   const { width } = useWindowDimensions();
   const { y, buttonBottom } = useObFrame();
   const [selected, setSelected] = useState<string | null>(stored ?? null);
-
-  useOnMount(() => track('onboarding_step_viewed', obStep(STEP, STEP_NAME)));
 
   // Vibração no `ObPress` (toque das opções do kit).
   const pick = (v: string) => {
@@ -69,8 +83,7 @@ export default function SkinType() {
   const handleContinue = () => {
     if (!selected) return;
     haptics.action();
-    track('onboarding_step_completed', obStep(STEP, STEP_NAME));
-    router.push('/(onboarding)/sun-exposure');
+    onContinue();
   };
 
   const cardW = (width - SIDE * 2 - GAP) / 2;
@@ -124,7 +137,7 @@ export default function SkinType() {
         </View>
       </ScrollView>
 
-      <ObHeader onBack={() => router.back()} backdrop={OB.bg} />
+      <ObHeader onBack={onBack} backdrop={OB.bg} />
       <ObPillButton disabled={!selected} bottom={buttonBottom} onPress={handleContinue} />
     </ObScreen>
   );

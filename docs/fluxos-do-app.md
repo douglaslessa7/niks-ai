@@ -19,7 +19,7 @@ Login por Apple, Google e e-mail. Apagar conta usa a função `delete-account`.
 
 abertura (vídeo) → nome → código de grupo (só com o modo convidada ligado) → objetivo → transformação → evolução → nascimento → queixas (até 3) → mapa do rosto → preparação → câmera → analisando → carta (2) → solução → seu caminho (pode pedir avaliação da App Store, só Brasil) → perguntas → demo de scan → horário → notificações → comunidade → rotina pronta → paywall.
 
-- Perguntas: sol, protetor, ácidos, maquiagem, gravidez, isotretinoína, alergia, orçamento.
+- Perguntas: sol, tipo de pele (a tela antiga `skin-type.tsx`, sem mudança, aberta por `(scan)/pergunta?q=tipoPele`; grava `skin_type` → `users.tipo_pele` no cadastro), protetor, ácidos, maquiagem, gravidez, isotretinoína, alergia, orçamento.
 - O consentimento de IA fica dentro da câmera.
 - Antes da compra só roda `analise-rapida`. Análise completa e rotina vêm depois.
 - São números fixos, não calculados: 40% e 30% das cartas, "200 mil" e os passos da rotina pronta.
@@ -54,7 +54,7 @@ Ligado no servidor (`grupos_config.convidada_ligada`). A convidada entra com o c
 
 **Home.** Herói do skincare, missões, pontos do dia, "Pra você" (espinha, scan, chat, progresso, produto, conquistas), grupo e produtos. O botão de skincare só acende na janela do horário dela.
 
-**Rotina.** A ideal (`protocolos`) é só leitura e nasce na compra, é refeita uma vez no primeiro scan dentro do app e quando a aba abre sem rotina. A Minha rotina (`minha_rotina_passos`) é a que ela edita. A sessão vai de `/skincare` a `/skincare-sessao`, check-in e carta ou pontos. Horários só se editam no Perfil. O banco tira contraindicações antes de gravar (ver [servidor](servidor-e-funcoes.md#trava-de-contraindicação)).
+**Rotina.** A ideal (`protocolos`) é só leitura e nasce na compra, é refeita uma vez no primeiro scan dentro do app e quando a aba abre sem rotina. A Minha rotina (`minha_rotina_passos`) é a que ela edita. A sessão vai de `/skincare` a `/skincare-sessao`, check-in e carta ou pontos. Horários só se editam no Perfil. Na lista, só o passo que vale hoje leva número (1…n, o mesmo n do contador "k/n"); o de outro dia, apagado, fica com o círculo vazio e não vira check na rotina concluída. O banco tira contraindicações antes de gravar (ver [servidor](servidor-e-funcoes.md#trava-de-contraindicação)).
 
 **Lote.** Monta a rotina com até 7 produtos de casa, um lote por dia. Entradas: primeira opção do chat, tutorial da Rotina e atalho do guia. Só a frente do produto.
 
@@ -65,7 +65,8 @@ Com o gravador único ([servidor](servidor-e-funcoes.md#gravador-único-da-minha
 - O que ela criou ou pediu no chat fica na rotina.
 - Se ela mudou a rotina enquanto o lote montava, a montada vira proposta (só na build nova; a antiga aplica direto).
   - Título "Montamos uma nova rotina para você" (quando aplica direto, continua "Sua rotina está pronta"); texto "Montamos uma rotina com {{usados}} dos seus {{total}} produtos. Sua rotina atual não foi alterada."
-  - Botões: "Usar a nova rotina" e "Manter a atual". "Manter a atual" registra a recusa e fecha; o X fecha sem decidir.
+  - Botões: "Usar a nova rotina" e "Manter a atual". "Manter a atual" registra a recusa e fecha; o X fecha sem decidir. Fechou no X: as entradas do lote (tutorial, chat, guia) reabrem o resultado para ela decidir, em vez do aviso "Você já montou uma rotina hoje".
+  - O aviso do topo, nesse caso, diz "Montamos uma nova rotina para você" (antes dizia "Sua rotina está pronta", mas nada tinha sido trocado).
   - Erro ao aplicar: "Não deu certo. Tentar de novo". Textos do Felipe (09/dez).
 - "Tenho em casa", "Já comprei" e "Comprei de novo" gravam a marca dela (`marcado_em`). Produto que entra na estante sozinho, ao ser posto num passo, não grava.
 - Recomendado do catálogo posto num passo entra na estante como "Quero comprar" (antes virava "tenho" sozinho). Vira "tenho" quando ela toca "Já comprei". Se já estava na estante, fica com o status que tinha.
@@ -130,7 +131,7 @@ Valores de `cartas_config`, lidos em produção. Mudam sem deploy.
 | Carta da idade | `CARTA_IDADE_NO_ONBOARDING = false` |
 | Sentry | Sem `EXPO_PUBLIC_SENTRY_DSN` |
 
-Telas órfãs: `(app)/skin-result`; em `(scan)`: `camera-multi`, `loading`, `results`, `rate-us`; em `(onboarding)`: `bv-entrou`, `bv-rotina`, `bv-foto`, `bv-projecao`, `bv-recompensa`, `bv-sequencia`, `bv-nivel`, `rotina-pronta`, `plan-preview`, `compromisso`, `apresentacao`, `aviso-lembretes`, `permitir-notificacoes`, `empatia`, `entendi`, `ola`, `prazer`, `seus-dados`, `idade-pele`, `transicao-rotina`, `horario-rotina`, `social-proof`, `goal-validation`, `pregnancy`, `allergies`, `allergies-detail`, `skin-type`, `sun-exposure`, `hydration`, `hydration-sleep`, `sleep`, `skincare-routine`, `skincare-routine-detail`.
+Telas órfãs: `(app)/skin-result`; em `(scan)`: `camera-multi`, `loading`, `results`, `rate-us`; em `(onboarding)`: `bv-entrou`, `bv-rotina`, `bv-foto`, `bv-projecao`, `bv-recompensa`, `bv-sequencia`, `bv-nivel`, `rotina-pronta`, `plan-preview`, `compromisso`, `apresentacao`, `aviso-lembretes`, `permitir-notificacoes`, `empatia`, `entendi`, `ola`, `prazer`, `seus-dados`, `idade-pele`, `transicao-rotina`, `horario-rotina`, `social-proof`, `goal-validation`, `pregnancy`, `allergies`, `allergies-detail`, `sun-exposure`, `hydration`, `hydration-sleep`, `sleep`, `skincare-routine`, `skincare-routine-detail`.
 
 ## Outras flags do app
 

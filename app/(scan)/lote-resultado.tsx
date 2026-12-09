@@ -168,8 +168,13 @@ export default function LoteResultado() {
   // recusa e fecha). Fechar pelo X não decide nada: a proposta continua guardada.
   const proposta = lote?.rotina_status === 'proposta' && !!lote.versao_id;
   const naoMudou = proposta || lote?.rotina_status === 'recusada';
+  // Decidiu: relê o lote de hoje, senão o "Montar" reabriria a proposta já decidida.
+  const esquecerProposta = async () => {
+    const uid = await getUserId().catch(() => null);
+    if (uid) invalidateCache(`lotehoje:${uid}`);
+  };
   const manter = () => {
-    if (lote?.versao_id) void recusarProposta(lote.versao_id).catch(() => {});
+    if (lote?.versao_id) void recusarProposta(lote.versao_id).then(esquecerProposta).catch(() => {});
     sair();
   };
   const [aplicando, setAplicando] = useState(false);
@@ -181,6 +186,7 @@ export default function LoteResultado() {
       await usarProposta(lote.versao_id);
       const uid = await getUserId().catch(() => null);
       if (uid) invalidateCache(`minharotina:${uid}`);
+      await esquecerProposta();
       haptics.success();
       sair();
     } catch {
