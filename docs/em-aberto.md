@@ -27,11 +27,23 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
   - 242 entraram num passo depois;
   - 579 estão só na estante: provavelmente "Tenho em casa".
 
-  Proposta de correção, aguardando OK:
+  Proposta de correção: aprovada em princípio pelo Felipe em 09/dez, **ainda não rodar**:
   1. backup dos 898 (id e status);
-  2. `update colecao_produtos set status = 'quero_comprar' where id in (<lista>)`, só pela lista de ids, sem filtro amplo, e só os que continuam `tenho` sem `marcado_em`.
+  2. `update colecao_produtos set status = 'quero_comprar' where id in (<lista>)`, só pela lista de ids e só nos que continuam `tenho` sem `marcado_em`.
 
-  Efeito: o passo mostra o selo "Quero comprar" e ela volta com "Já comprei". Os outros dois grupos ficam como estão.
+  **Condição:** rodar depois que a build nova (com o conserto) estiver na loja. Antes disso, a 1.66 continua criando itens assim, e a correção teria de ser repetida.
+
+  Conferido em 09/dez: a 1.66 (versão mínima) já exibe "quero_comprar":
+  - estante: item apagado, com ponto rosa;
+  - passo da rotina: selo "Quero comprar";
+  - já existem 7.044 passos de 1.542 contas apontando para itens "quero_comprar", criados pelo motor novo.
+
+  Efeitos de virar "quero_comprar" (o passo continua com o produto):
+  - `recomendar-produtos`: o item deixa de contar como "de casa"; o produto ainda pode ser recomendado como do catálogo;
+  - `niks-chat` e `analisar-produto`: o passo vai para a IA com "(ela ainda não tem, quer comprar)";
+  - `sos-espinha`: o produto entra na lista "não tem agora";
+  - app: o item sai da lista "Da sua estante" na escolha de produto do passo;
+  - missões: 73 contas ficam sem nenhum "tenho" e a missão de produto de casa volta a aparecer.
 - **Estante sem a marca dela:** hoje, 15.836 dos 20.905 itens "tenho" (1.963 de 2.284 contas) não têm a marca e ficam fora do paliativo do lote. 1.242 contas ficam só com as fotos do próximo lote. A marca vai se acumulando com a build nova; a confirmação da estante entra na etapa 5.
 - **Versão mínima 1.67** (`grupos_config.versao_minima`, linha 1; hoje `'1.66'`): subir quando a 1.67 estiver na loja. As builds antigas já gravam pela `aplicar_rotina` desde a etapa 1. Só as edições manuais diretas continuam.
 
