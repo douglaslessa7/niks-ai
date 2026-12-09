@@ -24,6 +24,7 @@ import { diasDoPasso, type Passo } from './conferencia.ts'
 import { normMarca, normNome, semelhanca } from '../ingredientes.ts'
 import { listaDoCatalogo, produtoBateComPasso, tipoDoPasso, type FiltrosPele, type ProdutoCatalogo, type TipoPasso } from './produtos.ts'
 import { avaliarProduto, textoReacao } from './reacoes.ts'
+import { ehMedicamento, remedioForte as remedioForteTexto, remedioQueEvitaGravidez as remedioGravidezTexto } from './remedio.ts'
 
 const norm = (s: string | null | undefined) => ` ${String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')} `.replace(/\s+/g, ' ')
 
@@ -83,9 +84,6 @@ const SALICILICO_FRACO = /(capryloyl salicylic|betaine salicylate|salicilato de 
 const VITC_PURA_ITEM = /^ (l-)?ascorbic acid $|^ acido (l-)?ascorbico $/
 const FRAGRANCIA = /^ (parfum|fragrance|perfume|aroma|fragrancia) $/
 const ALCOOL = /^ (alcohol denat\.?|alcohol|sd alcohol[^,]*|ethanol|alcool( etilico)?) $/
-// "Pró-Adapaleno" (Creamy, adapalenato de oleíla) é cosmético: o "pro" antes não é remédio.
-// Nomes comerciais de remédio de receita (sem a lista, o nome é o que se sabe).
-const MEDICAMENTO = /((?<!pro[- ]?)\badapalene\b|(?<!pro[- ]?)\badapaleno\b|tretino|isotretino|benzoyl peroxide|peroxido de benzoila|hydroquinone|hidroquinona|clindamic|eritromic|erythromyc|\bepiduo\b|\bvitacid\b|\bdifferin\b|\badacne\b|\bderiva\b|retin-a\b|\bvitanol\b|\bbenzac ac\b|\bacnase\b|\bsolugel\b|\bclindoxyl\b|\bdalacin\b|\bclinagel\b|\bstieva\b)/
 // Ativos que agem mesmo em concentração baixa (contam em qualquer posição da lista).
 const AGE_EM_POUCO: AtivoId[] = ['retinoide', 'salicilico', 'peroxido']
 
@@ -233,7 +231,7 @@ export function montarFicha(e: EntradaFicha): FichaCasa {
     corpo: e.corpo === true || /\b(corpo|corporal|body)\b/.test(textoNome),
     fragrancia,
     alcool,
-    medicamento: MEDICAMENTO.test(texto),
+    medicamento: ehMedicamento(texto),
     texto,
   }
 }
@@ -353,21 +351,9 @@ export function memoriaDeReacao(f: FichaCasa, memorias: { type?: string; value?:
   })
 }
 
-// Remédio reconhecido só pelo nome comercial (sem a lista, o detector de ativos não vê o
-// retinoide nem o peróxido): de que ele é feito, para gravidez e isotretinoína.
-const REMEDIO_RETINOIDE = /(tretino|isotretino|(?<!pro[- ]?)\badapalen|\bepiduo\b|\bvitacid\b|\bdifferin\b|\badacne\b|\bderiva\b|retin-a\b|\bvitanol\b|\bstieva\b)/
-const REMEDIO_PEROXIDO = /(benzoyl peroxide|peroxido de benzoila|\bepiduo\b|\bbenzac ac\b|\bacnase\b|\bsolugel\b|\bclindoxyl\b)/
-const REMEDIO_HIDROQUINONA = /(hydroquinone|hidroquinona)/
-function remedioForte(f: FichaCasa): string | null {
-  if (!f.medicamento) return null
-  if (REMEDIO_RETINOIDE.test(f.texto)) return 'retinoide (tretinoína ou adapaleno)'
-  if (REMEDIO_PEROXIDO.test(f.texto)) return 'peróxido de benzoíla'
-  return null
-}
-function remedioQueEvitaGravidez(f: FichaCasa): string | null {
-  if (!f.medicamento) return null
-  return remedioForte(f) ?? (REMEDIO_HIDROQUINONA.test(f.texto) ? 'hidroquinona' : null)
-}
+// Remédio reconhecido só pelo nome comercial: de que ele é feito, para gravidez e isotretinoína.
+const remedioForte = (f: FichaCasa) => f.medicamento ? remedioForteTexto(f.texto) : null
+const remedioQueEvitaGravidez = (f: FichaCasa) => f.medicamento ? remedioGravidezTexto(f.texto) : null
 
 const SAI_COM_AGUA: CategoriaCasa[] = ['limpeza', 'limpeza_oleosa']
 
