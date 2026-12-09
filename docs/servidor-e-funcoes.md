@@ -31,7 +31,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `generate-skin-preview` | 31 | sim | igual | Preview de pele; o app atual não chama (builds antigas) |
 | `grupos` | 26 | não | igual | Tudo dos grupos, moderação e `convidada_status` |
 | `identificar-produto-casa` | 3 | sim | igual | Identifica produto de casa no pós-compra |
-| `montar-rotina-com-produtos` | 38 | não | difere | Monta a rotina com os produtos dela |
+| `montar-rotina-com-produtos` | 41 | não | difere | Monta a rotina com os produtos dela |
 | `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
 | `niks-chat` | 79 | não | difere | Chat |
 | `recomendar-produtos` | 45 | não | difere | Produtos por passo da rotina |
@@ -57,6 +57,7 @@ São 16 com diferença, contando a `motor-teste`. Conferido arquivo por arquivo 
 - `niks-chat`: a estante ainda sem separar tenho, acabou e quero.
 - `analisar-produto` e `sos-espinha`: registro de custo pelo formato antigo. O custo é gravado.
 - `approve-coach-protocol-change`: texto antigo da ferramenta de proposta e remoção sem ingrediente.
+- `montar-rotina-com-produtos` v41 (09/dez/2026, 20:30 UTC) = v40 + o diff do produto dela com prioridade (`fichasDaEstante` conta o produto dos passos dela; o lote grava `resultado.fora_colecao`). Junto, a migration `20261231250000_rotina_produto_dela` (20:27 UTC): `categoria_passo`, `passos_equivalentes`, `rotina_com_preservados` com contexto e `aplicar_lote_rotina_v2` passando o que ficou de fora. Só para as contas da chave do gravador. Volta em `supabase/rollback/20261231250000_rotina_produto_dela_volta.sql`.
 - `montar-rotina-com-produtos` (v37), `approve-coach-protocol-change` (v38) e `niks-chat` (v79), publicadas em 09/dez/2026: a versão anterior do ar mais só o diff do gravador único (PR #11). O resto da diferença acima continua de fora ([em-aberto.md](em-aberto.md#técnico)).
 - Todas as que levam `_shared/motor`: sem os termos em inglês.
 
@@ -200,9 +201,8 @@ Os antigos `morning-routine` e `night-routine` não existem mais; os lembretes s
 
 ## Banco e Storage
 
-- 113 migrations aplicadas, até a `20261231170000` (gravador único, 09/dez/2026). Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) foi aplicada à mão em 08/dez e registrada com `migration repair` em 09/dez.
-- `20261231180000` (salicilato de filtro solar não conta como salicílico em `texto_contraindicado`) e `20261231190000` (origem `seguranca` em `rotina_versoes`): aplicadas e registradas em 09/dez/2026.
-- 111 migrations. Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) está no repo e no banco, mas não no registro de migrations: registrar com `migration repair`, sem reaplicar.
+- 113 migrations aplicadas, até a `20261231250000` (produto dela com prioridade, 09/dez/2026; as de 180000 a 240000 vieram de outros branches). Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) foi aplicada à mão em 08/dez e registrada com `migration repair` em 09/dez.
+- `20261231180000` (salicilato de filtro solar não conta como salicílico em `texto_contraindicado`) e `20261231190000` (origem `seguranca` em `rotina_versoes`): aplicadas e registradas em 09/dez/2026 (PR #12).
 - RLS ligada em todas as tabelas de `public`.
 - Buckets públicos: `cartas`, `produtos`. Privados (URL assinada): `scans`, `product-scans`, `coach-images`, `colecao`, `grupos`, `rotina-lotes`, `routine-photos`, `skin-previews`.
 - `orphan_storage_folders` e `delete-account` cobrem `scans`, `product-scans`, `coach-images`, `routine-photos`, `colecao`, `rotina-lotes` e `grupos`.

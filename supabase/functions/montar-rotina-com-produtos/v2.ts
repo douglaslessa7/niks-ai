@@ -34,7 +34,7 @@ import { perfilMotor } from '../_shared/motor/perfil.ts'
 import { montarPlano } from '../_shared/motor/plano.ts'
 import { garantirRotinaV2, onboardingDaLinha, passosComAtivo } from '../_shared/motor/recomendar.ts'
 import { decidirCasa, montarFicha, type ContextoCasa, type FichaCasa } from '../_shared/motor/casa.ts'
-import { passosDaMinhaRotina, resultadoDoLote } from '../_shared/motor/lote.ts'
+import { foraDaColecao, passosDaMinhaRotina, resultadoDoLote } from '../_shared/motor/lote.ts'
 import {
   buscarEmSegundoPlano, concentracoesDaLinha, gravar, identificarParaRotina, procurarNaTabela, transcreverRotulo,
   type IdentificacaoRotina,
@@ -58,15 +58,24 @@ const MAX_ESTANTE = 60
 
 /**
  * Paliativo da etapa 1: os outros produtos "Tenho" que ELA marcou (`marcado_em`: toque em "Tenho
- * em casa"/"Já comprei" ou foto de lote/pós-compra; o "tenho" automático — produto posto num passo,
- * scan pedido por um passo — fica de fora) viram fichas, com a lista de
+ * em casa"/"Já comprei" ou foto de lote/pós-compra; o "tenho" automático — scan pedido por um
+ * passo — fica de fora) viram fichas, com a lista de
  * ingredientes da tabela quando houver (sem busca na internet aqui). Sem lista, o produto entra
  * pelos ativos do nome e da categoria, e NUNCA como ativo forte: o que traz forte sem lista fica
- * de fora. Os que já estão nas fotos do lote não se repetem.
+ * de fora (o id vai para `forteSemLista`). Os que já estão nas fotos do lote não se repetem.
+ * Produto que ELA pôs num passo dela (`usuaria`, `chat` ou `scan_avulso`) conta como marcado (09/dez/2026).
  */
-export async function fichasDaEstante(supabase: any, userId: string, doLote: FichaCasa[], log: Log): Promise<FichaCasa[]> {
+export async function fichasDaEstante(
+  supabase: any, userId: string, doLote: FichaCasa[], log: Log, forteSemLista: string[] = [],
+): Promise<FichaCasa[]> {
+  const { data: dela, error: eDela } = await supabase.from('minha_rotina_passos').select('colecao_item_id')
+    .eq('user_id', userId).in('origem', ['usuaria', 'chat', 'scan_avulso']).not('colecao_item_id', 'is', null)
+  if (eDela) log('ESTANTE_PASSOS_DELA_ERRO', { erro: eDela.message })
+  const nosPassosDela = [...new Set(((dela ?? []) as { colecao_item_id: string }[]).map((x) => x.colecao_item_id))]
+    .filter((id) => /^[0-9a-f-]{36}$/i.test(id))
+  const marcados = nosPassosDela.length ? `marcado_em.not.is.null,id.in.(${nosPassosDela.join(',')})` : 'marcado_em.not.is.null'
   const { data, error } = await supabase.from('colecao_produtos').select('id, nome, marca, categoria')
-    .eq('user_id', userId).eq('status', 'tenho').not('marcado_em', 'is', null)
+    .eq('user_id', userId).eq('status', 'tenho').or(marcados)
     .order('created_at', { ascending: false }).limit(MAX_ESTANTE)
   if (error) { log('ESTANTE_ERRO', { erro: error.message }); return [] }
   const itens = ((data ?? []) as { id: string; nome: string | null; marca: string | null; categoria: string | null }[])
@@ -80,11 +89,11 @@ export async function fichasDaEstante(supabase: any, userId: string, doLote: Fic
       indice: INDICE_ESTANTE + k + 1, colecaoId: c.id, nome: c.nome ?? '', marca: c.marca ?? '',
       categoria: c.categoria, inci: a?.linha.inci ?? null, concentracoes: conc,
     })
-    if (!f.temLista && f.seguranca.some((x) => ATIVOS[x].forte)) { semForte++; return null }
+    if (!f.temLista && f.seguranca.some((x) => ATIVOS[x].forte)) { semForte++; forteSemLista.push(c.id); return null }
     return f
   }))
   const ok = fichas.filter((f): f is FichaCasa => !!f)
-  log('ESTANTE', { itens: itens.length, fichas: ok.length, com_lista: ok.filter((f) => f.temLista).length, forte_sem_lista: semForte })
+  log('ESTANTE', { itens: itens.length, nos_passos_dela: nosPassosDela.length, fichas: ok.length, com_lista: ok.filter((f) => f.temLista).length, forte_sem_lista: semForte })
   return ok
 }
 type Log = (m: string, c?: Record<string, unknown>) => void
@@ -231,13 +240,14 @@ export async function decidirLoteV2(
   }
   // Paliativo da etapa 1: a estante marcada por ela entra na decisão — só para contas liberadas
   // na chave do gravador único (no teste, só as fotos).
-  const daEstante = op.teste || !(await usaGravadorUnico(supabase, userId)) ? [] : await fichasDaEstante(supabase, userId, fichas, op.log)
+  const forteSemLista: string[] = []
+  const daEstante = op.teste || !(await usaGravadorUnico(supabase, userId)) ? [] : await fichasDaEstante(supabase, userId, fichas, op.log, forteSemLista)
   const decisao = decidirCasa(passosComAtivo(rotina, efetivo), [...fichas, ...daEstante], catalogo, filtros, ctx)
   op.log('DECISAO', {
     na_rotina: decisao.passos.filter((d) => d.casa).map((d) => `${d.periodo}:${d.passo.name}=${d.casa!.indice}`),
     fora: decisao.fora.map((x) => `${x.ficha.indice}:${x.motivo.tipo}`), conferencia: decisao.conferencia,
   })
-  return { idents, fichas, daEstante, decisao, plano, ms: Date.now() - t0 }
+  return { idents, fichas, daEstante, forteSemLista, decisao, plano, ms: Date.now() - t0 }
 }
 
 export async function processarLoteV2(
@@ -259,7 +269,7 @@ export async function processarLoteV2(
     if (e instanceof NenhumIdentificado) throw e // vai direto para o 'erro' do index
     throw new AntesDeGravar(String((e as Error)?.message ?? e))
   }
-  const { idents, fichas, daEstante, decisao } = d
+  const { idents, fichas, daEstante, forteSemLista, decisao } = d
 
   // ── 5. Grava ──
   const motivoDe = new Map(decisao.fora.map((x) => [x.ficha.indice, x.motivo]))
@@ -325,6 +335,9 @@ export async function processarLoteV2(
     }
   }
 
+  // O que o motor deixou de fora por segurança, por item da estante: no banco, o passo dela com
+  // um desses produtos fica com o motivo visível (`rotina_com_preservados`, 09/dez/2026).
+  resultado.fora_colecao = foraDaColecao(decisao, (i) => colecao.get(i) ?? null, forteSemLista, en ? motivoEn : undefined)
   const listas = Object.fromEntries(idents.filter(Boolean).map((x) => [x!.entrada.indice, x!.lista]))
   const { error: eRes } = await supabase.from('rotina_lotes')
     .update({ resultado: { ...resultado, _medicao: { motor: 'v2', ms: Date.now() - t0, listas } } }).eq('id', loteId)
