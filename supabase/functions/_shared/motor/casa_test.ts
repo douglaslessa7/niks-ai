@@ -3,6 +3,7 @@ import { decidirCasa, duplicatas, montarFicha, type ContextoCasa, type EntradaFi
 import { resultadoDoLote, passosDaMinhaRotina } from './lote.ts'
 import type { Passo } from './conferencia.ts'
 import type { PerfilMotor, Plano } from './plano.ts'
+import { perfilMotor } from './perfil.ts'
 import type { FiltrosPele, ProdutoCatalogo } from './produtos.ts'
 import type { AtivoId } from './ativos.ts'
 
@@ -278,4 +279,95 @@ Deno.test('creme reparador que veio como "tratamento" (sem ativo) faz o papel de
   assertEquals(casa('Cicabio Crème+', { marca: 'Bioderma', categoria: 'tratamento' }).categoria, 'hidratante')
   assertEquals(casa('Secativo Ácido Salicílico', { categoria: 'tratamento' }).categoria, 'tratamento')
   assertEquals(casa('Glycare Control Solução Antioleosidade e Limpeza', { categoria: 'tonico' }).categoria, 'limpeza')
+})
+
+// 09/dez/2026: remédio era conferido antes da gravidez/isotretinoína e o lote mostrava "pode usar".
+const loteDe = (f: ReturnType<typeof casa>, c: ContextoCasa) => resultadoDoLote(rodar([f], c), [f], f.indice).produtos.find((x) => x.indice === f.indice)!
+const perfilDe = (status: string | null, iso = false) => perfilMotor(null, { pregnancy_status: status, concerns: ['acne'], isotretinoina: iso })
+for (const [rotulo, status, iso] of [['gestante', 'pregnant', false], ['tentante', 'trying', false], ['amamentando', 'breastfeeding', false], ['isotretinoína', null, true]] as const) {
+  Deno.test(`tretinoína no lote de ${rotulo}: evitaria, aviso forte, nunca pode usar`, () => {
+    const pm = perfilDe(status, iso)
+    const c = ctx({ perfil: { ...perfil(), gravida: pm.gravida, isotretinoina: pm.isotretinoina } })
+    for (const f of [
+      casa('Vitacid Creme 0,05%', { marca: 'Theraskin' }), // só o nome comercial
+      casa('Creme', { marca: 'Genérico', inci: ['Aqua', 'Tretinoin', 'Glycerin'] }), // pela lista
+      casa('Tretinoína 0,025% Gel', { marca: 'Farmácia' }),
+      casa('Epiduo 0,1%', { marca: 'Galderma' }),
+    ]) {
+      const m = motivo(rodar([f], c), f.indice)
+      assertEquals(m?.tipo, iso ? 'isotretinoina' : 'gravidez', `${f.nome}`)
+      const l = loteDe(f, c)
+      assertEquals(l.veredito, 'evitaria')
+      assertEquals(l.nivel_aviso, 'forte')
+    }
+  })
+}
+
+Deno.test('perfil: gestante, tentante e amamentando contam como gravidez; isotretinoína pela resposta', () => {
+  assertEquals(perfilDe('pregnant').gravida, true)
+  assertEquals(perfilDe('trying').gravida, true)
+  assertEquals(perfilDe('breastfeeding').gravida, true)
+  assertEquals(perfilDe('none').gravida, false)
+  assertEquals(perfilDe('none', true).isotretinoina, true)
+})
+
+Deno.test('hidroquinona (remédio) na gravidez: evitaria; com isotretinoína fica a orientação do dermatologista', () => {
+  const h = casa('Clareador Hidroquinona 4%', { marca: 'Farmácia' })
+  assertEquals(motivo(rodar([h], ctx({ perfil: perfil({ gravida: true }) })), h.indice)?.tipo, 'gravidez')
+  assertEquals(motivo(rodar([h], ctx({ perfil: perfil({ isotretinoina: true }) })), h.indice)?.tipo, 'medicamento')
+})
+
+Deno.test('remédio sem contraindicação no perfil: com ressalva, "use como seu dermatologista orientou", nunca pode usar', () => {
+  for (const f of [casa('Vitacid Creme 0,05%', { marca: 'Theraskin' }), casa('Dalacin T Solução', { marca: 'Pfizer' })]) {
+    const l = loteDe(f, ctx())
+    assertEquals(l.veredito, 'com_ressalva')
+    assertEquals(l.nivel_aviso, 'leve')
+    assertEquals(l.compatibilidade, null)
+    assertEquals(l.motivo, 'Use como seu dermatologista orientou.')
+  }
+})
+
+Deno.test('clindamicina na gravidez: não é retinoide nem peróxido, fica a orientação do dermatologista', () => {
+  const f = casa('Dalacin T Solução', { marca: 'Pfizer' })
+  assertEquals(loteDe(f, ctx({ perfil: perfil({ gravida: true }) })).veredito, 'com_ressalva')
+})
+
+// 09/dez/2026: filtro solar com "salicylate" não é ácido salicílico.
+Deno.test('protetor com ethylhexyl salicylate / homosalate / octisalate não é barrado na gravidez', () => {
+  const c = ctx({ perfil: perfil({ gravida: true }) })
+  for (const inci of [
+    ['Aqua', 'Ethylhexyl Salicylate', 'Butyl Methoxydibenzoylmethane'],
+    ['Aqua', 'Homosalate', 'Octocrylene'],
+    ['Aqua', 'Octisalate', 'Avobenzone'],
+  ]) {
+    const f = casa('Fusion Water FPS 50', { categoria: 'protetor', inci })
+    assertEquals(f.seguranca.includes('salicilico'), false, inci.join(','))
+    assertEquals(motivo(rodar([f], c), f.indice)?.tipo === 'gravidez', false)
+  }
+})
+
+Deno.test('ácido salicílico de verdade (nome, INCI, BHA) continua barrado na gravidez', () => {
+  const c = ctx({ perfil: perfil({ gravida: true }) })
+  for (const f of [
+    casa('Sérum Ácido Salicílico 2%', { categoria: 'serum' }),
+    casa('Tônico', { categoria: 'tonico', inci: ['Aqua', 'Salicylic Acid'] }),
+    casa('Tônico BHA 2%', { categoria: 'tonico' }),
+    casa('Protetor com Salicylic Acid', { categoria: 'serum', inci: ['Aqua', 'Ethylhexyl Salicylate', 'Salicylic Acid'] }),
+  ]) assertEquals(motivo(rodar([f], c), f.indice)?.tipo, 'gravidez', f.nome)
+})
+
+Deno.test('isotretinoína: retinoide e peróxido (cosmético ou remédio) com aviso forte; AHA e salicílico com aviso leve', () => {
+  const c = ctx({ perfil: perfil({ isotretinoina: true }) })
+  for (const [nome, extra, nivel] of [
+    ['Sérum Retinol 0,3%', { categoria: 'serum' }, 'forte'],
+    ['Gel Peróxido de Benzoíla 5%', { categoria: 'tratamento' }, 'forte'],
+    ['Differin Gel', { marca: 'Galderma' }, 'forte'],
+    ['Sérum Retinol + Ácido Glicólico', { categoria: 'serum' }, 'forte'],
+    ['Tônico Ácido Glicólico 7%', { categoria: 'tonico' }, 'leve'],
+    ['Sérum Ácido Salicílico 2%', { categoria: 'serum' }, 'leve'],
+  ] as const) {
+    const f = casa(nome, extra)
+    const l = loteDe(f, c)
+    assertEquals([l.veredito, l.nivel_aviso], ['evitaria', nivel], nome)
+  }
 })

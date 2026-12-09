@@ -44,6 +44,7 @@ export function resultadoDoLote(r: ResultadoCasa, fichas: FichaCasa[], total: nu
     }
     const m = foraPorIndice.get(i) ?? null
     const seg = ehCorteDeSeguranca(m)
+    const remedio = m?.tipo === 'medicamento'
     const passo = naRotina.find((d) => d.casa!.indice === i)
     const dias = passo ? diasDoPasso(passo.passo) : null
     produtos.push({
@@ -51,9 +52,11 @@ export function resultadoDoLote(r: ResultadoCasa, fichas: FichaCasa[], total: nu
       leu_rotulo: f.temLista, lista_ingredientes: f.temLista, ingredientes_lidos: [],
       precisao: f.temLista ? 'alta' : 'baixa',
       ativos_detectados: f.papel.map((a) => ATIVOS[a].nome),
-      veredito: seg ? 'evitaria' : 'pode_usar',
-      compatibilidade: m?.tipo === 'medicamento' ? null : seg ? 25 : 80,
-      nivel_aviso: seg ? (FORTE_AVISO.includes(m!.tipo) ? 'forte' : 'leve') : 'nenhum',
+      // Remédio de receita nunca sai "pode usar" (sem selo verde): com ressalva e a orientação
+      // do dermatologista. Se o perfil contraindica, o corte de segurança vem antes (evitaria).
+      veredito: seg ? 'evitaria' : remedio ? 'com_ressalva' : 'pode_usar',
+      compatibilidade: remedio ? null : seg ? 25 : 80,
+      nivel_aviso: seg ? (FORTE_AVISO.includes(m!.tipo) || m!.forte ? 'forte' : 'leve') : remedio ? 'leve' : 'nenhum',
       motivo: m?.texto ?? null,
       motivo_tipo: m?.tipo ?? null,
       avisos: [],
