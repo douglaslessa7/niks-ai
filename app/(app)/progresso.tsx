@@ -19,7 +19,7 @@ import { trackFora } from '../../lib/mixpanel/MixpanelProvider';
 import { ehContaTeste } from '../../lib/contaTeste';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, useWindowDimensions,
+  View, Text, ScrollView, TouchableOpacity, StyleSheet, useWindowDimensions, Alert,
   NativeSyntheticEvent, NativeScrollEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,6 +43,7 @@ import { useEstadoCartas } from '../../lib/cartasServidor';
 import InicialAvatar from '../../components/InicialAvatar';
 import { voltar as voltarOu } from '../../lib/navegar';
 import { usePuxarParaAtualizar } from '../../hooks/usePuxarParaAtualizar';
+import { useFaceScan } from '../../hooks/useFaceScan';
 import { t, emIngles, MESES_CURTOS_EN } from '../../lib/i18n';
 
 const INK = '#121212';
@@ -107,6 +108,7 @@ export default function Progresso() {
   useEffect(() => { trackFora('progresso_visto', {}); }, []);
   const { data: estadoCartas, refresh: recarregarEstado } = useEstadoCartas();
   const router = useRouter();
+  const { startFaceScan } = useFaceScan();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const uid = useUserId();
@@ -160,6 +162,15 @@ export default function Progresso() {
   // Poder "Scan antecipado" armado: o próximo scan já está liberado.
   const daysLeft = estadoCartas?.poderes.scan_antecipado || ehContaTeste() || !last ? 0 : Math.max(0, SCAN_INTERVAL_DAYS - daysBetween(new Date(last.created_at), now));
   const nextT = daysLeft === 0 ? t('liberado') : daysLeft === 1 ? t('amanhã') : t('em {{n}} dias', { n: daysLeft });
+  const novaAnalise = () => {
+    if (daysLeft > 0) {
+      haptics.tap();
+      Alert.alert(t('Analisar minha pele'), daysLeft === 1 ? t('Seu próximo scan libera em 1 dia.') : t('Seu próximo scan libera em {{dias}} dias.', { dias: daysLeft }));
+      return;
+    }
+    haptics.action();
+    startFaceScan('progresso');
+  };
   const lockedT = daysLeft === 0
     ? t('Seu gráfico começa no segundo scan.')
     : daysLeft === 1
@@ -393,13 +404,25 @@ export default function Progresso() {
           style={{ marginTop: 9 }}
           contentContainerStyle={{ gap: 8, paddingHorizontal: 18, paddingBottom: 14 }}
         >
-          <View style={[styles.scanCard, { paddingTop: 14, paddingHorizontal: 13, paddingBottom: 13, justifyContent: 'space-between' }]}>
-            <LockBadge size={38} icon={19} />
+          {/* "Nova análise do rosto" (item 6 da build 1.68): o cartão é o botão. Liberado →
+              lembrete de preparo e câmera (useFaceScan); travado → quantos dias faltam. */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={novaAnalise}
+            accessibilityRole="button"
+            accessibilityLabel={daysLeft === 0 ? t('Nova análise do rosto') : `${t('Próximo scan')} ${nextT}`}
+            style={[styles.scanCard, { paddingTop: 14, paddingHorizontal: 13, paddingBottom: 13, justifyContent: 'space-between' }, daysLeft === 0 && { borderWidth: 2, borderColor: '#FF5EA8' }]}
+          >
+            {daysLeft === 0 ? (
+              <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#FF5EA8', alignItems: 'center', justifyContent: 'center' }}>
+                <Svg width={19} height={19} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round"><Path d="M12 5v14M5 12h14" /></Svg>
+              </View>
+            ) : <LockBadge size={38} icon={19} />}
             <View style={{ gap: 2 }}>
-              <Text style={{ fontSize: 16, fontWeight: '600', lineHeight: 19, letterSpacing: -0.4, color: INK }}>{t('Próximo scan')}</Text>
+              <Text style={{ fontSize: 16, fontWeight: '600', lineHeight: 19, letterSpacing: -0.4, color: INK }}>{daysLeft === 0 ? t('Nova análise do rosto') : t('Próximo scan')}</Text>
               <Text style={{ fontSize: 15, letterSpacing: -0.2, color: SOFT }}>{nextT}</Text>
             </View>
-          </View>
+          </TouchableOpacity>
           {scans.map((s) => (
             <View key={s.created_at} style={[styles.scanCard, { padding: 3 }]}>
               <View style={styles.scanInner}>
