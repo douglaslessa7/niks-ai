@@ -34,7 +34,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `montar-rotina-com-produtos` | 41 | não | difere | Monta a rotina com os produtos dela |
 | `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
 | `niks-chat` | 79 | não | difere | Chat |
-| `recomendar-produtos` | 47 | não | difere | Produtos por passo da rotina |
+| `recomendar-produtos` | 50 | não | difere | Produtos por passo da rotina |
 | `recortar-catalogo` | 21 | não | igual | Recorta fotos do catálogo |
 | `recortar-produto` | 30 | não | difere | Recorta foto de produto sob demanda |
 | `revenuecat-webhook` | 30 | não | igual | Webhook do RevenueCat (reserva legada) |
@@ -50,6 +50,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 São 16 com diferença, contando a `motor-teste`. Conferido arquivo por arquivo em 09/dez/2026, contra todo o histórico do git: **nada no ar está à frente do repo**. Os três consertos que só existiam no ar (conferência de segurança do `analisar-produto`, recorte sem reuso, lote antigo que completa o período vazio) entraram pelo `fix/consolidar-ar`. Toda diferença que sobra é código do repo ainda não publicado. As principais:
 
+- Régua da nota na recomendação (09/dez/2026, ~21:56 UTC): `recomendar-produtos` v50 (v49 da etapa 4 + só a régua com a reserva; checagem de login igual à da v49).
 - Fragrância do scan de rosto na régua (09/dez/2026, ~21:52 UTC): `analisar-produto` v61 (v60 + só `ficha.ts` e `regua.ts`; checagem de login igual à da v60).
 - Régua da nota no scan (09/dez/2026, ~21:24 UTC): `analisar-produto` v60 (v59 + só a régua; checagem de login igual à da v59). Ligada para todas às 21:25 UTC pela `nota_regua_config`.
 - Lista inteira na conferência (09/dez/2026): `analisar-produto` v59 (v58 + gestação, isotretinoína e reação pela lista de ingredientes conferida; `conferir.ts` e `index.ts`). Checagem de login do gateway igual à da v58.
