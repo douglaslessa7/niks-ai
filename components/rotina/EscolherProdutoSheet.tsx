@@ -1,7 +1,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Folha "Escolher produto" (plano da Rotina, Fase 2 — decisão 5). Abre de baixo na
 // Rotina, para UM passo da Minha rotina: passo vazio ("Escolher produto") ou "Trocar".
-// No topo (20/out/2026), "<Tipo> pra você": só os RECOMENDADOS do tipo do passo
+// No topo (item 4, 09/dez/2026): "Você já tem em casa", os da estante da MESMA categoria do
+// passo que servem pra ela, pela nota; nenhum serve → aviso e, logo abaixo, a compra.
+// "<Tipo> pra você" (20/out/2026): só os RECOMENDADOS do tipo do passo
 // (protetores solares num passo de protetor solar…), sem filtros nem "Ver todos".
 // As três seções seguintes são FILEIRAS horizontais com "Ver todos" (lista completa na aba
 // Produtos, em modo escolha — `escolhaParaPasso`):
@@ -71,7 +73,10 @@ type Candidato = {
 type Dados = {
   pele: PeleParaAviso; estante: Candidato[]; escaneados: Candidato[]; recomendados: Candidato[];
   catPasso: string | null;   // categoria do passo (pelo nome) — null quando o nome não diz
-  doPasso: Candidato[];      // recomendados SÓ desse tipo de produto (seção do topo)
+  doPasso: Candidato[];      // recomendados SÓ desse tipo de produto (sugestão de compra)
+  // Da estante, da mesma categoria do passo e que SERVEM pra ela (sem aviso forte nem
+  // "evitaria"), pela nota (item 4 da build 1.68). Vazia com `catPasso` → o aviso.
+  estanteDoPasso: Candidato[];
 };
 
 // Título da seção do topo, pela categoria do passo.
@@ -249,7 +254,13 @@ function montar(b: Base, passo: PassoRotina): Dados {
   const doPasso = catPasso
     ? recomendados.filter((c) => c.cat === catPasso)
     : recomendados.filter((c) => c.ref.origem === 'catalogo' && primeiros.includes(c.ref.id));
-  return { pele, estante, escaneados, recomendados, catPasso, doPasso };
+  // Trocar produto (item 4, 09/dez/2026): primeiro o que ela JÁ TEM da mesma categoria e
+  // que serve, pela nota (sem nota por último); só se nenhum servir, o aviso e a compra.
+  const serve = (c: Candidato) => c.avaliavel.veredito !== 'evitaria' && avaliarProduto(c.avaliavel, pele).nivel !== 'forte';
+  const estanteDoPasso = catPasso
+    ? estante.filter((c) => c.cat === catPasso && serve(c)).sort((a, b) => (b.compat ?? -1) - (a.compat ?? -1))
+    : [];
+  return { pele, estante, escaneados, recomendados, catPasso, doPasso, estanteDoPasso };
 }
 
 
@@ -447,6 +458,15 @@ export default function EscolherProdutoSheet({ passo, onClose, onEscolhido, onEs
     );
   };
 
+  // Recomendados SÓ do tipo do passo (ex.: protetores solares), sem filtros nem "Ver todos".
+  const compraDoPasso = (top: number) => ((dados?.doPasso?.length ?? 0) > 0 ? (
+    <>
+      <Text style={[s.secTitle, { marginTop: top }]}>{(dados?.catPasso && TITULO_DO_PASSO[dados.catPasso]) || t('Recomendados pra este passo')}</Text>
+      <Text style={s.secSub}>{t('Os que a NIKS recomenda pra sua pele.')}</Text>
+      {fileira(dados?.doPasso ?? [])}
+    </>
+  ) : null);
+
   const estanteFiltrada = useMemo(() => (dados?.estante ?? []).filter((c) => cat === 'Todos' || c.cat === cat), [dados, cat]);
   const tags = useMemo(() => ['Todos', ...CAT_ORDER.filter((t) => (dados?.estante ?? []).some((c) => c.cat === t))], [dados]);
   const recFiltrados = useMemo(() => (dados?.recomendados ?? []).filter((c) => catRec === 'Todos' || c.cat === catRec), [dados, catRec]);
@@ -512,25 +532,32 @@ export default function EscolherProdutoSheet({ passo, onClose, onEscolhido, onEs
                 <Text style={s.dicaTxt}>{t('Escolha da sua estante, dos recomendados ou escaneie o seu.')}</Text>
               </Reanimated.View>
             )}
-            {/* Recomendados SÓ do tipo do passo (ex.: protetores solares) — primeira seção,
-                sem filtros e sem "Ver todos" (a lista é curta). */}
-            {(dados?.doPasso?.length ?? 0) > 0 && (
+            {/* Item 4 (09/dez/2026): a ESTANTE primeiro. Passo com categoria → os dela
+                daquela categoria que servem, pela nota; nenhum serve → aviso, e só então a
+                sugestão de compra (recomendados do tipo do passo). Textos PROPOSTO. */}
+            {!!dados?.catPasso && (dados.estanteDoPasso.length > 0 ? (
               <>
-                <Text style={s.secTitle}>{(dados?.catPasso && TITULO_DO_PASSO[dados.catPasso]) || t('Recomendados pra este passo')}</Text>
-                <Text style={s.secSub}>{t('Os que a NIKS recomenda pra sua pele.')}</Text>
-                {fileira(dados?.doPasso ?? [])}
+                <Text style={s.secTitle}>{t('Você já tem em casa')}</Text>
+                <Text style={s.secSub}>{t('Da sua estante, pela nota pra sua pele.')}</Text>
+                {fileira(dados.estanteDoPasso)}
               </>
-            )}
+            ) : (
+              <View style={s.semEstante}>
+                <Text style={s.semEstanteTxt}>{t('Nenhum produto da sua estante serve para este passo.')}</Text>
+              </View>
+            ))}
+            {/* Sugestão de compra logo abaixo do aviso (nada da estante serve). */}
+            {!!dados?.catPasso && dados.estanteDoPasso.length === 0 && compraDoPasso(14)}
 
             {/* Da sua estante — filtros em cima da fileira */}
             {(dados?.estante?.length ?? 0) === 0 ? (
               <>
-                <Text style={[s.secTitle, (dados?.doPasso?.length ?? 0) > 0 && { marginTop: 26 }]}>{t('Da sua estante')}</Text>
+                <Text style={[s.secTitle, { marginTop: 26 }]}>{t('Da sua estante')}</Text>
                 <Text style={s.vazio}>{t('Sua estante está vazia. Escaneie um produto que você tem em casa.')}</Text>
               </>
             ) : (
               <>
-                {cabecalho(t('Da sua estante'), 'estante', (dados?.doPasso?.length ?? 0) > 0 ? 26 : 8)}
+                {cabecalho(t('Da sua estante'), 'estante', dados?.catPasso ? 26 : 8)}
                 {filtros(tags, cat, setCat)}
                 {fileira(estanteFiltrada)}
               </>
@@ -543,6 +570,10 @@ export default function EscolherProdutoSheet({ passo, onClose, onEscolhido, onEs
                 {fileira(dados?.escaneados ?? [])}
               </>
             )}
+
+            {/* Sugestão de compra do tipo do passo, DEPOIS do que ela tem (quando algo da estante
+                serve, ou quando o nome do passo não diz o tipo). */}
+            {!(dados?.catPasso && dados.estanteDoPasso.length === 0) && compraDoPasso(26)}
 
             {/* Recomendados pra você */}
             {(dados?.recomendados.length ?? 0) > 0 && (
@@ -592,6 +623,8 @@ const s = StyleSheet.create({
   secSub: { marginTop: 2, fontSize: 14, letterSpacing: -0.2, color: MUTED },
   secRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   verTodos: { fontSize: 15, fontWeight: '600', letterSpacing: -0.2, color: PINK_TEXT },
+  semEstante: { marginTop: 8, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: '#F7F1F4' },
+  semEstanteTxt: { fontSize: 15, lineHeight: 20, letterSpacing: -0.2, color: INK },
   vazio: { marginTop: 8, fontSize: 15, lineHeight: 20, letterSpacing: -0.2, color: SOFT },
   chip: { height: 32, paddingHorizontal: 14, borderRadius: 100, justifyContent: 'center' },
   chipOn: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#EADDE3' },

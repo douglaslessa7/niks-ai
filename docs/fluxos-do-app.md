@@ -54,7 +54,7 @@ Ligado no servidor (`grupos_config.convidada_ligada`). A convidada entra com o c
 
 **Home.** Herói do skincare, missões, pontos do dia, "Pra você" (espinha, scan, chat, progresso, produto, conquistas), grupo e produtos. O botão de skincare só acende na janela do horário dela.
 
-**Rotina.** A ideal (`protocolos`) é só leitura e nasce na compra, é refeita uma vez no primeiro scan dentro do app e quando a aba abre sem rotina. A Minha rotina (`minha_rotina_passos`) é a que ela edita. A sessão vai de `/skincare` a `/skincare-sessao`, check-in e carta ou pontos. Horários só se editam no Perfil. O banco tira contraindicações antes de gravar (ver [servidor](servidor-e-funcoes.md#trava-de-contraindicação)).
+**Rotina.** A ideal (`protocolos`) é só leitura e nasce na compra, é refeita uma vez no primeiro scan dentro do app e quando a aba abre sem rotina. A Minha rotina (`minha_rotina_passos`) é a que ela edita. A sessão vai de `/skincare` a `/skincare-sessao`, check-in e carta ou pontos. Horários só se editam no Perfil. "Escolher/Trocar produto" de um passo abre primeiro "Você já tem em casa": os produtos da estante ("tenho") da mesma categoria do passo que servem para ela (sem aviso forte nem "evitaria"), pela nota. Se nenhum serve, aparece o aviso "Nenhum produto da sua estante serve para este passo." e, logo abaixo, os recomendados para comprar; senão, a compra vem depois da estante e dos escaneados (branch `feat/trocar-produto-estante`, textos PROPOSTO). O banco tira contraindicações antes de gravar (ver [servidor](servidor-e-funcoes.md#trava-de-contraindicação)).
 
 **Lote.** Monta a rotina com até 7 produtos de casa, um lote por dia. Entradas: primeira opção do chat, tutorial da Rotina e atalho do guia. Só a frente do produto.
 
