@@ -35,6 +35,7 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
   | `analise-rapida` | 15 | 16 |
 
   Conferido em cada uma: OPTIONS 200, sem login igual a antes, chamada real com a conta interna respondida pelo `gpt-5.4-mini` (a 0%, o mesmo de antes). Backup das versões anteriores: `~/Developer/niks-ai-backups/2026-12-09_luna/ar/`. **Quem for mexer no `analisar-produto` (filtro solar, nota estável) parte da v54**: o código dela está no PR da troca (`roteador.ts`, `index.ts`, `_shared/modelo-novo.ts`, `_shared/ia-custos.ts`). Se baixar do ar, o download já traz a v54.
+- **Nota estável no scan (branch `feat/scan-nota-estavel`, PR sem merge, nada publicado).** Falta: (1) decidir de onde vem a chave do produto enquanto a Anthropic não atende: a identificação antes da análise é só Haiku e não roda desde 07/dez/2026, então hoje o cache nunca acertaria; (2) a migration `20261231210000_scan_nota_estavel` (colunas `produto_chave`, `perfil_hash`, `cache_de` em `product_scans`), com OK; (3) publicar o `analisar-produto` partindo da versão no ar com a troca para o `gpt-6-luna`; (4) o botão "Analisar de novo" na tela de resultado, numa build. Texto do botão: CONFIRMAR COM FELIPE.
 - Apagar `motor-teste` (era temporária).
 - Cupom aposentado: desligar a campanha no Superwall, as funções e a tela.
 - Refeição aposentada: remover `analyze-food`, `food-camera` e `food-report` quando nenhuma versão em uso chamar.

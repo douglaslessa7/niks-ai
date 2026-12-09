@@ -1,0 +1,124 @@
+import { assert, assertEquals, assertNotEquals } from 'jsr:@std/assert@1'
+import { buscarNoCache, CACHE_DIAS, pediuAnaliseNova, perfilHash, produtoChave } from './cache.ts'
+import type { ProductContext } from './context.ts'
+
+const ctx = (x: { profile?: Record<string, unknown>; lastScan?: Record<string, unknown> | null; memories?: any[]; protocol?: any } = {}): ProductContext => ({
+  profile: {
+    nome: 'Ana', genero: 'feminino', idade: 28, tipo_pele: 'mista', concerns: ['acne', 'manchas'],
+    pregnancy_status: 'none', allergy_type: null, allergy_description: null, isotretinoina: 'nao',
+    sun_exposure: 'baixa', sunscreen: 'sempre', skincare_routine_type: 'basic', ...x.profile,
+  },
+  lastScan: x.lastScan === undefined ? { id: 'scan-1', barrier_status: 'integra' } : x.lastScan,
+  protocol: x.protocol ?? { rotina_am: [{ name: 'Gel de Limpeza' }], rotina_pm: [] },
+  memories: x.memories ?? [],
+})
+
+// Banco de mentira: guarda os scans e responde à mesma consulta que buscarNoCache faz.
+function banco() {
+  const linhas: { id: string; user_id: string; produto_chave: string | null; perfil_hash: string | null; created_at: string; resultado: any }[] = []
+  const supabase = {
+    from: () => {
+      const f: Record<string, (r: any) => boolean> = {}
+      const q: any = {
+        select: () => q,
+        eq: (col: string, v: unknown) => { f[col] = col === 'resultado->>status' ? (r) => r.resultado?.status === v : (r) => r[col] === v; return q },
+        gte: (col: string, v: string) => { f[`${col}>=`] = (r) => r[col] >= v; return q },
+        order: () => q,
+        limit: () => q,
+        maybeSingle: async () => {
+          const ok = linhas.filter((r) => Object.values(f).every((fn) => fn(r))).sort((a, b) => b.created_at.localeCompare(a.created_at))
+          return { data: ok[0] ?? null, error: null }
+        },
+      }
+      return q
+    },
+  }
+  return { linhas, supabase }
+}
+
+Deno.test('chave: mesmo produto com caixa, acento e marca repetida no nome dá a mesma chave', () => {
+  const a = produtoChave('CeraVe', 'Loção Hidratante')
+  assertEquals(a, produtoChave('cerave', 'LOCAO  hidratante!'))
+  assertEquals(a, produtoChave('CeraVe', 'CeraVe Loção Hidratante'))
+})
+
+Deno.test('chave: produto parecido mas diferente não bate', () => {
+  assertNotEquals(produtoChave('ISDIN', 'Fusion Water FPS 50'), produtoChave('ISDIN', 'Fusion Water FPS 30'))
+  assertNotEquals(produtoChave('Principia', 'Sérum NC-10'), produtoChave('Principia', 'Sérum NC-05'))
+  assertNotEquals(produtoChave('Creamy', 'Sérum Niacinamida'), produtoChave('Creamy', 'Sérum Niacinamida + Zinco'))
+  assertNotEquals(produtoChave('La Roche-Posay', 'Effaclar Sérum'), produtoChave('La Roche-Posay', 'Effaclar Gel'))
+})
+
+Deno.test('chave: sem marca ou sem nome, sem cache', () => {
+  assertEquals(produtoChave(null, 'Sérum'), null)
+  assertEquals(produtoChave('Creamy', ''), null)
+})
+
+Deno.test('hash: mesmo perfil dá o mesmo hash; rotina e nome não mudam o hash', async () => {
+  const h = await perfilHash(ctx(), 'pt')
+  assertEquals(h, await perfilHash(ctx(), 'pt'))
+  assertEquals(h, await perfilHash(ctx({ protocol: { rotina_am: [{ name: 'Outro' }], rotina_pm: [{ name: 'Retinol' }] } }), 'pt'))
+  assertEquals(h, await perfilHash(ctx({ profile: { nome: 'Outra' } }), 'pt'))
+  assertEquals(h, await perfilHash(ctx({ profile: { concerns: ['manchas', 'acne'] } }), 'pt')) // ordem das queixas
+  assertEquals(h, await perfilHash(ctx({ memories: [{ type: 'preference', value: 'gosta de textura leve' }] }), 'pt'))
+})
+
+Deno.test('hash: gravidez, isotretinoína, reação, memória de reação, scan de pele e idioma mudam o hash', async () => {
+  const h = await perfilHash(ctx(), 'pt')
+  for (const outro of [
+    ctx({ profile: { pregnancy_status: 'pregnant' } }),
+    ctx({ profile: { pregnancy_status: 'trying' } }),
+    ctx({ profile: { isotretinoina: 'sim' } }),
+    ctx({ profile: { allergy_type: 'reaction', allergy_description: 'ácido glicólico' } }),
+    ctx({ memories: [{ type: 'product_reaction', value: 'ardeu com o sérum X' }] }),
+    ctx({ memories: [{ type: 'treatment', value: 'começou roacutan' }] }),
+    ctx({ lastScan: { id: 'scan-2', barrier_status: 'integra' } }),
+    ctx({ lastScan: { id: 'scan-1', barrier_status: 'comprometida' } }),
+    ctx({ profile: { concerns: ['acne'] } }),
+  ]) assertNotEquals(h, await perfilHash(outro, 'pt'))
+  assertNotEquals(h, await perfilHash(ctx(), 'en'))
+})
+
+Deno.test('perfil incompleto conta como gestante também no hash', async () => {
+  const incompleto = ctx({ profile: { pregnancy_status: null, concerns: [] } })
+  const completo = ctx({ profile: { pregnancy_status: 'none', concerns: [] } })
+  assertNotEquals(await perfilHash(incompleto, 'pt'), await perfilHash(completo, 'pt'))
+})
+
+Deno.test('mesmo produto duas vezes com o mesmo perfil: a mesma nota, sem IA', async () => {
+  const { linhas, supabase } = banco()
+  const chave = produtoChave('Creamy', 'Niacinamide B Complex 20%')!
+  const hash = await perfilHash(ctx(), 'pt')
+  linhas.push({ id: 's1', user_id: 'u1', produto_chave: chave, perfil_hash: hash, created_at: new Date(Date.now() - 3_600_000).toISOString(), resultado: { status: 'ok', compatibilidade: 82, veredito: 'pode_usar' } })
+  const hit = await buscarNoCache(supabase, 'u1', produtoChave('creamy', 'Niacinamide B Complex 20 %')!, await perfilHash(ctx(), 'pt'))
+  assertEquals(hit?.resultado.compatibilidade, 82)
+  assertEquals(hit?.id, 's1')
+})
+
+Deno.test('perfil mudou (gestante), outra usuária, outro produto parecido ou mais de 90 dias: análise nova', async () => {
+  const { linhas, supabase } = banco()
+  const chave = produtoChave('Creamy', 'Niacinamide B Complex 20%')!
+  const hash = await perfilHash(ctx(), 'pt')
+  linhas.push({ id: 's1', user_id: 'u1', produto_chave: chave, perfil_hash: hash, created_at: new Date().toISOString(), resultado: { status: 'ok', compatibilidade: 82 } })
+  assertEquals(await buscarNoCache(supabase, 'u1', chave, await perfilHash(ctx({ profile: { pregnancy_status: 'pregnant' } }), 'pt')), null)
+  assertEquals(await buscarNoCache(supabase, 'u2', chave, hash), null)
+  assertEquals(await buscarNoCache(supabase, 'u1', produtoChave('Creamy', 'Niacinamide B Complex 10%')!, hash), null)
+  const depois = new Date(Date.now() + (CACHE_DIAS + 1) * 86_400_000)
+  assertEquals(await buscarNoCache(supabase, 'u1', chave, hash, depois), null)
+})
+
+Deno.test('só análise "ok" entra no cache; a mais recente vence', async () => {
+  const { linhas, supabase } = banco()
+  const chave = produtoChave('A', 'B')!
+  const hash = await perfilHash(ctx(), 'pt')
+  linhas.push({ id: 'velho', user_id: 'u1', produto_chave: chave, perfil_hash: hash, created_at: '2026-12-01T00:00:00Z', resultado: { status: 'ok', compatibilidade: 70 } })
+  linhas.push({ id: 'novo', user_id: 'u1', produto_chave: chave, perfil_hash: hash, created_at: '2026-12-05T00:00:00Z', resultado: { status: 'ok', compatibilidade: 75 } })
+  linhas.push({ id: 'foto', user_id: 'u1', produto_chave: chave, perfil_hash: hash, created_at: '2026-12-06T00:00:00Z', resultado: { status: 'precisa_foto' } })
+  assertEquals((await buscarNoCache(supabase, 'u1', chave, hash, new Date('2026-12-09T00:00:00Z')))?.id, 'novo')
+})
+
+Deno.test('novaAnalise: true pede análise nova de propósito', () => {
+  assert(pediuAnaliseNova({ novaAnalise: true }))
+  assert(!pediuAnaliseNova({ novaAnalise: 'true' }))
+  assert(!pediuAnaliseNova({}))
+})

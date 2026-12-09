@@ -5,6 +5,7 @@ import { ensureScanCutout } from '../_shared/scanCutout.ts'
 import { analisar } from './roteador.ts'
 import { conferirResultado } from './conferir.ts'
 import { INSTRUCAO_EN, idiomaDoCorpo } from './idioma.ts'
+import { buscarNoCache, pediuAnaliseNova, perfilHash, produtoChave } from './cache.ts'
 import { aplicarOrigem, blocoDaLista, buscarEmSegundoPlano, gravar, identificar, procurarNaTabela, transcreverRotulo } from './ingredientes.ts'
 
 const corsHeaders = {
@@ -228,6 +229,15 @@ Deno.serve(async (req) => {
     const contextPack = buildContextPack(context)
     const skinScanId = (context.lastScan?.id as string | undefined) ?? null
 
+    // Nota estável (09/dez/2026, cache.ts): mesmo produto + mesmo perfil nos últimos 90 dias →
+    // devolve a análise guardada, sem chamar a IA. `novaAnalise: true` pede uma análise nova.
+    const chaveIdent = produtoChave(ident?.marca, ident?.nome)
+    const hash = await perfilHash(context, idioma).catch((e) => { console.error('analisar-produto: CACHE_HASH', e); return null })
+    const guardado = chaveIdent && hash && !pediuAnaliseNova(body)
+      ? await buscarNoCache(supabase, userId, chaveIdent, hash)
+      : null
+    if (guardado) console.log('analisar-produto: CACHE', userId, JSON.stringify({ chave: chaveIdent, de: guardado.id }))
+
     // Mensagem do usuário = context pack + instrução final + as fotos (produto e, se
     // houver, ingredientes) — o roteador monta no formato de cada modelo.
     // Cache (nov/2026): `texto` é igual entre os scans da mesma usuária (contexto + instrução) e
@@ -246,26 +256,37 @@ Deno.serve(async (req) => {
     // `ia_custos` em segundo plano, sem atrasar a resposta.
     // Resultados fixos desta conta (tabela `scan_resultados_fixos`), buscados em
     // paralelo com a IA para não somar tempo.
-    const fixosPromise = buscarResultadosFixos(supabase, userId)
-    const analise = await analisar({
-      supabase, userId, systemPrompt: ANALISAR_PRODUTO_SYSTEM_PROMPT, texto, textoExtra, imagens,
-    })
-    const { registrarCusto } = analise
-    let result = analise.result
-    EdgeRuntime.waitUntil(registrarCusto())
+    let result: any
+    let fixo: ResultadoFixo | null = null
+    let iaModelo: string | null = null
+    let iaReserva = false
+    if (guardado) {
+      result = structuredClone(guardado.resultado)
+    } else {
+      const fixosPromise = buscarResultadosFixos(supabase, userId)
+      const analise = await analisar({
+        supabase, userId, systemPrompt: ANALISAR_PRODUTO_SYSTEM_PROMPT, texto, textoExtra, imagens,
+      })
+      const { registrarCusto } = analise
+      result = analise.result
+      iaModelo = analise.modelo
+      iaReserva = analise.reserva
+      EdgeRuntime.waitUntil(registrarCusto())
 
-    // A IA só identificou o produto: se bater com um resultado fixo ATIVO da conta,
-    // a resposta vira o texto pronto (o mesmo em toda foto). Ver a migration.
-    const fixo = encontrarResultadoFixo(await fixosPromise, result, productNameHint)
+      // A IA só identificou o produto: se bater com um resultado fixo ATIVO da conta,
+      // a resposta vira o texto pronto (o mesmo em toda foto). Ver a migration.
+      fixo = encontrarResultadoFixo(await fixosPromise, result, productNameHint)
+    }
     if (fixo) {
       console.log('analisar-produto: resultado fixo aplicado', fixo.id, fixo.rotulo, userId)
       result = structuredClone(fixo.resultado)
     }
 
     // Troca de modelo (dez/2026): quem respondeu, para o app mandar no `product_scan_completed`.
+    // Do cache (nota estável): nenhum modelo respondeu agora.
     if (result && typeof result === 'object') {
-      result.ia_modelo = analise.modelo
-      result.ia_reserva = analise.reserva
+      result.ia_modelo = iaModelo
+      result.ia_reserva = iaReserva
     }
 
     if (!result) {
@@ -297,7 +318,9 @@ Deno.serve(async (req) => {
     // do motor na decisão de rotina. Resultado fixo da conta não passa por aqui (é texto pronto).
     if (!fixo) {
       try {
-        const origem = aplicarOrigem(result, achada, ident, idioma)
+        // Do cache: a origem dos ingredientes já foi aplicada quando ele foi feito; a conferência
+        // roda de novo (determinística: mesma nota; e pega regra de segurança nova).
+        const origem = guardado ? [] : aplicarOrigem(result, achada, ident, idioma)
         if (origem.length) console.log('analisar-produto: INGREDIENTES_ORIGEM', userId, origem.join(' | '))
         const conf = conferirResultado(result, context, idioma)
         if (conf.mudancas.length) console.log('analisar-produto: CONFERENCIA', userId, conf.mudancas.join(' | '))
@@ -357,6 +380,10 @@ Deno.serve(async (req) => {
             produto_marca: result?.produto?.marca ?? null,
             resultado: result,
             client_scan_id: clientScanId ?? null,
+            // Resultado fixo da conta não entra no cache (é texto pronto que pode ser desligado).
+            produto_chave: chaveIdent ?? produtoChave(result?.produto?.marca, result?.produto?.nome),
+            perfil_hash: fixo ? null : hash,
+            cache_de: guardado?.id ?? null,
           })
           .select('id')
           .single()
@@ -387,7 +414,7 @@ Deno.serve(async (req) => {
     // Tabela de ingredientes, em segundo plano (não atrasa a resposta):
     // - foto com a lista legível e análise "alta" → transcreve e grava como rótulo (vence as outras);
     // - produto sem linha na tabela → busca na internet, se `reservar_busca` liberar.
-    if (!fixo && result?.status === 'ok') {
+    if (!fixo && !guardado && result?.status === 'ok') {
       const marca = result?.produto?.marca ?? ident?.marca
       const nome = result?.produto?.nome ?? ident?.nome
       const jaTemRotulo = achada?.correspondencia === 'exata' && achada.linha.fonte === 'rotulo'
@@ -416,7 +443,9 @@ Deno.serve(async (req) => {
 
     // Resposta ao app: análise + scan_id no topo (id da linha salva, ou null se
     // a persistência falhou).
-    return new Response(JSON.stringify({ scan_id: scanId, ...result }), {
+    // veio_do_cache e produto_chave vão para o Mixpanel (product_scan_completed) pelo app.
+    const produtoChaveResposta = chaveIdent ?? produtoChave(result?.produto?.marca, result?.produto?.nome)
+    return new Response(JSON.stringify({ scan_id: scanId, ...result, veio_do_cache: !!guardado, produto_chave: produtoChaveResposta }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   } catch (error) {

@@ -143,6 +143,8 @@ export function useProductAnalysis({
           // Troca de modelo (dez/2026): quem respondeu e se caiu na reserva.
           ia_modelo: data?.ia_modelo ?? null,
           ia_reserva: typeof data?.ia_reserva === 'boolean' ? data.ia_reserva : null,
+          veio_do_cache: data?.veio_do_cache === true,
+          produto_chave: typeof data?.produto_chave === 'string' ? data.produto_chave : null,
         });
 
         if (navigateOnSuccess) {
