@@ -312,6 +312,8 @@ export interface ContextoCasa {
    * produto: sem sugestão do catálogo e sem ativo forte nem ativo fora do turno.
    */
   opcionais?: Set<Passo>
+  /** Estante: acne inflamada no scan (`acneInflamada` em `estante.ts`): esfoliante fica fora. */
+  acneInflamada?: boolean
 }
 
 export type TipoMotivo =
@@ -590,6 +592,11 @@ export interface DecisaoPasso {
   alternativas: ProdutoCatalogo[]
   /** Passo que não está na rotina ideal: a pré-limpeza da noite com o óleo/micelar dela. */
   extra?: boolean
+  /**
+   * Estante: esfoliante ou máscara dela, 1 noite por semana numa noite sem ativo forte. Não
+   * conta no limite de 2 fortes (é numa noite em que nenhum outro forte é usado).
+   */
+  semanal?: boolean
   /** Passo sem produto (ex.: reação a protetor solar), com o porquê. */
   semProduto?: string | null
 }
@@ -635,6 +642,16 @@ export function duplicatas(fichas: FichaCasa[]): Map<number, number> {
   }
   return copiaDe
 }
+
+/** Estante: "Você já usa o [produto] para isso." (texto aprovado em 09/dez/2026). */
+const jaUsa = (x: FichaCasa) => `Você já usa o ${nomeDoProduto(x)} para isso.`
+/** Tipo de produto para "o mesmo papel" no motivo (o óleo e a micelar são a mesma pré-limpeza). */
+const GRUPO = (x: FichaCasa): string => x.categoria === 'micelar' ? 'limpeza_oleosa' : x.categoria === 'oclusivo' ? 'hidratante' : x.categoria
+
+// Um de cada na rotina: o segundo sai com "Você já usa…". Sérum e tratamento não (cada um trata uma coisa).
+const GRUPOS_UNICOS = ['olhos', 'esfoliante', 'mascara', 'limpeza_oleosa', 'tonico', 'limpeza', 'hidratante', 'protetor']
+
+const LABIOS = /\b(lip|lips|labial|labios?|boca)\b/
 
 const REUSO_BASICO: TipoPasso[] = ['limpeza', 'hidratante']
 const EH_TRAT = (p: Passo) => ['tratamento', 'olhos'].includes(tipoDoPasso(p))
@@ -716,10 +733,17 @@ export function decidirCasa(
   }
 
   // 2. Dupla limpeza (só à noite): óleo, bálsamo ou micelar dela ANTES de um gel/espuma.
-  const preLimpeza = aptas.find((x) => (x.categoria === 'limpeza_oleosa' || x.categoria === 'micelar') && !decisoes.some((d) => d.casa?.indice === x.indice))
+  //    Estante (09/dez/2026): o de maior prioridade dela; antes da limpeza da noite que não seja
+  //    ela mesma um óleo/micelar; os outros saem com "Você já usa o [produto] para isso."
+  const ehPre = (x: FichaCasa) => x.categoria === 'limpeza_oleosa' || x.categoria === 'micelar'
+  const preLivres = aptas.filter((x) => ehPre(x) && !finais.has(x.indice) && !decisoes.some((d) => d.casa?.indice === x.indice))
+  if (ctx.estante) preLivres.sort((a, b) => escolherEntreDela(a, b, ctx.plano))
+  const preLimpeza = preLivres[0]
   if (preLimpeza) {
-    const i = decisoes.findIndex((d) => d.periodo === 'pm' && tipoDoPasso(d.passo) === 'limpeza' &&
-      (d.casa ? d.casa.categoria === 'limpeza' : d.principal?.categoria === 'limpeza'))
+    const limpezaComum = (d: DecisaoPasso) => ctx.estante
+      ? !(d.casa ? ehPre(d.casa) : d.principal?.categoria === 'limpeza_oleosa')
+      : (d.casa ? d.casa.categoria === 'limpeza' : d.principal?.categoria === 'limpeza')
+    const i = decisoes.findIndex((d) => d.periodo === 'pm' && tipoDoPasso(d.passo) === 'limpeza' && limpezaComum(d))
     if (i >= 0) {
       const micelar = preLimpeza.categoria === 'micelar'
       decisoes.splice(i, 0, {
@@ -734,6 +758,7 @@ export function decidirCasa(
         },
         periodo: 'pm', ativo: null, casa: preLimpeza, principal: null, alternativas: [], extra: true,
       })
+      if (ctx.estante) for (const x of preLivres.slice(1)) anota(x, { tipo: 'repetido', texto: jaUsa(preLimpeza) })
     }
   }
 
@@ -801,6 +826,80 @@ export function decidirCasa(
     }
   }
 
+  // 2d. Estante (09/dez/2026): esfoliante e máscara DELA, 1 noite por semana, numa noite sem
+  //     ativo forte (nem ativo que não combina com o dela). Esfoliante (e máscara com ácido ou
+  //     ativo forte) fica fora na gravidez/amamentação/tentante se tiver ácido, com a barreira
+  //     fragilizada, na pele sensível e com acne inflamada; sem a lista de ingredientes, também.
+  //     O segundo do mesmo tipo sai com "Você já usa o [produto] para isso."
+  if (ctx.estante) {
+    // O ativo do passo conta mesmo sem produto (a noite é dele).
+    const doPasso = (d: DecisaoPasso): AtivoId[] => d.ativo ? [d.ativo] : []
+    const fortesAqui = (d: DecisaoPasso): AtivoId[] =>
+      [...(d.casa ? fortesDe(d.casa) : fortesDosCodigos(d.principal?.ativos_principais)), ...doPasso(d).filter((a) => ATIVOS[a].forte)]
+    const ativosAqui = (d: DecisaoPasso): AtivoId[] =>
+      [...(d.casa ? [...d.casa.papel, ...fortesDe(d.casa)] : ativosDosCodigos(d.principal?.ativos_principais)), ...doPasso(d)]
+    const ACIDOS: AtivoId[] = ['aha', 'pha', 'salicilico']
+    const usados = new Set<Dia>()
+    const noiteLivre = (x: FichaCasa, exigente: boolean): Dia | null => {
+      const meus = [...new Set([...x.papel, ...fortesDe(x)])]
+      const ocupados = new Set<Dia>()
+      for (const d of decisoes) {
+        if (d.periodo !== 'pm') continue
+        // O mesmo ativo só pesa no esfoliante (e na máscara com ácido): é dose de forte em dobro.
+        const choca = ativosAqui(d).some((b) => (exigente && meus.includes(b)) || INCOMPATIVEIS.some(([p, q]) => (meus.includes(p) && b === q) || (meus.includes(q) && b === p)))
+        if ((exigente && fortesAqui(d).length) || choca) for (const dia of diasDoPasso(d.passo) ?? DIAS) ocupados.add(dia)
+      }
+      const ordem: Dia[] = ['Sáb', 'Dom', 'Sex', 'Qua', 'Ter', 'Qui', 'Seg']
+      return ordem.find((dia) => !ocupados.has(dia) && !usados.has(dia)) ?? ordem.find((dia) => !ocupados.has(dia)) ?? null
+    }
+    const foraDoEsfoliante = (x: FichaCasa): Motivo | null => {
+      const acido = x.seguranca.find((a) => ACIDOS.includes(a))
+      if (acido && ctx.perfil.gravida) return { tipo: 'gravidez', texto: `Tem ${nomeAtivo(acido, x)}, que a gente evita na gravidez e na amamentação.` }
+      if (ctx.perfil.barreiraComprometida) return { tipo: 'barreira', texto: 'Esfoliar pode irritar enquanto sua barreira se recupera.' }
+      if (ctx.filtros.sensivel) return { tipo: 'sensivel', texto: 'Esfoliar pode irritar a sua pele, que é sensível.' }
+      if (ctx.acneInflamada) return { tipo: 'sensivel', texto: 'Esfoliar pode irritar as espinhas inflamadas. Ele volta quando elas melhorarem.' }
+      if (!x.temLista || x.soBasico) return { tipo: 'sem_passo', texto: 'Sem a lista de ingredientes, não dá para saber se ele tem ácido, então ele fica fora por enquanto.' }
+      return null
+    }
+    const PASSO_SEMANAL: Record<'esfoliante' | 'mascara', Omit<Passo, 'dias'>> = {
+      esfoliante: {
+        name: 'Esfoliante', ingredient: 'Esfoliante',
+        instruction: 'Uma vez por semana, à noite, depois da limpeza. Use como indica a embalagem.',
+        steps: ['Aplique na pele limpa, sem esfregar com força.', 'Se for de enxaguar, enxágue bem com água.', 'Siga com o hidratante.'],
+        color: '#FDF0E8', waitTime: null, ativo: null,
+      },
+      mascara: {
+        name: 'Máscara', ingredient: 'Máscara',
+        instruction: 'Uma vez por semana, à noite, depois da limpeza. Deixe agir pelo tempo que indica a embalagem.',
+        steps: ['Aplique uma camada uniforme na pele limpa.', 'Deixe agir pelo tempo indicado e retire, se for de enxaguar.', 'Siga com o hidratante.'],
+        color: '#F0E8FD', waitTime: null, ativo: null,
+      },
+    }
+    for (const cat of ['esfoliante', 'mascara'] as const) {
+      // O corte "forte fora do plano" não vale aqui: é uma noite só dele, sem outro forte.
+      // Máscara/esfoliante de lábios não é passo do rosto.
+      const cands = unicas.filter((x) => x.categoria === cat && !LABIOS.test(norm(x.nome)) && !finais.has(x.indice) &&
+        (!cortes.has(x.indice) || cortes.get(x.indice)!.tipo === 'forte') && !decisoes.some((d) => d.casa?.indice === x.indice))
+        .sort((a, b) => escolherEntreDela(a, b, ctx.plano))
+      let entrou: FichaCasa | null = null
+      for (const x of cands) {
+        if (entrou) { anota(x, { tipo: 'repetido', texto: jaUsa(entrou) }); continue }
+        const comoEsfoliante = cat === 'esfoliante' || fortesDe(x).length > 0 || x.seguranca.some((a) => ACIDOS.includes(a))
+        const m = comoEsfoliante ? foraDoEsfoliante(x) : (x.soBasico ? { tipo: 'sem_passo' as const, texto: 'Sem a lista de ingredientes, ele fica fora por enquanto.' } : null)
+        if (m) { if (ehCorteDeSeguranca(m)) cortes.set(x.indice, m); else anota(x, m); continue }
+        const dia = noiteLivre(x, comoEsfoliante)
+        if (!dia) { cortes.delete(x.indice); anota(x, { tipo: 'forte', texto: 'Todas as noites da sua rotina já têm um ativo forte, e somar mais um pode irritar.' }); continue }
+        usados.add(dia)
+        cortes.delete(x.indice)
+        const fim = decisoes.findIndex((d) => d.periodo === 'pm' && !['limpeza', 'tonico'].includes(tipoDoPasso(d.passo)))
+        const i = fim >= 0 ? fim : decisoes.map((d) => d.periodo).lastIndexOf('pm') + 1
+        decisoes.splice(i, 0, { passo: { ...PASSO_SEMANAL[cat], dias: [dia] }, periodo: 'pm', ativo: null, casa: x, principal: null, alternativas: [], extra: true, semanal: true })
+        conferencia.push(`${cat} dela 1x por semana: ${nomeDoProduto(x)} (${dia})`)
+        entrou = x
+      }
+    }
+  }
+
   // 3. Conferência final (regra 7). Tirar um produto de casa de um passo: outro produto de
   //    casa que sirva tenta o lugar; senão volta o do catálogo.
   const tirarCasa = (alvo: DecisaoPasso, m: Motivo, porque: string, soPeriodo?: 'am' | 'pm') => {
@@ -825,14 +924,15 @@ export function decidirCasa(
   //    só num produto que sai com água; se estourar, sai primeiro esse.
   const enxague = (d: DecisaoPasso) => !!d.casa && SAI_COM_AGUA.includes(d.casa.categoria)
   for (let volta = 0; volta < 10; volta++) {
-    const fortes = new Set(decisoes.flatMap(fortesDaDecisao))
+    const contam = decisoes.filter((d) => !d.semanal)
+    const fortes = new Set(contam.flatMap(fortesDaDecisao))
     const extras = [...fortes].filter((a) => !ctx.fortesPermitidos.includes(a) &&
-      decisoes.some((d) => !enxague(d) && fortesDaDecisao(d).includes(a)))
+      contam.some((d) => !enxague(d) && fortesDaDecisao(d).includes(a)))
     const estourou = fortes.size > ctx.plano.limiteFortes
     if (!estourou && !extras.length) break
     const culpa = (d: DecisaoPasso) => !!d.casa && fortesDaDecisao(d).some((a) => extras.includes(a) || (estourou && a !== d.ativo))
-    const alvo = decisoes.find((d) => culpa(d) && enxague(d) && fortesDaDecisao(d).some((a) => !ctx.fortesPermitidos.includes(a))) ??
-      decisoes.find(culpa)
+    const alvo = contam.find((d) => culpa(d) && enxague(d) && fortesDaDecisao(d).some((a) => !ctx.fortesPermitidos.includes(a))) ??
+      contam.find(culpa)
     if (!alvo) break
     const a = fortesDaDecisao(alvo).find((x) => !ctx.fortesPermitidos.includes(x)) ?? fortesDaDecisao(alvo).find((x) => x !== alvo.ativo)!
     tirarCasa(alvo, { tipo: 'forte', texto: textoForte(a, alvo.casa!, ctx) }, 'fortes')
@@ -897,8 +997,11 @@ export function decidirCasa(
   for (const x of unicas) {
     if (naRotina.has(x.indice)) continue
     const t = tentativos.get(x.indice) ?? []
+    // Estante: sem passo, mas a rotina já tem um dela do mesmo tipo (ex.: o 2º creme de olhos).
+    const mesmoTipo = ctx.estante && GRUPOS_UNICOS.includes(GRUPO(x)) && !LABIOS.test(norm(x.nome)) ? decisoes.find((d) => d.casa && GRUPO(d.casa) === GRUPO(x))?.casa : undefined
     const m = cortes.get(x.indice) ?? finais.get(x.indice)
       ?? t.find((y) => y.tipo === 'repetido') ?? t[0]
+      ?? (mesmoTipo ? { tipo: 'repetido' as const, texto: jaUsa(mesmoTipo) } : null)
       ?? { tipo: 'sem_passo' as const, texto: 'Não tem um passo para ele na sua rotina agora.' }
     fora.push({ ficha: x, motivo: m })
   }

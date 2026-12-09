@@ -181,11 +181,93 @@ Deno.test('sérum dela sem passo, mesmo ativo de um tratamento de todo dia: não
   assertEquals(r.passos.find((d) => d.ativo === 'azelaico')!.passo.dias, null)
 })
 
-Deno.test('esfoliante e máscara dela continuam sem passo (decisão do Felipe pendente)', () => {
-  const masc = dela('Water Sleeping Mask', PRIORIDADE.marcado, { categoria: 'mascara' })
-  const r = rodar([masc])
-  assertEquals(onde(r, masc), [])
-  assertEquals(motivo(r, masc)?.tipo, 'sem_passo')
+const INCI_GLICOLICO = ['Aqua', 'Glycolic Acid', 'Glycerin', 'Sodium Hydroxide', 'Xanthan Gum', 'Phenoxyethanol']
+const INCI_MASCARA = ['Aqua', 'Kaolin', 'Glycerin', 'Bentonite', 'Phenoxyethanol']
+const diasDe = (r: ReturnType<typeof rodar>, f: FichaCasa) => r.passos.filter((d) => d.casa?.indice === f.indice).map((d) => d.passo.dias)
+
+Deno.test('micelar e óleo de limpeza dela: um entra como pré-limpeza da noite; o outro sai com "Você já usa…"', () => {
+  const oleo = dela('Óleo de Limpeza', PRIORIDADE.marcado, { categoria: 'limpeza_oleosa' })
+  const mic = dela('Água Micelar', PRIORIDADE.scan_dela, { categoria: 'micelar' })
+  const r = rodar([mic, oleo])
+  assertEquals(onde(r, oleo), ['pm:Óleo de Limpeza'])
+  const pm = r.passos.filter((d) => d.periodo === 'pm').map((d) => d.passo.name)
+  assertEquals(pm.indexOf('Óleo de Limpeza') + 1, pm.indexOf('Gel de Limpeza Suave'))
+  assertEquals(motivo(r, mic)?.texto, 'Você já usa o Marca Óleo de Limpeza para isso.')
+})
+
+Deno.test('esfoliante com ácido dela: 1 noite por semana, sem outro forte nessa noite, fora do limite de 2 fortes', () => {
+  const esf = dela('Esfoliante Glicólico', PRIORIDADE.marcado, { categoria: 'esfoliante', inci: INCI_GLICOLICO })
+  const rot = rotina([{ nome: 'Retinol', ativo: 'retinoide', dias: ['Seg', 'Qua', 'Sex'] }, { nome: 'Sérum de Niacinamida', ativo: 'niacinamida' }])
+  const c = ctx(['retinoide', 'niacinamida'])
+  const r = rodar([esf], c, rot)
+  assertEquals(onde(r, esf), ['pm:Esfoliante'])
+  const [dias] = diasDe(r, esf)
+  assertEquals(dias?.length, 1)
+  assert(!['Seg', 'Qua', 'Sex'].includes(dias![0]), `caiu na noite do retinol: ${dias}`)
+  assertEquals(r.passos.find((d) => d.casa?.indice === esf.indice)?.semanal, true)
+})
+
+Deno.test('esfoliante com AHA e azelaico todo dia à noite (não combinam): fica fora', () => {
+  const esf = dela('Esfoliante Glicólico', PRIORIDADE.marcado, { categoria: 'esfoliante', inci: INCI_GLICOLICO })
+  const r = rodar([esf])
+  assertEquals(onde(r, esf), [])
+})
+
+Deno.test('esfoliante: retinol todas as noites → fica fora, com o motivo', () => {
+  const esf = dela('Esfoliante Glicólico', PRIORIDADE.marcado, { categoria: 'esfoliante', inci: INCI_GLICOLICO })
+  const r = rodar([esf], ctx(['retinoide']), rotina([{ nome: 'Retinol', ativo: 'retinoide' }]))
+  assertEquals(onde(r, esf), [])
+  assertEquals(motivo(r, esf)?.texto, 'Todas as noites da sua rotina já têm um ativo forte, e somar mais um pode irritar.')
+})
+
+Deno.test('esfoliante fica fora: gestante com ácido, barreira, pele sensível, acne inflamada, sem lista', () => {
+  const esf = () => dela('Esfoliante Glicólico', PRIORIDADE.marcado, { categoria: 'esfoliante', inci: INCI_GLICOLICO })
+  const casos: [Partial<ContextoCasa>, string][] = [
+    [{ perfil: perfil({ gravida: true }) }, 'gravidez'],
+    [{ perfil: perfil({ barreiraComprometida: true }) }, 'barreira'],
+    [{ filtros: filtros({ sensivel: true }) }, 'sensivel'],
+    [{ acneInflamada: true }, 'sensivel'],
+  ]
+  for (const [x, tipo] of casos) {
+    const f = esf()
+    const r = rodar([f], ctx(['azelaico'], x))
+    assertEquals(onde(r, f), [], tipo)
+    assertEquals(motivo(r, f)?.tipo, tipo)
+  }
+  const semLista = dela('Esfoliante Facial', PRIORIDADE.marcado, { categoria: 'esfoliante' })
+  const r = rodar([semLista])
+  assertEquals(onde(r, semLista), [])
+  assertEquals(motivo(r, semLista)?.tipo, 'sem_passo')
+})
+
+Deno.test('máscara dela: 1 noite por semana, noite diferente do esfoliante; a 2ª máscara sai com "Você já usa…"', () => {
+  const esf = dela('Esfoliante Glicólico', PRIORIDADE.marcado, { categoria: 'esfoliante', inci: INCI_GLICOLICO })
+  const masc = dela('Máscara de Argila', PRIORIDADE.marcado, { categoria: 'mascara', inci: INCI_MASCARA })
+  const outra = dela('Water Sleeping Mask', PRIORIDADE.scan_dela, { categoria: 'mascara' })
+  const r = rodar([esf, masc, outra], ctx(['niacinamida']), rotina([{ nome: 'Sérum de Niacinamida', ativo: 'niacinamida' }]))
+  assertEquals(onde(r, masc), ['pm:Máscara'])
+  const [dm] = diasDe(r, masc)
+  const [de] = diasDe(r, esf)
+  assertEquals(dm?.length, 1)
+  assert(dm![0] !== de![0])
+  assertEquals(motivo(r, outra)?.texto, 'Você já usa o Marca Máscara de Argila para isso.')
+})
+
+Deno.test('máscara de lábios não vira o passo de máscara; máscara sem ácido entra mesmo com o ativo dela no plano', () => {
+  const lip = dela('Lip Sleeping Mask', PRIORIDADE.marcado, { categoria: 'mascara', inci: INCI_MASCARA })
+  const masc = dela('Máscara Niacinamida', PRIORIDADE.marcado, { categoria: 'mascara', inci: ['Aqua', 'Niacinamide', 'Kaolin', 'Glycerin', 'Phenoxyethanol'] })
+  const r = rodar([lip, masc], ctx(['niacinamida']), rotina([{ nome: 'Sérum de Niacinamida', ativo: 'niacinamida' }]))
+  assertEquals(onde(r, lip), [])
+  assertEquals(motivo(r, lip)?.tipo, 'sem_passo')
+  assertEquals(onde(r, masc), ['pm:Máscara'])
+})
+
+Deno.test('segundo creme de olhos: fora, com "Você já usa o … para isso."', () => {
+  const a = dela('Eye Cream', PRIORIDADE.passo_dela, { categoria: 'olhos' })
+  const b = dela('Olhos Antiolheiras', PRIORIDADE.marcado, { categoria: 'olhos' })
+  const r = rodar([a, b])
+  assertEquals(onde(r, a).length, 2)
+  assertEquals(motivo(r, b)?.texto, 'Você já usa o Marca Eye Cream para isso.')
 })
 
 Deno.test('gestante: retinol da estante (com lista) sai por segurança, com o motivo', () => {

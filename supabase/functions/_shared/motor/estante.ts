@@ -179,6 +179,20 @@ export async function marcarPassosDela(supabase: any, userId: string, fichas: Fi
   if (error) log('ESTANTE_MARCAR_ERRO', { erro: error.message })
 }
 
+/**
+ * Acne inflamada no scan (esfoliante fica fora): lesões vermelhas ou com pus (pápulas,
+ * pústulas, nódulos, cistos), padrão inflamatório ou acne moderada/grave (IGA 3 ou 4).
+ */
+export function acneInflamada(scan: any): boolean {
+  const a = scan?.acne
+  if (!a || a.present !== true) return false
+  const tipo = String(a.lesion_type ?? '').toLowerCase()
+  const padrao = String(a.pattern ?? '').toLowerCase()
+  const sc = Number(a.severity_score)
+  return /papul|pustul|nodul|cist/.test(tipo) || /inflamat/.test(padrao) || (Number.isFinite(sc) && sc >= 3) ||
+    /moderad|grave/.test(String(a.severity ?? '').toLowerCase())
+}
+
 // ── Esqueleto ────────────────────────────────────────────────────────────────────────
 
 // Textos dos passos que o esqueleto acrescenta (OK do Felipe pendente: CONFIRMAR COM FELIPE).

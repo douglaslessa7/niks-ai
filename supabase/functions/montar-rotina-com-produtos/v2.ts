@@ -34,7 +34,7 @@ import { montarPlano } from '../_shared/motor/plano.ts'
 import { garantirRotinaV2, onboardingDaLinha, passosComAtivo } from '../_shared/motor/recomendar.ts'
 import { decidirCasa, montarFicha, type ContextoCasa, type FichaCasa } from '../_shared/motor/casa.ts'
 import { foraDaColecao, FORTE_SEM_LISTA, passosDaMinhaRotina, resultadoDoLote } from '../_shared/motor/lote.ts'
-import { carregarEstante, INDICE_ESTANTE, marcarPassosDela, montarDaEstante } from '../_shared/motor/estante.ts'
+import { acneInflamada, carregarEstante, INDICE_ESTANTE, marcarPassosDela, montarDaEstante } from '../_shared/motor/estante.ts'
 import {
   buscarEmSegundoPlano, concentracoesDaLinha, gravar, identificarParaRotina, procurarNaTabela, transcreverRotulo,
   type IdentificacaoRotina,
@@ -205,7 +205,7 @@ export async function decidirLoteV2(
     sameBrand(norm(c.marca), norm(f.marca)) && sameName(norm(c.nome), norm(f.nome))
   const daEstante = comEstante ? await carregarEstante(supabase, userId, fichas, op.log, forteSemLista, new Map(), mesmoProduto) : []
   const decisao = comEstante
-    ? montarDaEstante(passosComAtivo(rotina, efetivo), [...fichas, ...daEstante], catalogo, filtros, ctx)
+    ? montarDaEstante(passosComAtivo(rotina, efetivo), [...fichas, ...daEstante], catalogo, filtros, { ...ctx, acneInflamada: acneInflamada(scan) })
     : decidirCasa(passosComAtivo(rotina, efetivo), fichas, catalogo, filtros, ctx)
   op.log('DECISAO', {
     na_rotina: decisao.passos.filter((d) => d.casa).map((d) => `${d.periodo}:${d.passo.name}=${d.casa!.indice}`),

@@ -17,7 +17,7 @@ import {
   type Escolha, type ItemCasa, type ProdutoCatalogo, type ResultadoProdutos, type TipoPasso, produtosQueNaoBatem, produtoBateComPasso,
 } from './produtos.ts'
 import type { ContextoCasa, ResultadoCasa } from './casa.ts'
-import { carregarEstante, marcarPassosDela, montarDaEstante } from './estante.ts'
+import { acneInflamada, carregarEstante, marcarPassosDela, montarDaEstante } from './estante.ts'
 import { foraDaColecao, FORTE_SEM_LISTA } from './lote.ts'
 
 const ROTULO: Record<TipoPasso, string> = {
@@ -283,7 +283,7 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
       perfil, plano, filtros, alergiaDescricao: onboarding.allergy_description ?? null, memorias,
       fortesPermitidos: filtros.fortesPermitidos as AtivoId[], ativosDoPlano: [...efetivo] as AtivoId[],
     }
-    decisaoEstante = montarDaEstante(passos, fichas, catalogo, filtros, ctxCasa)
+    decisaoEstante = montarDaEstante(passos, fichas, catalogo, filtros, { ...ctxCasa, acneInflamada: acneInflamada(scan) })
     const x = escolhasDaEstante(decisaoEstante, produtoDe, forteSemLista)
     foraDaIdeal = x.extras
     r = x
