@@ -170,3 +170,21 @@ Deno.test('pelaRegua: só nota ≥ 75, ordenado pela nota (empate: a ordem de an
   assertEquals(pelaRegua([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' }], notas).map((x) => x.id), ['c', 'a', 'd'])
   assertEquals(pelaRegua([{ id: 'a' }, { id: 'b' }], undefined).map((x) => x.id), ['a', 'b'])
 })
+
+// Hidroquinona e remédio de receita (decisão de 09/dez/2026: evitaria só para gestante, tentante e
+// amamentando; para o resto, "com ressalva" com "Use como seu dermatologista orientou.").
+const HIDROQUINONA = fichaDaLista(['Aqua', 'Hydroquinone', 'Glycerin', 'Sodium Metabisulfite', 'Phenoxyethanol'], 'Creme Clareador 4%')
+Deno.test('Hidroquinona: gestante, tentante e amamentando evitaria; o resto com ressalva de remédio', () => {
+  for (const s of ['pregnant', 'trying', 'breastfeeding']) assertEquals(notaRegua(HIDROQUINONA, { ...P.mista_manchas, onboarding: { ...P.mista_manchas.onboarding, pregnancy_status: s } }).veredito, 'evitaria')
+  const r = notaRegua(HIDROQUINONA, P.mista_manchas)
+  assertEquals(r.veredito, 'com_ressalva')
+  assert(r.motivos.some((m) => m.codigo === 'medicamento' && m.texto === 'Use como seu dermatologista orientou.'))
+})
+Deno.test('Remédio pelo nome comercial (Vitacid, sem lista): nunca pode usar; gestante e isotretinoína evitaria', () => {
+  const v = fichaEstimada({ nome: 'Vitacid' })
+  assertEquals(notaRegua(v, P.oleosa_acne).veredito, 'com_ressalva')
+  assertEquals(notaRegua(v, P.gestante).veredito, 'evitaria')
+  assertEquals(notaRegua(v, { ...P.oleosa_acne, onboarding: { ...P.oleosa_acne.onboarding, isotretinoina: true } }).veredito, 'evitaria')
+  // Já usa sem reação não tira a ressalva de remédio.
+  assertEquals(notaRegua(v, P.oleosa_acne, { usaSemReacao: true }).veredito, 'com_ressalva')
+})

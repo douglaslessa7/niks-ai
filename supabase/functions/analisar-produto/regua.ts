@@ -30,8 +30,6 @@ export function notaDoScan(result: any, ctx: ProductContext, lista: ListaDoProdu
 }
 
 // Textos novos (PROPOSTOS — aguardam aprovação do produto).
-const TEXTO_HIDROQUINONA = 'Este produto tem hidroquinona, que só deve ser usada com receita e acompanhamento. Eu evitaria.'
-const TEXTO_HIDROQUINONA_EN = "This product has hydroquinone, which should only be used with a prescription and medical follow-up. I'd skip it."
 const TEXTO_LIBERADO = 'Pela composição, este produto pode entrar na sua pele.'
 const TEXTO_LIBERADO_EN = 'Based on its ingredients, this product can work for your skin.'
 
@@ -39,8 +37,7 @@ function textoBloqueio(r: NotaRegua, en: boolean): string | null {
   const b = r.bloqueio
   if (!b) return null
   if (b.motivo === 'alergia' && b.reacao) return textoReacao(b.reacao, en)
-  if (b.motivo === 'hidroquinona') return en ? TEXTO_HIDROQUINONA_EN : TEXTO_HIDROQUINONA
-  const nome = b.ativo ? (en ? NOME_CURTO_EN : NOME_CURTO)[b.ativo] : (en ? 'hydroquinone or kojic acid' : 'hidroquinona ou ácido kójico')
+  const nome = b.nome ? b.nome : b.ativo ? (en ? NOME_CURTO_EN : NOME_CURTO)[b.ativo] : (en ? 'hydroquinone or kojic acid' : 'hidroquinona ou ácido kójico')
   return (en ? MOTIVO_SEGURANCA_EN : MOTIVO_SEGURANCA)[b.motivo as keyof typeof MOTIVO_SEGURANCA]?.(nome) ?? null
 }
 

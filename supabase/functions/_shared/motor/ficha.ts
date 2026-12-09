@@ -35,6 +35,8 @@ export interface Ficha {
   texto: string
   /** true = sem lista: ficha pelos ativos lidos pela IA ou pelo catálogo. */
   estimada: boolean
+  /** Nome do produto (para reconhecer remédio de receita pelo nome comercial: Vitacid, Epiduo...). */
+  nome: string
 }
 
 /** Categoria pelo nome do produto (e a categoria do catálogo ou da IA, se houver). */
@@ -82,7 +84,7 @@ export function fichaDaLista(inci: string[], nome: string, categoria?: string | 
     hidroquinona: todos.some((i) => /hydroquinon|hidroquinon/.test(i)),
     // Kójico só o ácido, entre os 5 primeiros (o dipalmitato é derivado suave).
     kojico: top5.some((i) => /^kojic acid$|^acido kojico$/.test(i)),
-    categoria: cat, enxague: enxagueDe(cat), itens, texto: itens.join(', '), estimada: false,
+    categoria: cat, enxague: enxagueDe(cat), itens, texto: itens.join(', '), estimada: false, nome,
   }
 }
 
@@ -107,6 +109,6 @@ export function fichaEstimada(p: {
     pesado: false, argila: false, abrasivo: false,
     hidroquinona: /hidroquinon|hydroquinon/.test(t),
     kojico: false,
-    categoria: cat, enxague: enxagueDe(cat), itens: [], texto: n([...textos, ...(p.codigos ?? []).map((c) => String(c).replace(/_/g, ' ')), p.nome].join(', ')), estimada: true,
+    categoria: cat, enxague: enxagueDe(cat), itens: [], texto: n([...textos, ...(p.codigos ?? []).map((c) => String(c).replace(/_/g, ' ')), p.nome].join(', ')), estimada: true, nome: p.nome,
   }
 }

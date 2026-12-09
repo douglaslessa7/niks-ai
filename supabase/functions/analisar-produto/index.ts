@@ -325,7 +325,9 @@ Deno.serve(async (req) => {
         // roda de novo (determinística: mesma nota; e pega regra de segurança nova).
         const origem = guardado ? [] : aplicarOrigem(result, achada, ident, idioma)
         if (origem.length) console.log('analisar-produto: INGREDIENTES_ORIGEM', userId, origem.join(' | '))
-        const conf = conferirResultado(result, context, idioma)
+        // Lista inteira (09/dez/2026): a lista vai para a conferência só quando a IA confirmou que é este produto.
+        const inciConferida = achada && result?.ingredientes_fonte ? (achada.linha.inci ?? null) : null
+        const conf = conferirResultado(result, context, idioma, inciConferida)
         if (conf.mudancas.length) console.log('analisar-produto: CONFERENCIA', userId, conf.mudancas.join(' | '))
         result = conf.result
       } catch (e) {

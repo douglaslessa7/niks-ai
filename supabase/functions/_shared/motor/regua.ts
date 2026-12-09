@@ -29,6 +29,7 @@ import { detectarAtivos } from './detectar.ts'
 import { GRAVIDEZ, perfilMotor } from './perfil.ts'
 import { bloqueioDeSeguranca } from './plano.ts'
 import { avaliarProduto, lerReacoes, textoReacao, type Veredito as VereditoReacao } from './reacoes.ts'
+import { ehMedicamento, remedioForte, remedioQueEvitaGravidez } from './remedio.ts'
 import type { Ficha } from './ficha.ts'
 
 export const REGUA_VERSAO = 1
@@ -38,11 +39,11 @@ export const PESOS = {
   protetorManchas: 12, hidratanteRessecamento: 0.7, // fração do peso da principal
   sensForte: 14, sensFragrancia: 8, sensOleoEssencial: 6, sensAlcool: 6,
   barreiraLeve: 10, tipoOposto: 10, fototipo: 6, inflamacao: 8, contraScan: 10, reacaoFamilia: 12,
-  gestacaoSemResposta: 10,
+  gestacaoSemResposta: 10, medicamento: 10,
 }
 
 export const NOTA_BLOQUEIO: Record<string, number> = {
-  gravidez: 5, alergia: 5, hidroquinona: 5, isotretinoina: 10, barreira: 25, rosacea: 25,
+  gravidez: 5, alergia: 5, isotretinoina: 10, barreira: 25, rosacea: 25,
 }
 
 // Texto aprovado pelo Felipe em 09/dez/2026.
@@ -52,7 +53,7 @@ const AVISO_GESTACAO_SEM_RESPOSTA_EN = "If you're pregnant, trying to get pregna
 export type CodigoRessalva =
   | 'sensibilidade' | 'sensibilidade_fragrancia' | 'sensibilidade_oleo' | 'sensibilidade_alcool'
   | 'barreira_leve' | 'tipo_pele' | 'fototipo' | 'inflamacao' | 'contraindicacao_scan'
-  | 'reacao_familia' | 'gestacao_sem_resposta'
+  | 'reacao_familia' | 'gestacao_sem_resposta' | 'medicamento'
 
 export interface MotivoRegua { codigo: CodigoRessalva; pontos: number; texto: string }
 
@@ -62,7 +63,7 @@ export interface NotaRegua {
   beneficio: number
   motivos: MotivoRegua[]
   trata: Dor[]
-  bloqueio: { motivo: string; ativo: AtivoId | null; reacao?: VereditoReacao } | null
+  bloqueio: { motivo: string; ativo: AtivoId | null; reacao?: VereditoReacao; nome?: string } | null
   protecao: 'usa_sem_reacao' | 'indicado_dermato' | null
   estimada: boolean
   versao: number
@@ -88,7 +89,7 @@ const MEMORIA_SENSIVEL = /sens[ií]vel|sensibilidade|reativ|reag|rea[cç][aã]o|
 const FORTE_ESCRITO = /\bforte\b|\bstrong\b|\bgrave\b|\bsevere\b/i
 
 // Textos dos motivos (PROPOSTOS — aguardam aprovação do produto).
-const TEXTO: Record<Exclude<CodigoRessalva, 'reacao_familia' | 'gestacao_sem_resposta'>, [string, string]> = {
+const TEXTO: Record<Exclude<CodigoRessalva, 'reacao_familia' | 'gestacao_sem_resposta' | 'medicamento'>, [string, string]> = {
   sensibilidade: ['Tem ativo forte, e sua pele é sensível: comece devagar, 2 a 3 vezes por semana.', 'It has a strong active and your skin is sensitive: start slowly, 2 to 3 times a week.'],
   sensibilidade_fragrancia: ['Tem fragrância, que pode irritar pele sensível.', 'It has fragrance, which can irritate sensitive skin.'],
   sensibilidade_oleo: ['Tem óleo essencial, que pode irritar pele sensível.', 'It has essential oils, which can irritate sensitive skin.'],
@@ -148,7 +149,12 @@ export function notaRegua(f: Ficha, e: EntradaPerfil, h: Historico = {}, idioma:
     bloqueio = { motivo: m, ativo: a }; break
   }
   if (!bloqueio && gestanteDeclarada && (f.hidroquinona || f.kojico)) bloqueio = { motivo: 'gravidez', ativo: null }
-  if (!bloqueio && f.hidroquinona) bloqueio = { motivo: 'hidroquinona', ativo: null }
+  // Remédio de receita (igual à conferência do scan e ao lote; inclui hidroquinona, decisão de 09/dez/2026):
+  // gestante declarada → evitaria; isotretinoína com retinoide/peróxido → evitaria; senão "com ressalva".
+  const textoRemedio = ` ${n(`${f.nome ?? ''} ${f.texto}`)} `
+  const remedio = ehMedicamento(textoRemedio) || f.hidroquinona
+  if (!bloqueio && gestanteDeclarada) { const r = remedioQueEvitaGravidez(textoRemedio, en); if (r) bloqueio = { motivo: 'gravidez', ativo: null, nome: r } }
+  if (!bloqueio && perfil.isotretinoina) { const r = remedioForte(textoRemedio, en); if (r) bloqueio = { motivo: 'isotretinoina', ativo: null, nome: r } }
   // Reação: sem "forte" escrito, vale como leve (só o ingrediente; a família vira ressalva).
   const descr = String(onb.allergy_description ?? '')
   const forte = FORTE_ESCRITO.test(descr)
@@ -184,7 +190,7 @@ export function notaRegua(f: Ficha, e: EntradaPerfil, h: Historico = {}, idioma:
 
   // ── 3. Ressalvas (só com o dado dela) ────────────────────────────────────
   const motivos: MotivoRegua[] = []
-  const add = (codigo: Exclude<CodigoRessalva, 'reacao_familia' | 'gestacao_sem_resposta'>, pontos: number) =>
+  const add = (codigo: Exclude<CodigoRessalva, 'reacao_familia' | 'gestacao_sem_resposta' | 'medicamento'>, pontos: number) =>
     motivos.push({ codigo, pontos, texto: TEXTO[codigo][en ? 1 : 0] })
   const k = f.enxague ? 0.5 : 1
   const sensivel = ehSensivel(onb, scan, memorias)
@@ -200,6 +206,7 @@ export function notaRegua(f: Ficha, e: EntradaPerfil, h: Historico = {}, idioma:
   if (/moderad|grave|sever/i.test(String(scan?.acne?.severity ?? '')) && (f.abrasivo || (!f.enxague && f.ativosAltos.includes('aha')))) add('inflamacao', PESOS.inflamacao)
   if (contraDoScanNoProduto(scan?.contraindicacoes, f)) add('contraindicacao_scan', PESOS.contraScan)
   if (reacao?.tipo === 'ressalva') motivos.push({ codigo: 'reacao_familia', pontos: PESOS.reacaoFamilia, texto: textoReacao(reacao, en) })
+  if (remedio) motivos.push({ codigo: 'medicamento', pontos: PESOS.medicamento, texto: en ? 'Use it as your dermatologist prescribed.' : 'Use como seu dermatologista orientou.' })
   // Sem resposta de gestação (diverge da regra 9 do CLAUDE.md, decisão do Felipe em 09/dez/2026).
   if (semRespostaGestacao && (f.ativos.some((a) => ['retinoide', 'salicilico', 'peroxido'].includes(a)) || f.hidroquinona)) {
     motivos.push({ codigo: 'gestacao_sem_resposta', pontos: PESOS.gestacaoSemResposta, texto: en ? AVISO_GESTACAO_SEM_RESPOSTA_EN : AVISO_GESTACAO_SEM_RESPOSTA })
