@@ -19,7 +19,7 @@ Login por Apple, Google e e-mail. Apagar conta usa a função `delete-account`.
 
 abertura (vídeo) → nome → código de grupo (só com o modo convidada ligado) → objetivo → transformação → evolução → nascimento → queixas (até 3) → mapa do rosto → preparação → câmera → analisando → carta (2) → solução → seu caminho (pode pedir avaliação da App Store, só Brasil) → perguntas → demo de scan → horário → notificações → comunidade → rotina pronta → paywall.
 
-- Perguntas: sol, tipo de pele (a tela antiga `skin-type.tsx`, sem mudança, aberta por `(scan)/pergunta?q=tipoPele`; grava `skin_type` → `users.tipo_pele` no cadastro), protetor, ácidos, maquiagem, gravidez, isotretinoína, alergia, orçamento.
+- Perguntas: sol, tipo de pele (a tela antiga `skin-type.tsx`, sem mudança, aberta por `(scan)/pergunta?q=tipoPele`; grava `skin_type` → `users.tipo_pele` no cadastro; traduzida para o inglês só no que aparece, textos aprovados em 09/dez/2026), protetor, ácidos, maquiagem, gravidez, isotretinoína, alergia, orçamento.
 - O consentimento de IA fica dentro da câmera.
 - Antes da compra só roda `analise-rapida`. Análise completa e rotina vêm depois.
 - São números fixos, não calculados: 40% e 30% das cartas, "200 mil" e os passos da rotina pronta.

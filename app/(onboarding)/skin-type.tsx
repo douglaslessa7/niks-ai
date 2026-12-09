@@ -27,7 +27,7 @@ const GAP = 9;
 const SIDE = 17;
 
 // Inglês (dez/2026): só o que aparece passa por `t()`; o valor gravado (`value`) continua em
-// português. Textos em inglês PROPOSTO, aguardam OK do Felipe.
+// português. Textos em inglês aprovados pelo Felipe (09/dez/2026).
 const GRID = [
   { value: 'Oleosa', sub: 'Brilha durante o dia', img: require('../../assets/onboarding/tipo-pele/oleosa.png') },
   { value: 'Seca', sub: 'Repuxa e descama', img: require('../../assets/onboarding/tipo-pele/seca.png') },
