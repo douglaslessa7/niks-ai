@@ -1,16 +1,16 @@
 # Servidor e funções
 
-Lido em produção em 01/dez/2026. Ao publicar uma função ou mudar uma config, atualize a linha aqui.
+Lido em produção em 01/dez/2026; funções, repo × ar e contas da Anthropic relidos em 09/dez/2026. Ao publicar uma função ou mudar uma config, atualize a linha aqui.
 
 Para conferir: `supabase functions list --project-ref <ref> -o json` e `supabase migration list --linked`. O ref do projeto está em `supabase/.temp/project-ref` depois do `supabase link`.
 
 ## Edge Functions no ar (33)
 
-JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a maioria confere a sessão dentro da função (`_shared/jwt.ts`). "Igual" compara com o `newdesign3` em `16f2f1c`, ignorando espaços, incluindo os arquivos de `_shared` que a função leva.
+JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a maioria confere a sessão dentro da função (`_shared/jwt.ts`). "Igual" compara com o `fix/consolidar-ar` (o `newdesign3` mais os três consertos publicados em 08/dez), ignorando espaços, incluindo os arquivos de `_shared` que a função leva.
 
 | Função | Versão | JWT | Repo × ar | O que faz |
 |---|---|---|---|---|
-| `analisar-produto` | 51 | não | difere | Analisa um produto escaneado |
+| `analisar-produto` | 53 | não | difere | Analisa um produto escaneado |
 | `analise-rapida` | 15 | sim | igual | Análise leve antes da compra |
 | `analyze-food` | 44 | não | difere | Refeição (aposentada) |
 | `analyze-skin` | 61 | não | difere | Análise completa do onboarding, depois da compra |
@@ -31,12 +31,12 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `generate-skin-preview` | 31 | sim | igual | Preview de pele; o app atual não chama (builds antigas) |
 | `grupos` | 26 | não | igual | Tudo dos grupos, moderação e `convidada_status` |
 | `identificar-produto-casa` | 3 | sim | igual | Identifica produto de casa no pós-compra |
-| `montar-rotina-com-produtos` | 35 | não | difere | Monta a rotina com os produtos dela |
+| `montar-rotina-com-produtos` | 36 | não | difere | Monta a rotina com os produtos dela |
 | `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
 | `niks-chat` | 78 | não | difere | Chat |
 | `recomendar-produtos` | 45 | não | difere | Produtos por passo da rotina |
 | `recortar-catalogo` | 21 | não | igual | Recorta fotos do catálogo |
-| `recortar-produto` | 29 | não | difere | Recorta foto de produto sob demanda |
+| `recortar-produto` | 30 | não | difere | Recorta foto de produto sob demanda |
 | `revenuecat-webhook` | 30 | não | igual | Webhook do RevenueCat (reserva legada) |
 | `send-notifications` | 34 | não | igual | Envia pushes |
 | `sos-espinha` | 13 | não | difere | SOS espinha e a conversa dela |
@@ -48,13 +48,17 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 ### Repo × ar
 
-São 16 com diferença, contando a `motor-teste` e quem só tem um `_shared` mais antigo. Em geral o repo está à frente: são mudanças ainda não publicadas. As principais:
+São 16 com diferença, contando a `motor-teste`. Conferido arquivo por arquivo em 09/dez/2026, contra todo o histórico do git: **nada no ar está à frente do repo**. Os três consertos que só existiam no ar (conferência de segurança do `analisar-produto`, recorte sem reuso, lote antigo que completa o período vazio) entraram pelo `fix/consolidar-ar`. Toda diferença que sobra é código do repo ainda não publicado. As principais:
 
 - `montar-rotina-com-produtos` e `analisar-produto`: sem "perfil incompleto conta como gestante", sem termos em inglês no perfil, e o lote leva uma versão antiga do prompt e do contexto.
 - `generate-protocol` e `recomendar-produtos`: sem a parte do motor que põe o produto de casa primeiro.
 - `assinatura` e `comprovar-assinatura`: `assinatura.ts` de 09/nov.
 - `niks-chat`: a estante ainda sem separar tenho, acabou e quero.
 - `analisar-produto` e `sos-espinha`: registro de custo pelo formato antigo. O custo é gravado.
+- `approve-coach-protocol-change`: texto antigo da ferramenta de proposta e remoção sem ingrediente.
+- Todas as que levam `_shared/motor`: sem os termos em inglês.
+
+Publicar uma dessas leva junto tudo o que o repo tem a mais nela. Confira o diff da pasta baixada antes.
 
 ## IA
 
@@ -68,13 +72,15 @@ São 16 com diferença, contando a `motor-teste` e quem só tem um `_shared` mai
 | Moderação de foto | `omni-moderation-latest` | falhou = não publica |
 | Recorte de produto | BiRefNet no Replicate | fica a foto original |
 
-**Contas da Anthropic** (`anthropic_contas`): três, US$ 99 por ciclo cada. Estado em 01/dez/2026:
+**Contas da Anthropic** (`anthropic_contas`): três, com limite de US$ 99 por ciclo cada (`limite_ciclo_usd`). Estado em 09/dez/2026:
 
 | Conta | Segredo | Renova dia | Situação |
 |---|---|---|---|
-| 1 | `ANTHROPIC_API_KEY` | 17 | sem crédito |
-| 2 | `ANTHROPIC_API_KEY_2` | 30 | sem crédito |
-| 3 | `ANTHROPIC_API_KEY_3` | 24 | atendendo; crédito promocional até 24/dez/2026 |
+| 1 | `ANTHROPIC_API_KEY` | 17 | sem crédito desde 01/dez |
+| 2 | `ANTHROPIC_API_KEY_2` | 30 | sem crédito desde 01/dez |
+| 3 | `ANTHROPIC_API_KEY_3` | 24 | parada desde 06/dez: atingiu o limite do ciclo |
+
+**Desde 07/dez/2026 nenhuma conta atende.** Chat, análise de produto e SOS rodam 100% no `gpt-5.4-mini`. A identificação do scan e a busca de ingredientes não têm reserva no ar: nenhum scan recebe lista de ingredientes desde então.
 
 Ordem em `ia_config.criterio_contas` = `ciclo_termina_antes`: gasta primeiro a que vence antes. Sem crédito ou com chave inválida, a mesma pergunta vai à próxima; sem nenhuma, vai para o gpt. Leituras ficam 60 s em memória. Depois de recarregar: `update anthropic_contas set sem_credito_em = null where id = <n>;`
 
@@ -96,6 +102,7 @@ Migration `20261231140000`, no ar. Vale para qualquer caminho que grave.
 - Gatilhos: `protocolos_trava`, `recomendacoes_trava`, `minha_rotina_trava` e `protocolos_monitor`. Tiram ou trocam o contraindicado e registram em `rotina_eventos`.
 - O produto que ela mesma escolhe pelo app não é removido: ganha aviso forte.
 - Rotina mais antiga (`protocolos.gerado_em`) nunca vira a atual.
+- `aplicar_lote_rotina` (lote antigo): o período que o lote deixa vazio é completado com a rotina ideal. Aplicado à mão em 08/dez/2026; a migration `20261231160000` reproduz a função do banco e ainda falta registrá-la como aplicada.
 - O veredito exibido pelo scan de produto não passa pelos gatilhos.
 
 ## Configs em produção
@@ -134,7 +141,7 @@ Os antigos `morning-routine` e `night-routine` não existem mais; os lembretes s
 
 ## Banco e Storage
 
-- 111 migrations. Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada.
+- 111 migrations. Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) está no repo e no banco, mas não no registro de migrations: registrar com `migration repair`, sem reaplicar.
 - RLS ligada em todas as tabelas de `public`.
 - Buckets públicos: `cartas`, `produtos`. Privados (URL assinada): `scans`, `product-scans`, `coach-images`, `colecao`, `grupos`, `rotina-lotes`, `routine-photos`, `skin-previews`.
 - `orphan_storage_folders` e `delete-account` cobrem `scans`, `product-scans`, `coach-images`, `routine-photos`, `colecao`, `rotina-lotes` e `grupos`.

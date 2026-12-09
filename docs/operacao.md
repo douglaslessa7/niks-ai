@@ -218,3 +218,4 @@ Este Mac não tem `timeout`: prefixar com ele faz o comando não rodar e parecer
 | 27/nov/2026 | Loja com "1.0.67" | Rótulo igual ao binário |
 | 30/nov/2026 | Retinol para quem tentava engravidar, perfil ainda vazio | Trava no banco |
 | 01/dez/2026 | Aba Rotina em loop de erro; paywall em loop; cadastro em dobro | Conferir formato antes de `.map`; falha de página conta como "não apareceu"; guard com `useRef` |
+| 06–09/dez/2026 | As três contas da Anthropic paradas (duas sem crédito, uma no limite do ciclo): scan e chat 100% no gpt de reserva, e o scan sem lista de ingredientes, porque a identificação não tem reserva no ar | Acompanhar `anthropic_contas` e o `fallback_motivo` em `ia_custos`; a identificação do scan precisa de reserva |

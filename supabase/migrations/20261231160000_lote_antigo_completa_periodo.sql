@@ -14,16 +14,17 @@
 -- `dias_do_ingrediente`, pulando retinoide para pregnant/breastfeeding/trying.
 -- O retorno (n) passa a somar os passos extras.
 --
--- JÁ APLICADA EM PRODUÇÃO MANUALMENTE (08/12/2026). Esta migration só registra no
--- repositório a versão que está no banco. Parte da 20261009190000.
+-- JÁ APLICADA EM PRODUÇÃO MANUALMENTE (08/12/2026). O corpo abaixo é o do banco, copiado
+-- com pg_get_functiondef em 09/12/2026: esta migration só registra no repositório a versão
+-- que está no ar (não reaplicar). Parte da 20261009190000.
 -- ─────────────────────────────────────────────────────────────────────────────
 
-create or replace function public.aplicar_lote_rotina(p_lote uuid)
-returns integer
-language plpgsql
-security definer
-set search_path = public
-as $$
+CREATE OR REPLACE FUNCTION public.aplicar_lote_rotina(p_lote uuid)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 declare
   uid uuid := auth.uid();
   dona uuid;
@@ -80,53 +81,48 @@ begin
     ) pp(prod) on true;
   get diagnostics n = row_count;
 
-  -- Período (am/pm) sem nenhum passo do lote: completa com a rotina ideal mais
-  -- recente, como o criar_minha_rotina faria (senão ele nunca mais cria, porque
-  -- minha_rotina_criada_em fica marcado logo abaixo).
-  if not exists (select 1 from public.minha_rotina_passos where user_id = uid and periodo = 'am')
-     or not exists (select 1 from public.minha_rotina_passos where user_id = uid and periodo = 'pm') then
+  -- Período que o lote deixou vazio: completa com a rotina ideal mais recente
+  -- (mesma regra do criar_minha_rotina, inclusive sem retinoide para gestante/tentante/amamentando).
+  select coalesce(u.pregnancy_status, '') in ('pregnant', 'breastfeeding', 'trying')
+    into sem_retinoide
+    from public.users u where u.id = uid;
 
-    select coalesce(u.pregnancy_status, '') in ('pregnant', 'breastfeeding', 'trying')
-      into sem_retinoide
-      from public.users u where u.id = uid;
+  select coalesce(p.rotina_am, '[]'::jsonb), coalesce(p.rotina_pm, '[]'::jsonb)
+    into ideal_am, ideal_pm
+    from public.protocolos p
+   where p.user_id = uid
+   order by p.updated_at desc
+   limit 1;
 
-    select coalesce(p.rotina_am, '[]'::jsonb), coalesce(p.rotina_pm, '[]'::jsonb)
-      into ideal_am, ideal_pm
-      from public.protocolos p
-     where p.user_id = uid
-     order by p.updated_at desc
-     limit 1;
-
-    if found then
-      insert into public.minha_rotina_passos
-        (user_id, periodo, ordem, nome, ingrediente, instrucao, como_usar, tempo_espera, cor, dias, origem, passo_ideal)
-      select uid, f.per,
-             row_number() over (partition by f.per order by f.o)::int,
-             coalesce(nullif(trim(f.e->>'name'), ''), 'Passo'),
-             f.e->>'ingredient',
-             f.e->>'instruction',
-             case when jsonb_typeof(f.e->'steps') = 'array' then f.e->'steps' else null end,
-             f.e->>'waitTime',
-             f.e->>'color',
-             public.dias_do_ingrediente(f.e->>'ingredient'),
-             'ideal',
-             jsonb_build_object('periodo', f.per, 'indice', f.o - 1, 'id', f.e->'id', 'nome', f.e->>'name')
-        from (
-          select s.*
-            from (
-              select 'am'::text as per, t.e, t.o from jsonb_array_elements(ideal_am) with ordinality as t(e, o)
-              union all
-              select 'pm'::text as per, t.e, t.o from jsonb_array_elements(ideal_pm) with ordinality as t(e, o)
-            ) s
-           where jsonb_typeof(s.e) = 'object'
-             and not exists (select 1 from public.minha_rotina_passos mp
-                              where mp.user_id = uid and mp.periodo = s.per)
-             and not (coalesce(sem_retinoide, false)
-                      and public.passo_tem_retinoide(s.e->>'name', s.e->>'ingredient'))
-        ) f;
-      get diagnostics extra = row_count;
-      n := n + extra;
-    end if;
+  if found then
+    insert into public.minha_rotina_passos
+      (user_id, periodo, ordem, nome, ingrediente, instrucao, como_usar, tempo_espera, cor, dias, origem, passo_ideal)
+    select uid, f.per,
+           row_number() over (partition by f.per order by f.o)::int,
+           coalesce(nullif(trim(f.e->>'name'), ''), 'Passo'),
+           f.e->>'ingredient',
+           f.e->>'instruction',
+           case when jsonb_typeof(f.e->'steps') = 'array' then f.e->'steps' else null end,
+           f.e->>'waitTime',
+           f.e->>'color',
+           public.dias_do_ingrediente(f.e->>'ingredient'),
+           'ideal',
+           jsonb_build_object('periodo', f.per, 'indice', f.o - 1, 'id', f.e->'id', 'nome', f.e->>'name')
+      from (
+        select s.*
+          from (
+            select 'am'::text as per, t.e, t.o from jsonb_array_elements(ideal_am) with ordinality as t(e, o)
+             where not exists (select 1 from public.minha_rotina_passos m where m.user_id = uid and m.periodo = 'am')
+            union all
+            select 'pm'::text as per, t.e, t.o from jsonb_array_elements(ideal_pm) with ordinality as t(e, o)
+             where not exists (select 1 from public.minha_rotina_passos m where m.user_id = uid and m.periodo = 'pm')
+          ) s
+         where jsonb_typeof(s.e) = 'object'
+           and not (coalesce(sem_retinoide, false)
+                    and public.passo_tem_retinoide(s.e->>'name', s.e->>'ingredient'))
+      ) f;
+    get diagnostics extra = row_count;
+    n := n + extra;
   end if;
 
   -- A cópia da ideal (criar_minha_rotina) não pode recriar por cima depois.
@@ -134,7 +130,7 @@ begin
   update public.rotina_lotes set aplicado_em = now() where id = p_lote;
   return n;
 end;
-$$;
+$function$;
 
 revoke all on function public.aplicar_lote_rotina(uuid) from public;
 grant execute on function public.aplicar_lote_rotina(uuid) to authenticated, service_role;

@@ -1,0 +1,118 @@
+# Plano: rotina a partir da estante
+
+Aprovado pelo Felipe em 09/dez/2026. Origem: a análise de 09/dez (rotina que não usa os produtos de casa, sobrescritas, nota instável). Ao concluir uma etapa, marque aqui e registre em `decisoes.md`.
+
+## Objetivo
+
+Os produtos que ela tem em casa ("Tenho" na estante e fotos do pós-compra) são a **base** da rotina, não um encaixe no fim. Há uma só fonte da verdade e um só gravador, e a rotina só muda com uma ação dela.
+
+## Decisões (09/dez/2026)
+
+1. A rotina ideal sai da tela. Fica só a Minha rotina, com histórico de versões.
+2. O esqueleto (o que entra, período, ordem, dias, incompatíveis) é 100% código. A IA só escreve os textos.
+3. A primeira rotina da compra é aplicada direto. A tela mostra "Montamos com X dos seus Y produtos" e a lista "Ficaram de fora", com o motivo.
+4. Começa pelas etapas 0 e 1.
+
+## Fluxo
+
+```
+produto entra (foto do pós-compra, lote, "Tenho" no scan, catálogo)
+  └─► fichar-produto ──► ficha (nome, categoria, INCI, ativos) em colecao_produtos
+         └─ confiança baixa ──► "É este?" (3 candidatos ou digitar o nome); nada é descartado
+
+estante, scan de pele ou perfil mudou ──► rotina "desatualizada" + cache da recomendação apagado
+  └─► faixa "Atualizar minha rotina?" na aba Rotina
+
+montar-rotina ──► PROPOSTA (rotina_versoes) ──► tela: entra / sai / ficou de fora (motivo) / "você não tem"
+  └─► [Aplicar] ──► aplicar_rotina (única que grava minha_rotina_passos; transação; base_versao)
+
+chat e edição manual ──► aplicar_rotina, como mudança sobre a versão atual
+```
+
+## Código × IA
+
+| Código | IA |
+|---|---|
+| Casar a foto com o catálogo e a tabela de ingredientes; limiares de confiança | Ler marca e nome na foto |
+| INCI → ativos, categoria, concentração | Transcrever o rótulo; buscar o INCI na web |
+| Segurança (gravidez e perfil incompleto, isotretinoína, reação, barreira, rosácea) | — |
+| Compatibilidade com a pele (`avaliarParaPele`), quem entra, quem sai e o motivo | — |
+| Período, ordem, dias, incompatíveis, no máximo 2 fortes, lacunas essenciais, sugestão do catálogo | — |
+| Gravação, versão, trava | Textos de "como usar" e a explicação, que não mudam a decisão |
+
+## Etapas
+
+| # | Etapa | Situação |
+|---|---|---|
+| 0 | Consolidar o que está no ar: merge dos três consertos de 08/dez, repo × ar conferido, registro da migration do lote, docs | PR do `fix/consolidar-ar` |
+| 1 | Gravador único: `rotina_versoes`, `aplicar_rotina`, todos os gravadores passando por ela, evento `rotina_substituida`, paliativo do lote | Em andamento |
+| 2 | Ficha única com cache | — |
+| 3 | Compatibilidade determinística | — |
+| 4 | `montar-rotina` a partir da estante | — |
+| 5 | Telas | — |
+| 6 | Migração das usuárias | — |
+| 7 | Limpeza do antigo | — |
+
+### Etapa 1: gravador único (estimativa: 4 a 5 dias)
+
+- `rotina_versoes` guarda cada versão aplicada ou proposta, com origem e versão de base.
+- `aplicar_rotina` faz a transação e a trava por usuária, confere a `base_versao` e mantém os gatilhos de contraindicação.
+- Passam por ela: lote, compra atrasada, geração sob demanda, primeiro scan, chat e `criar_minha_rotina`.
+- O lote e a compra atrasada geram **proposta** quando já existe uma rotina mais nova.
+- A aprovação do chat devolve os passos pedidos, gravados e barrados.
+- Evento `rotina_substituida` em `rotina_eventos`, com a origem e os minutos desde a anterior.
+- Migration com a v0 de todas as Minhas rotinas atuais, sem apagar nada.
+- **Paliativo do lote** (até a etapa 4): o lote usa a estante inteira ("Tenho"), não só as fotos do lote, e preserva os passos com origem `usuaria` e `chat`.
+  - Cabe no `casa.ts` sem retrabalho: o `decidirCasa` recebe fichas de qualquer fonte (`montarFicha`).
+  - O que é provisório é só a leitura da estante para a ficha, que a etapa 2 troca pela ficha em cache.
+  - Sem o INCI, o item da estante entra pelos ativos do nome e da categoria, e nunca como tratamento forte.
+
+### Etapa 2: ficha única (estimativa: 4 a 6 dias, mais o tempo da busca)
+
+- `fichar-produto`:
+  - identificação pelo Haiku, com o gpt de reserva (a identificação do scan hoje não tem reserva);
+  - depois o catálogo, depois `produtos_ingredientes`, depois a busca web;
+  - cache por `produto_chave` (marca e nome normalizados).
+- **Subir o teto diário da busca de INCI e fichar a estante inteira ANTES da etapa 4.**
+  - São 7.821 produtos únicos e 925 listas conferidas. Com teto de 100 por dia levaria cerca de 80 dias.
+  - O custo é de cerca de US$ 0,016 por busca, uns US$ 110 no total.
+- "É este?" quando a confiança é baixa, com digitação do nome como alternativa.
+- O motivo "sem ingredientes" pede uma ação: "fotografe o rótulo de trás".
+
+### Etapa 3: compatibilidade determinística (estimativa: 4 a 6 dias, mais a revisão dos pisos com dermatologista)
+
+`avaliarParaPele(ficha, perfil)` é uma só função para o scan e a rotina. O LLM do scan passa a só explicar.
+
+- **(a) Reação por ativo específico e com intensidade.**
+  - Termo genérico ("ácido", "peeling") não derruba a família toda: vira ressalva, e o app pergunta qual ativo foi.
+  - O onboarding passa a gravar a intensidade.
+- **(b) "Já uso sem reação" e "indicado pela dermatologista".** Um produto assim só vira "evitaria" por regra de segurança dura:
+  - gravidez ou perfil incompleto;
+  - isotretinoína;
+  - alergia declarada àquele produto ou ativo.
+
+  Ressalvas de pele (sensibilidade, barreira leve, fototipo, tipo de pele) viram aviso, não corte.
+
+### Etapas 4 a 7 (estimativa: 13 a 17 dias)
+
+- **4. `montar-rotina`:**
+  - plano de ativos (`montarPlano`);
+  - `decidirCasa` sobre a estante inteira;
+  - esqueleto por categoria (limpeza, tônico, sérum ou tratamento, olhos, hidratante, protetor);
+  - lacunas essenciais, com sugestão "você não tem";
+  - a IA escreve os textos.
+- **5. Telas:** proposta, "Montamos com X dos seus Y", faixa "Atualizar minha rotina?", confirmar estante, cartão do chat com os passos barrados.
+- **6. Migração:**
+  - v0 de todas;
+  - fichar a estante em lote;
+  - proposta v1 sem aplicar, com os passos `usuaria` e `chat` travados;
+  - chave por conta (novas, depois 10%, depois todas).
+- **7. Limpeza:** aposentar `criar_minha_rotina`, `montar_minha_rotina_v2`, as RPCs de lote, a escrita em `protocolos` e o cache de `recomendacoes_produtos`. Só depois da versão mínima que tira as builds antigas.
+
+## Riscos
+
+- **Builds antigas gravando direto.** Desde a etapa 1, as RPCs que elas chamam passam pela `aplicar_rotina`. Depois disso, subir a versão mínima.
+- **"Tenho" com ruído** (há estante com 151 itens). A primeira montagem confirma a estante.
+- **Ficha sem INCI.** Regra conservadora: nunca entra como forte.
+- **Pisos de concentração e FPS** ainda propostos. Validar com dermatologista antes da etapa 3.
+- **Textos novos** dependem do OK do Felipe.
