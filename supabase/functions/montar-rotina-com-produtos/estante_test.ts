@@ -49,5 +49,7 @@ Deno.test('o produto que já está nas fotos do lote não se repete', async () =
     product_scans: [],
   })
   const foto = { indice: 1, nome: 'Hydro Boost Water Gel', marca: 'Neutrogena' } as any
-  assertEquals((await carregarEstante(cliente, 'conta', [foto], () => {})).length, 0)
+  const mesmo = (c: { nome: string | null }, f: { nome: string }) => c.nome === f.nome
+  assertEquals((await carregarEstante(cliente, 'conta', [foto], () => {}, [], new Map(), mesmo)).length, 0)
+  assertEquals((await carregarEstante(cliente, 'conta', [foto], () => {})).length, 1)
 })

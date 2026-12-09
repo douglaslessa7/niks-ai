@@ -201,7 +201,9 @@ export async function decidirLoteV2(
   // fotos do lote, como antes (no teste, só as fotos).
   const forteSemLista: string[] = []
   const comEstante = !op.teste && await usaGravadorUnico(supabase, userId)
-  const daEstante = comEstante ? await carregarEstante(supabase, userId, fichas, op.log, forteSemLista) : []
+  const mesmoProduto = (c: { marca: string | null; nome: string | null }, f: FichaCasa) =>
+    sameBrand(norm(c.marca), norm(f.marca)) && sameName(norm(c.nome), norm(f.nome))
+  const daEstante = comEstante ? await carregarEstante(supabase, userId, fichas, op.log, forteSemLista, new Map(), mesmoProduto) : []
   const decisao = comEstante
     ? montarDaEstante(passosComAtivo(rotina, efetivo), [...fichas, ...daEstante], catalogo, filtros, ctx)
     : decidirCasa(passosComAtivo(rotina, efetivo), fichas, catalogo, filtros, ctx)

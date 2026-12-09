@@ -28,7 +28,6 @@ import { decidirCasa, montarFicha, type ContextoCasa, type FichaCasa, type Passo
 import type { FiltrosPele, ProdutoCatalogo } from './produtos.ts'
 import { tipoDoPasso, type TipoPasso } from './produtos.ts'
 import { chaveProduto, escolherLinha, type LinhaTabela } from '../ingredientes.ts'
-import { norm, sameBrand, sameName } from '../scanCutout.ts'
 
 /** Índice das fichas da estante: acima de qualquer foto do lote (no máximo 10). */
 export const INDICE_ESTANTE = 1000
@@ -111,10 +110,12 @@ type Log = (m: string, c?: Record<string, unknown>) => void
  * Fichas da estante dela (até 60, as de maior prioridade primeiro). Os produtos que já estão
  * nas fotos do lote (`doLote`) não se repetem. Ativo forte sem lista: o id vai para `forteSemLista`.
  * `produtoDe`: colecaoId → produto do catálogo do item (a geração usa no formato de sempre).
+ * `mesmo`: o item da estante é o produto da foto do lote? (só o lote passa; sem foto, nunca).
  */
 export async function carregarEstante(
   supabase: any, userId: string, doLote: FichaCasa[], log: Log, forteSemLista: string[] = [],
   produtoDe: Map<string, string | null> = new Map(),
+  mesmo: (c: ItemEstante, f: FichaCasa) => boolean = () => false,
 ): Promise<FichaCasa[]> {
   const [{ data: dela, error: eDela }, { data: itens, error }] = await Promise.all([
     supabase.from('minha_rotina_passos').select('colecao_item_id, origem, nome, ingrediente')
@@ -141,7 +142,6 @@ export async function carregarEstante(
     if (eSc) { log('ESTANTE_SCANS_ERRO', { erro: eSc.message }); break }
     for (const s of (sc ?? []) as { id: string; status: string | null }[]) if (!s.status || s.status === 'ok') scansDela.add(s.id)
   }
-  const mesmo = (c: ItemEstante, f: FichaCasa) => sameBrand(norm(c.marca), norm(f.marca)) && sameName(norm(c.nome), norm(f.nome))
   // A foto do lote de um produto que já está na rotina herda o "em uso".
   for (const f of doLote) {
     const c = lista.find((c) => mesmo(c, f))
