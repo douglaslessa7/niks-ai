@@ -55,6 +55,132 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
   - Pergunta "Tipo de pele" (Oleosa, Mista, Normal, Seca, Não sei) como a primeira da personalização depois do scan (`components/onboarding/personalizacao.ts`), com os textos da tela antiga, gravando `skin_type`. Código na branch `feat/pergunta-tipo-pele`, sem PR e sem merge. Antes da build: testar o onboarding no simulador até a compra e conferir `users.tipo_pele` gravado. O tipo declarado passa a valer no lugar do detectado (aviso "Feito pra outro tipo de pele", recomendação de produtos, etiquetas da rotina pronta): é o efeito desejado. A tela antiga `skin-type` continua órfã.
   - As contas criadas de 16/nov até essa build ficam sem tipo declarado. Resolver com a tela "Editar perfil" (pedido de 8 usuárias), na mesma build.
 
+## Pedidos da build 1.68 para o servidor
+
+Escrito em 09/dez/2026 pela sessão do app (itens da próxima build, PRs sem merge). Nada aqui está no ar. Cada pedido traz o que o app manda e o que espera receber. Quem implementar: troque "pedido" por "no ar (versão, data)" e avise a sessão do app se o contrato mudar. Número da build: CONFIRMAR COM FELIPE.
+
+### S1. O app saber se a conta está no gravador único
+
+Hoje `usa_gravador_unico(uid)` só roda com `service_role`. O app precisa dessa resposta para mostrar "Usar o que já está na estante" (item 2). Fora do gravador, o app mostra só "Fotografar mais produtos" até a chave ir para `todas` (decisão do Felipe, 09/dez/2026).
+
+- App: `supabase.rpc('minha_conta_no_gravador')`, sem parâmetros.
+- Servidor: função `security definer` que devolve `usa_gravador_unico(auth.uid())`, com `grant execute` para `authenticated`. Sem sessão: `false`.
+- Resposta: `boolean`. Erro ou função inexistente: o app trata como `false` (mostra só o lote com fotos).
+
+### S2. Refazer a rotina a partir da estante, com proposta e teto diário
+
+Botões "Montar minha rotina com o que eu tenho" (aba Rotina e Estante) e "Refazer minha rotina" (item 2). Hoje o `regenerate` do `recomendar-produtos` aplica direto, sem proposta e sem teto.
+
+- App: `POST /functions/v1/recomendar-produtos`, com JWT. Corpo:
+  ```json
+  {
+    "refazer_rotina": true,
+    "modo": "propor",
+    "motivo": "botao_rotina",
+    "base_em": "2026-12-10T12:00:00.000Z",
+    "idioma": "pt"
+  }
+  ```
+  - `modo`: `propor` (guarda a rotina montada como proposta, sem mexer na atual) ou `aplicar` (aplica direto; usado só com `motivo: "perfil"`, ver S3).
+  - `motivo`: `botao_rotina`, `botao_estante`, `perfil_menos_restritivo` ou `perfil`.
+  - `base_em`: quando o app leu a rotina que está mostrando.
+- Servidor:
+  - só para contas do gravador, menos `motivo: "perfil"` (S3);
+  - monta pela estante (etapa 4, `regenerar_minha_rotina`) sem trocar a rotina ideal, e grava `motivo_fora_rotina` como hoje;
+  - teto: 1 por dia (fuso de Brasília) somando os botões; `perfil` e `contas_teste` ficam fora do teto;
+  - `propor`: grava em `rotina_versoes` com `status = 'proposta'` (origem nova, por exemplo `refazer`); sem rotina ainda, aplica sempre;
+  - `aplicar_proposta(versao)` e `recusar_proposta(versao)` já servem para a versão (o update em `rotina_lotes` não acha linha e não faz nada);
+  - registra em `ia_custos`, sem `await`, se chamar IA.
+- Resposta 200:
+  ```json
+  {
+    "status": "proposta",
+    "versao_id": "uuid ou null",
+    "usados": 4,
+    "total": 6,
+    "passos": [
+      { "periodo": "manha", "ordem": 1, "nome": "Limpeza", "dias": null,
+        "produto": { "colecao_id": "uuid", "produto_id": null, "marca": "…", "nome": "…" },
+        "da_estante": true, "aviso_nivel": null, "aviso_texto": null }
+    ],
+    "fora": [ { "colecao_id": "uuid", "marca": "…", "nome": "…", "motivo": "…" } ],
+    "saiu": []
+  }
+  ```
+  - `status`: `proposta`, `aplicada`, `igual` (nada mudaria) ou `vazia` (estante sem produto que sirva; a rotina atual fica).
+  - `usados` e `total`: alimentam o texto aprovado "Montamos uma rotina com {{usados}} dos seus {{total}} produtos. Sua rotina atual não foi alterada." (`total` = itens "tenho" considerados).
+  - `da_estante`: produto que veio da estante dela (selo "da sua estante", item 10).
+  - `saiu`: só para `motivo: "perfil"` (S3).
+- Erros:
+  - 409 `{ "erro": "fora_do_gravador" }`;
+  - 429 `{ "erro": "teto_do_dia", "proximo_em": "ISO" }`;
+  - 422 `{ "erro": "sem_rotina_ideal" }`, se faltar o protocolo.
+
+### S3. Refazer quando o perfil fica mais restritivo (segurança)
+
+Decisão do Felipe (09/dez/2026): quando o perfil fica mais restritivo (gestante, tentante, amamentando, isotretinoína `sim`, reação nova), a rotina é refeita **sem perguntar**, e o app mostra o que saiu e por quê. Quando fica menos restritivo, o app só pergunta se ela quer refazer (S2 com `motivo: "perfil_menos_restritivo"` e `modo: "propor"`). Liga com "A trava não revê a rotina quando o perfil muda" em Segurança.
+
+- App: depois de gravar o perfil em `users`, chama S2 com `{ "refazer_rotina": true, "modo": "aplicar", "motivo": "perfil", "idioma": "pt" }`.
+- Servidor:
+  - vale para **todas as contas**, dentro ou fora do gravador (é segurança);
+  - sem teto;
+  - refaz primeiro a rotina ideal (`protocolos`) e a recomendação (`recomendacoes_produtos`) com o perfil novo, depois a Minha rotina;
+  - passo dela (`usuaria`) com produto contraindicado: tirar ou manter com aviso forte. CONFIRMAR COM FELIPE (ver Segurança, item 4);
+  - grava pela `aplicar_rotina` (origem `perfil`), então a anterior fica em `rotina_versoes`.
+- Resposta: a mesma de S2, com `status: "aplicada"` e `saiu`:
+  ```json
+  [ { "nome": "Sérum de ácido salicílico",
+      "produto": { "marca": "…", "nome": "…" },
+      "motivo_codigo": "gestacao",
+      "motivo": "Ácido salicílico não é indicado na gestação." } ]
+  ```
+  - `motivo_codigo`: `gestacao`, `tentante`, `amamentando`, `isotretinoina` ou `reacao`;
+  - `motivo`: texto pronto para a usuária, com o idioma pedido.
+  - O app monta o aviso com essa lista.
+- Rede de segurança no banco: o gatilho `after update` em `users` da proposta de Segurança continua necessário para builds antigas e quando o app falha na chamada.
+
+### S4. `analisar-produto` com o produto corrigido pela usuária
+
+Item 7: depois do scan, "Identificamos X. É esse?", com alternativas e busca por nome. Hoje `productName` é só uma dica "não verificada" e não troca a identificação.
+
+- Resposta do scan, campo novo: `alternativas` com até 3 outras leituras da identificação.
+  ```json
+  "alternativas": [ { "marca": "…", "nome": "…", "produto_id": "uuid ou null" } ]
+  ```
+  Sem alternativas: `[]`.
+- Corrigir: o app reenvia o mesmo corpo de hoje (`images`, `clientScanId` novo, `idioma`) com:
+  ```json
+  "novaAnalise": true,
+  "corrige_scan_id": "uuid do scan anterior",
+  "produtoCorrigido": { "produto_id": null, "marca": "…", "nome": "…", "variante": "…" }
+  ```
+  - `produto_id`: só quando ela escolheu do catálogo.
+- Servidor:
+  - pula a identificação por IA e usa `produtoCorrigido` para `produto_chave`, para a busca da lista de ingredientes e para a análise;
+  - grava um scan novo com um vínculo ao corrigido (coluna nova, por exemplo `corrige_de`).
+- Resposta: igual à de hoje, mais `produto_corrigido: true`.
+- Busca por nome: no começo o app busca só no catálogo (`produtos`, leitura que o app já faz). Uma busca mais ampla (tabela de ingredientes) fica para depois: a busca está desligada até o OK (ver memória da tabela de ingredientes).
+
+### S5. Coluna de variante na estante
+
+Item 7, editar produto da estante: nome, marca e foto o app já consegue gravar (`colecao_produtos.nome`, `marca`, `imagem_url`, `product_scan_id`; RLS de update da dona). Falta a variante (cor, FPS, tamanho).
+
+- Migration: `alter table colecao_produtos add column variante text;` (sem índice).
+- O app só lê ou grava `variante` depois da migration aplicada (o PostgREST recusa o select inteiro com coluna que não existe). Até lá, o campo não aparece.
+
+### S6. `delete-account` apagar tudo das tabelas novas
+
+"Excluir minha conta e meus dados" (item 8) usa a `delete-account` (v23), que apaga os arquivos e o usuário do Auth; as tabelas dependem da cascata.
+
+- Conferir em produção (com uma conta de teste criada para isso, listando antes) que nada sobra com o `user_id` dela em:
+  - `rotina_versoes`, `rotina_estado`, `rotina_lotes` (e o bucket `rotina-lotes`), `rotina_eventos`;
+  - `minha_rotina_backup`, `minha_rotina_passos`, `colecao_produtos` (e o bucket `colecao`);
+  - `product_scans` (atenção ao `cache_de`, que aponta para outro scan);
+  - `ia_custos`, `erros_app`, `suporte_mensagens` e as tabelas de grupos.
+- `ia_custos`: apagar ou anonimizar. CONFIRMAR COM FELIPE.
+- Lembrar a armadilha dos gatilhos AFTER que gravam em tabela com FK para `users` durante a cascata (`licoes-tecnicas.md`).
+- Contrato com o app: o mesmo de hoje. `functions.invoke('delete-account')` devolve 200 quando apagou tudo e erro quando não; o app só sai da conta se não houve erro.
+
 ## Decisões de produto em aberto
 
 - **"Esqueceu sua senha?"** não tem ação no login.
