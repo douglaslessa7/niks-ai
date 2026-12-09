@@ -2,9 +2,11 @@
 
 Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
-## Consolidação dos PRs #11 a #15 (09/dez/2026): não fazer merge sozinha
+## Antes de trabalhar no repo
 
-- **Para as duas sessões: não fazer merge do #14 (nem dos #11, #12, #13 e #15) por conta própria.** O ar de hoje tem o código dos cinco e eles dependem uns dos outros (#15 sobre o #11; #13 sobre o #14 e com o #12 dentro). O merge no `newdesign3` é feito numa ordem só, por uma sessão, com OK do Felipe.
+- **Atualize o `newdesign3` antes de começar** (`git pull --ff-only`; worktree nova a partir de `origin/newdesign3`). Os PRs #11 a #15 entraram em 09/dez/2026 (ordem #12, #11, #15, #14, #13): branch antigo daqueles PRs está atrás.
+- **Regra de publicação de Edge Function:** baixar a versão NO AR, conferir o registro aqui e em `servidor-e-funcoes.md`, aplicar só o próprio diff, conferir a checagem de login (`verify_jwt`) da função na lista e mantê-la, publicar e registrar a versão nova. Nunca publicar a pasta do repo inteira (ver a lista abaixo).
+
 - **No `newdesign3` há mudanças antigas que NÃO estão no ar.** Publicar qualquer função a partir do repo leva junto o que o repo tem a mais nela. Não publicar sem testar:
   - Tradução para o inglês (estrutura de tradução, inglês desligado): termos em inglês no motor (`_shared/motor`: perfil, dores, detectar, conferência, produtos) e nos textos das funções.
   - Estante com tenho, acabou e quero no chat (`niks-chat`, consultas da estante).

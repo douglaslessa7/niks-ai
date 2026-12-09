@@ -83,6 +83,7 @@ Tudo atrás de `Platform.OS === 'android'`. Teclado com `keyboardDidShow/Hide`, 
 ## Operação e scripts
 
 - `supabase db query` pode devolver um JSON de erro da API (502 do Cloudflare) em vez das linhas. Script que age sozinho (vigia, rollback) tem de exigir a chave esperada na resposta e tratar o resto como leitura que falhou; senão o erro vira disparo (09/dez/2026: a lista do gravador único foi esvaziada por isso).
+
 ## Servidor e IA
 
 - Busca de ingredientes: linha que fica em "buscando" quando a IA falha nunca era buscada de novo, porque o scan e o lote só buscam produto sem linha e `reservar_busca` só repetia "não encontrado". Sem a Anthropic (07 a 09/dez/2026) foram 290 linhas presas, e as tentativas sem IA ainda comiam o teto do dia.
