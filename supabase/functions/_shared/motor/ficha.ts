@@ -20,6 +20,8 @@ export interface Ficha {
   /** Ativos antes da linha de ~1% (concentração de tratamento). */
   ativosAltos: AtivoId[]
   fragrancia: boolean
+  /** Fragrância antes da linha de ~1% (o 1º conservante, espessante ou quelante da lista). Sem lista ou sem essa linha: false. */
+  fragranciaAlta: boolean
   oleoEssencial: boolean
   alcoolAlto: boolean
   pesado: boolean
@@ -71,11 +73,16 @@ export function fichaDaLista(inci: string[], nome: string, categoria?: string | 
   const corte = linha < 0 ? todos.length : linha
   const itens = todos.filter((i, k) => !(k >= corte && AJUSTE_PH.test(i)))
   const top5 = todos.slice(0, 5)
+  // Fragrância "alta" (09/dez/2026): antes do 1º item que só vai abaixo de 1% (a própria fragrância não conta como linha).
+  // Nome com tradução entre parênteses ("Phenoxyethanol (Fenoxietanol)") também marca a linha.
+  const linhaSemFragrancia = todos.findIndex((i) => ABAIXO_DE_1.test(i) || ABAIXO_DE_1.test(i.replace(/\s*\(.*?\)/g, '').trim()))
+  const posFragrancia = todos.findIndex((i) => FRAGRANCIA.test(i))
   const cat = categoriaDoNome(nome, categoria)
   return {
     ativos: detectarAtivos(...itens),
     ativosAltos: detectarAtivos(...itens.slice(0, corte)), // os itens de pH tirados ficam todos depois da linha
-    fragrancia: todos.some((i) => FRAGRANCIA.test(i)),
+    fragrancia: posFragrancia >= 0,
+    fragranciaAlta: posFragrancia >= 0 && linhaSemFragrancia >= 0 && posFragrancia < linhaSemFragrancia,
     oleoEssencial: todos.some((i) => OLEO_ESSENCIAL.test(i) && !/hydrogenated|seed oil$/.test(i)),
     alcoolAlto: top5.some((i) => ALCOOL.test(i)),
     pesado: top5.some((i) => PESADO.test(i)),
@@ -104,6 +111,7 @@ export function fichaEstimada(p: {
   return {
     ativos, ativosAltos: ativos,
     fragrancia: alerg.includes('fragrancia') || /fragran|parfum|perfume/.test(t),
+    fragranciaAlta: false, // sem lista não dá para saber a posição
     oleoEssencial: alerg.includes('oleos_essenciais') || /oleo essencial|essential oil/.test(t),
     alcoolAlto: alerg.includes('alcool'),
     pesado: false, argila: false, abrasivo: false,

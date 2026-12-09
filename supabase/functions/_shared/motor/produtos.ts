@@ -63,13 +63,22 @@ export interface FiltrosPele {
 /** Nota mínima da régua para recomendar (o mesmo "pode usar" do scan). */
 export const NOTA_MINIMA_RECOMENDAR = 75
 
-/** Com a régua: só nota ≥ 75, ordenado pela nota (empate: a ordem de antes). */
+/** Menor nota de "com ressalva" (40 a 70); "evitaria" vai até 35 e nunca entra. */
+export const NOTA_MINIMA_RESSALVA = 40
+
+/**
+ * Com a régua: só nota ≥ 75, ordenado pela nota (empate: a ordem de antes).
+ * Reserva (09/dez/2026): se nenhum chega a 75, entra só o de maior nota entre os "com ressalva",
+ * nunca um "evitaria".
+ */
 export function pelaRegua<T extends { id: string }>(ordem: T[], notas?: Map<string, number>): T[] {
   if (!notas) return ordem
-  return ordem.map((p, i) => ({ p, i, n: notas.get(p.id) ?? -1 }))
-    .filter((x) => x.n >= NOTA_MINIMA_RECOMENDAR)
+  const porNota = ordem.map((p, i) => ({ p, i, n: notas.get(p.id) ?? -1 }))
     .sort((a, b) => (b.n - a.n) || (a.i - b.i))
-    .map((x) => x.p)
+  const aptos = porNota.filter((x) => x.n >= NOTA_MINIMA_RECOMENDAR)
+  if (aptos.length) return aptos.map((x) => x.p)
+  const reserva = porNota.find((x) => x.n >= NOTA_MINIMA_RESSALVA)
+  return reserva ? [reserva.p] : []
 }
 
 export type TipoPasso = 'limpeza' | 'tonico' | 'tratamento' | 'olhos' | 'hidratante' | 'protetor'

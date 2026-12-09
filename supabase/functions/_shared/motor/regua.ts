@@ -102,8 +102,10 @@ const TEXTO: Record<Exclude<CodigoRessalva, 'reacao_familia' | 'gestacao_sem_res
 }
 
 // Item da lista de contraindicações do scan (texto livre, em português) → como achar no produto.
+// Fragrância pedida pelo scan de rosto ("produtos_com_alta_fragrancia"): conta só para pele sensível ou
+// com reação declarada E com a fragrância antes da linha de ~1% (decisão de 09/dez/2026).
+const CONTRA_FRAGRANCIA = /fragr|perfum|parfum/
 const CONTRA_IRRITANTE: [RegExp, (f: Ficha) => boolean][] = [
-  [/fragr|perfum|parfum/, (f) => f.fragrancia],
   [/oleo(s)? essenci|essential oil/, (f) => f.oleoEssencial],
   [/alcool|alcohol/, (f) => f.alcoolAlto],
   [/hidroquinon|hydroquinon/, (f) => f.hidroquinona],
@@ -111,9 +113,10 @@ const CONTRA_IRRITANTE: [RegExp, (f: Ficha) => boolean][] = [
 ]
 
 /** O produto tem algum item da lista de contraindicações do scan? (só o que dá para achar nele) */
-export function contraDoScanNoProduto(contra: unknown, f: Ficha): string | null {
+export function contraDoScanNoProduto(contra: unknown, f: Ficha, sensivel = false): string | null {
   const itens = (Array.isArray(contra) ? contra : typeof contra === 'string' ? contra.split(/[,;]/) : []).map(n).filter(Boolean)
   for (const c of itens) {
+    if (CONTRA_FRAGRANCIA.test(c)) { if (sensivel && f.fragranciaAlta) return c; continue }
     const ativos = detectarAtivos(c)
     if (ativos.some((a) => f.ativos.includes(a))) return c
     if (CONTRA_IRRITANTE.some(([re, tem]) => re.test(c) && tem(f))) return c
@@ -204,7 +207,7 @@ export function notaRegua(f: Ficha, e: EntradaPerfil, h: Historico = {}, idioma:
   if (oposto) add('tipo_pele', PESOS.tipoOposto)
   if (['IV', 'V', 'VI'].includes(String(scan?.skin_phototype ?? '')) && (f.ativos.includes('vitc_pura') || f.ativosAltos.includes('aha'))) add('fototipo', PESOS.fototipo)
   if (/moderad|grave|sever/i.test(String(scan?.acne?.severity ?? '')) && (f.abrasivo || (!f.enxague && f.ativosAltos.includes('aha')))) add('inflamacao', PESOS.inflamacao)
-  if (contraDoScanNoProduto(scan?.contraindicacoes, f)) add('contraindicacao_scan', PESOS.contraScan)
+  if (contraDoScanNoProduto(scan?.contraindicacoes, f, sensivel)) add('contraindicacao_scan', PESOS.contraScan)
   if (reacao?.tipo === 'ressalva') motivos.push({ codigo: 'reacao_familia', pontos: PESOS.reacaoFamilia, texto: textoReacao(reacao, en) })
   if (remedio) motivos.push({ codigo: 'medicamento', pontos: PESOS.medicamento, texto: en ? 'Use it as your dermatologist prescribed.' : 'Use como seu dermatologista orientou.' })
   // Sem resposta de gestação (diverge da regra 9 do CLAUDE.md, decisão do Felipe em 09/dez/2026).

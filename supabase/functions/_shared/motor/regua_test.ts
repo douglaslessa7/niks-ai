@@ -114,9 +114,31 @@ Deno.test('Celimax Retinal Booster: oleosa pode usar; gestante evitaria; sem res
 Deno.test('Contraindicação do scan só conta se o item está no produto', () => {
   // mista_manchas tem "hidroquinona" no scan: niacinamida não tem → sem ressalva.
   assert(!nota('niacinamida_to', P.mista_manchas).motivos.some((m) => m.codigo === 'contraindicacao_scan'))
-  const comFrag = { ...P.oleosa_acne, scan: { ...P.oleosa_acne.scan, contraindicacoes: ['fragrância'] } }
-  assert(nota('nivea', comFrag).motivos.some((m) => m.codigo === 'contraindicacao_scan'))
-  assert(!nota('cerave_creme', comFrag).motivos.some((m) => m.codigo === 'contraindicacao_scan'))
+  // Retinoide pedido pelo scan: conta para qualquer pele.
+  const comRet = { ...P.oleosa_acne, scan: { ...P.oleosa_acne.scan, contraindicacoes: ['retinoides_sem_preparo_de_barreira'] } }
+  assert(nota('celimax_retinal', comRet).motivos.some((m) => m.codigo === 'contraindicacao_scan'))
+  assert(!nota('cerave_creme', comRet).motivos.some((m) => m.codigo === 'contraindicacao_scan'))
+})
+
+Deno.test('Fragrância pedida pelo scan (09/dez/2026): só pele sensível ou com reação E fragrância antes da linha de ~1%', () => {
+  const contra = ['produtos_com_alta_fragrancia']
+  const comContra = (e: any) => ({ ...e, scan: { ...(e.scan ?? {}), contraindicacoes: contra } })
+  const temContra = (k: keyof typeof LISTAS, e: any) => nota(k, comContra(e)).motivos.some((m) => m.codigo === 'contraindicacao_scan')
+  const sensivel = { ...P.oleosa_acne, onboarding: { ...P.oleosa_acne.onboarding, allergy_type: 'sensitive' } }
+  const reacao = { ...P.oleosa_acne, onboarding: { ...P.oleosa_acne.onboarding, allergy_type: 'reaction' } }
+  // GL-02: Parfum antes do Phenoxyethanol (alta).
+  assert(temContra('gl02', sensivel)); assert(temContra('gl02', reacao))
+  assert(!temContra('gl02', P.oleosa_acne)) // pele não sensível: não conta
+  // Nivea e Glycare: fragrância depois da linha de ~1%: não conta nem para sensível.
+  assert(!temContra('nivea', sensivel)); assert(!temContra('glycare', sensivel))
+  // Sem fragrância: não conta.
+  assert(!temContra('cerave_creme', sensivel))
+  // Sem lista (estimada): sem posição, não conta.
+  const est = notaRegua(fichaEstimada({ nome: 'Creme X', categoria: 'hidratante', textos: ['fragrância'] }), comContra(sensivel))
+  assert(!est.motivos.some((m) => m.codigo === 'contraindicacao_scan'))
+  // Linha marcada por nome com tradução entre parênteses.
+  assert(fichaDaLista(['Aqua (Water)', 'Glycerin', 'Parfum (Fragrance)', 'Phenoxyethanol (Fenoxietanol)'], 'Creme').fragranciaAlta)
+  assert(!fichaDaLista(['Aqua', 'Glycerin', 'Phenoxyethanol (Fenoxietanol)', 'Parfum (Fragrance)'], 'Creme').fragranciaAlta)
 })
 
 Deno.test('Mesma entrada → mesma nota (10 produtos × 5 perfis, 3 vezes)', () => {
@@ -169,6 +191,10 @@ Deno.test('pelaRegua: só nota ≥ 75, ordenado pela nota (empate: a ordem de an
   const notas = new Map([['a', 80], ['b', 74], ['c', 95], ['d', 80]])
   assertEquals(pelaRegua([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' }], notas).map((x) => x.id), ['c', 'a', 'd'])
   assertEquals(pelaRegua([{ id: 'a' }, { id: 'b' }], undefined).map((x) => x.id), ['a', 'b'])
+  // Reserva: ninguém chega a 75 → só o de maior nota entre os "com ressalva"; "evitaria" nunca.
+  const semApto = new Map([['a', 55], ['b', 68], ['c', 30], ['d', 68]])
+  assertEquals(pelaRegua([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }], semApto).map((x) => x.id), ['b'])
+  assertEquals(pelaRegua([{ id: 'c' }, { id: 'e' }], new Map([['c', 30], ['e', 15]])).map((x) => x.id), [])
 })
 
 // Hidroquinona e remédio de receita (decisão de 09/dez/2026: evitaria só para gestante, tentante e
