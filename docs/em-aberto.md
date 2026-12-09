@@ -24,6 +24,11 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
 ## Planejado
 
+- **Régua da nota de compatibilidade: PR `feat/nota-regua`, não publicado, chave a 0%.** Código em `_shared/motor/regua.ts`, `ficha.ts`, `regua-config.ts`, `regua-dados.ts` e `analisar-produto/regua.ts`; ligado no `analisar-produto` (depois do `conferir.ts`) e no `recomendar-produtos` (motor v2 e caminho antigo). Para publicar: aplicar a migration `20261231260000` (OK do Felipe) e publicar as duas funções partindo da versão no ar, só com este diff. Pendente:
+  - "Indicado pela dermatologista": a função aceita (`indicadoDermato`, piso 85, barreira e rosácea viram aviso), mas não há campo no app. Fica para a build.
+  - Pesos e textos dos motivos (marcados PROPOSTO no código) a revisar com dermatologista e com o Felipe.
+  - A tela do scan não mostra `ressalvas`: com a régua, o texto de cada motivo também vai para `avisos`. O resumo escrito pela IA não é reescrito quando só muda entre "pode usar" e "com ressalva".
+  - Códigos novos de ressalva (`sensibilidade_fragrancia`, `sensibilidade_oleo`, `sensibilidade_alcool`, `reacao_familia`, `gestacao_sem_resposta`): conferir se algum relatório ou o app depende da lista fechada antiga.
 - Alarme volta em breve.
 - Chat de suporte no app ([servidor](servidor-e-funcoes.md#suporte-planejado)).
 - Rotina a partir da estante: [plano](plano-rotina-estante.md), aprovado em 09/dez/2026. Etapa 0 (`fix/consolidar-ar`) no `newdesign3`. Etapa 1 (`feat/rotina-gravador-unico`): migration e as três funções no ar em 09/dez, chave em 10% das contas desde 09/dez/2026 17:50 UTC (701 sorteadas, sem contas internas; monitor diário em `scripts/monitor/gravador-unico.sql`). Em 09/dez, das 18:55 às 18:59 UTC, a lista ficou vazia por alarme falso do vigia automático (resposta 502 da API do Supabase lida como disparo; o grupo não tinha erro). Voltou com o mesmo sorteio: as mesmas 701 contas, lista de ids guardada na pasta de backups do gravador único; build e `todas` depois.

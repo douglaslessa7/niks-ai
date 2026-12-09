@@ -55,7 +55,21 @@ export interface FiltrosPele {
   /** Ativos do plano (efetivo): um produto não traz junto outro deles que seja "uma vez por dia". */
   ativosDoPlano?: AtivoId[]
   /** Ativos que tratam as dores dela (orçamento 3: fórmula mais completa para ela). */
-  ativosDasDores?: AtivoId[]
+  ativosDasDores?: AtivoId[]  /** Régua da nota (dez/2026, só com a chave `nota_regua_config`): nota de cada produto do
+   *  catálogo para ela. Presente = só entra nota ≥ 75, e a nota manda na ordem. */
+  notaRegua?: Map<string, number>
+}
+
+/** Nota mínima da régua para recomendar (o mesmo "pode usar" do scan). */
+export const NOTA_MINIMA_RECOMENDAR = 75
+
+/** Com a régua: só nota ≥ 75, ordenado pela nota (empate: a ordem de antes). */
+export function pelaRegua<T extends { id: string }>(ordem: T[], notas?: Map<string, number>): T[] {
+  if (!notas) return ordem
+  return ordem.map((p, i) => ({ p, i, n: notas.get(p.id) ?? -1 }))
+    .filter((x) => x.n >= NOTA_MINIMA_RECOMENDAR)
+    .sort((a, b) => (b.n - a.n) || (a.i - b.i))
+    .map((x) => x.p)
 }
 
 export type TipoPasso = 'limpeza' | 'tonico' | 'tratamento' | 'olhos' | 'hidratante' | 'protetor'
@@ -175,9 +189,9 @@ export function candidatos(passo: Passo, ativo: AtivoId | null, catalogo: Produt
   }
   // Passo básico (sem ativo pedido): produto sem ativo forte primeiro — o ativo forte já
   // está no passo de tratamento; repetir no sabonete/hidratante só soma irritação.
-  if (exige) return ordem
+  if (exige) return pelaRegua(ordem, f.notaRegua)
   const semForte = ordem.filter((p) => !fortesDosCodigos(p.ativos_principais).length)
-  return [...semForte, ...ordem.filter((p) => !semForte.includes(p))]
+  return pelaRegua([...semForte, ...ordem.filter((p) => !semForte.includes(p))], f.notaRegua)
 }
 
 function ordenar(pool: ProdutoCatalogo[], f: FiltrosPele, cats: string[]): ProdutoCatalogo[] {

@@ -25,7 +25,7 @@ const FAIXA: Record<string, [number, number]> = {
   evitaria: [0, 35], com_ressalva: [40, 70], pode_usar: [75, 100],
 }
 
-const MOTIVO_SEGURANCA: Partial<Record<Motivo, (ativo: string) => string>> = {
+export const MOTIVO_SEGURANCA: Partial<Record<Motivo, (ativo: string) => string>> = {
   gravidez: (a) => `Com gestação, amamentação ou tentativa de engravidar, eu evitaria: ele tem ${a}. Confirme com seu obstetra antes de usar.`,
   isotretinoina: (a) => `Durante o tratamento com isotretinoína eu evitaria: ele tem ${a}, que irrita a pele sensibilizada pelo remédio. Combine com seu dermatologista.`,
   alergia: (a) => `Você já teve reação a ${a}, que está neste produto. Eu evitaria.`,
@@ -35,14 +35,14 @@ const MOTIVO_SEGURANCA: Partial<Record<Motivo, (ativo: string) => string>> = {
 }
 
 // Inglês (etapa 3 da tradução): os mesmos textos, só quando o app pede `idioma: 'en'`.
-const MOTIVO_SEGURANCA_EN: Partial<Record<Motivo, (ativo: string) => string>> = {
+export const MOTIVO_SEGURANCA_EN: Partial<Record<Motivo, (ativo: string) => string>> = {
   gravidez: (a) => `If you're pregnant, breastfeeding or trying to conceive, I'd skip this one: it has ${a}. Check with your OB-GYN before using it.`,
   isotretinoina: (a) => `While you're on isotretinoin, I'd skip this one: it has ${a}, which irritates skin that's already sensitized by the medication. Talk to your dermatologist first.`,
   alergia: (a) => `You've had a reaction to ${a} before, and it's in this product. I'd skip it.`,
   barreira: (a) => `Your skin barrier is compromised right now, and ${a} could irritate it more. I'd skip it until it recovers.`,
   rosacea: (a) => `Your scan showed redness and sensitivity, and ${a} tends to irritate. I'd skip it for now.`,
 }
-const NOME_CURTO_EN: Record<AtivoId, string> = {
+export const NOME_CURTO_EN: Record<AtivoId, string> = {
   salicilico: 'salicylic acid', aha: 'glycolic acid', pha: 'PHA', retinoide: 'retinol',
   peroxido: 'benzoyl peroxide', azelaico: 'azelaic acid', niacinamida: 'niacinamide',
   vitc_pura: 'vitamin C', vitc_derivado: 'vitamin C', tranexamico: 'tranexamic acid',
@@ -59,7 +59,7 @@ type PassoRotina = { periodo: 'am' | 'pm'; passo: Passo; ativos: AtivoId[]; dias
 const ehTratamento = (a: AtivoId) => ATIVOS[a].lugar !== 'hidratante'
 // Nome curto do ativo para a usuária (o `nome` do motor é técnico: "retinoide (retinol, retinal
 // ou adapaleno)"). De preferência como está escrito no produto ("Retinol 0,5%" → "retinol 0,5%").
-const NOME_CURTO: Record<AtivoId, string> = {
+export const NOME_CURTO: Record<AtivoId, string> = {
   salicilico: 'ácido salicílico', aha: 'ácido glicólico', pha: 'PHA', retinoide: 'retinol',
   peroxido: 'peróxido de benzoíla', azelaico: 'ácido azelaico', niacinamida: 'niacinamida',
   vitc_pura: 'vitamina C', vitc_derivado: 'vitamina C', tranexamico: 'ácido tranexâmico',

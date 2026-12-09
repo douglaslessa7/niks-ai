@@ -190,6 +190,7 @@ Migration `20261231170000_rotina_gravador_unico`, aplicada em 09/dez/2026 às 16
 | `ia_modelos_config` | criada em 09/dez/2026 (migrations `20261231200000` e `20261231240000`). `gpt-6-luna` a **100%** nas quatro funções; tempo-limite: scan 25 s, rosto 40 s, rápida 10 s; `esforco` `low` no scan, vazio (padrão) no resto. Voltar: `update ia_modelos_config set percentual = 0 where funcao in (…)` — nunca sem `where`: a tabela tem linhas de outras funções |
 | `ia_modelos_config` · identificação do scan | linha `analisar-produto-identificar` (migration `20261231220000`): `gpt-6-luna` a **100%** desde 09/dez/2026 18:51 UTC, tempo-limite 8 s. Voltar: `update ia_modelos_config set percentual = 0 where funcao = 'analisar-produto-identificar';` |
 | `ia_modelos_config` · busca de ingredientes | linha `ingredientes-busca` (migration `20261231230000`): `gpt-6-luna` a **100%** desde 09/dez/2026 19:20 UTC, tempo-limite 30 s. Voltar: `update ia_modelos_config set percentual = 0 where funcao = 'ingredientes-busca';` |
+| `nota_regua_config` | **ainda não existe no banco**: migration `20261231260000_nota_regua_config` no PR `feat/nota-regua`, NÃO aplicada. Uma linha, `percentual` 0. Quem cai no percentual (sorteio estável por conta, prefixo `regua:`) recebe a nota da régua no `analisar-produto` e no `recomendar-produtos` (`_shared/motor/regua-config.ts`; relida a cada 60 s; falha de leitura = desligada). Desligar: `update nota_regua_config set percentual = 0;` |
 | `ingredientes_config` | `busca_ligada` true, `teto_buscas_dia` 100, `dias_para_tentar_de_novo` 90, `teto_reserva_usd_dia` 3 (desde 09/dez/2026) |
 | `ingredientes_config` | busca ligada, teto 100 por dia, tenta de novo em 90 dias |
 | `motor_config` | ativo, lote v2 `todas` |
@@ -224,6 +225,7 @@ Os antigos `morning-routine` e `night-routine` não existem mais; os lembretes s
 - `20261231180000` (salicilato de filtro solar não conta como salicílico em `texto_contraindicado`) e `20261231190000` (origem `seguranca` em `rotina_versoes`): aplicadas e registradas em 09/dez/2026 (PR #12).
 - `20261231230000` (fila e reserva da busca: `reservar_busca` com a regra de 1 h, `liberar_busca`, `reserva_busca_liberada`, `teto_reserva_usd_dia`, linha `ingredientes-busca` e 282 linhas presas de volta à fila): aplicada e registrada em 09/dez/2026.
 - `20261231210000` (colunas `produto_chave`, `perfil_hash`, `cache_de` e índice `product_scans_cache_idx` em `product_scans`) e `20261231220000` (linha `analisar-produto-identificar` em `ia_modelos_config`): aplicadas e registradas em 09/dez/2026.
+- `20261231260000` (tabela `nota_regua_config`, régua da nota a 0%): só no PR `feat/nota-regua`, **não aplicada**.
 - RLS ligada em todas as tabelas de `public`.
 - Buckets públicos: `cartas`, `produtos`. Privados (URL assinada): `scans`, `product-scans`, `coach-images`, `colecao`, `grupos`, `rotina-lotes`, `routine-photos`, `skin-previews`.
 - `orphan_storage_folders` e `delete-account` cobrem `scans`, `product-scans`, `coach-images`, `routine-photos`, `colecao`, `rotina-lotes` e `grupos`.

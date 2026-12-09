@@ -14,6 +14,9 @@ import { montarProdutosV2 } from '../_shared/motor/recomendar.ts'
 import { ativoLegivelEn, paraIdioma, SEM_PRODUTO_EN } from '../_shared/motor/ingles.ts'
 import { avaliarProduto, lerReacoes } from '../_shared/motor/reacoes.ts'
 import { registrarChatOpenAI } from '../_shared/ia-custos.ts'
+import { usaRegua } from '../_shared/motor/regua-config.ts'
+import { estanteTenho, listasDoCatalogo, notasDoCatalogo } from '../_shared/motor/regua-dados.ts'
+import { pelaRegua } from '../_shared/motor/produtos.ts'
 
 // Etapa 3 da tradução (nov/2026): com `idioma: 'en'` no corpo, os classificadores abaixo
 // também entendem os nomes de passo em INGLÊS (rotina escrita em inglês) e os textos para
@@ -408,7 +411,7 @@ Deno.serve(async (req) => {
     // ── Busca perfil + scan + protocolo (todos já persistidos no disparo) ─────
     const { data: user } = await supabase
       .from('users')
-      .select('tipo_pele, concerns, allergy_type, allergy_description, pregnancy_status, skincare_routine_description')
+      .select('tipo_pele, concerns, dor_principal, isotretinoina, allergy_type, allergy_description, pregnancy_status, skincare_routine_description')
       .eq('id', user_id)
       .maybeSingle()
     if (!user) return json({ error: 'usuária não encontrada' }, 404)
@@ -490,6 +493,27 @@ Deno.serve(async (req) => {
 
     // Pool elegível de uma categoria; `gateCodes` exige ativo-alvo (só Tratamento);
     // `pref` reordena por intenção do passo (staples com passos-irmãos).
+    // Régua da nota (dez/2026, só com a chave `nota_regua_config`): a MESMA nota do scan decide
+    // quem entra (≥ 75) e a ordem do pool. Falhou → segue sem a régua.
+    let regua: { estante: any[]; memorias: any[] } | null = null
+    if (await usaRegua(user_id)) {
+      try {
+        const [estante, { data: mems }] = await Promise.all([
+          estanteTenho(supabase, user_id),
+          supabase.from('coach_memories').select('type, value').eq('user_id', user_id).eq('is_active', true),
+        ])
+        regua = { estante, memorias: mems ?? [] }
+      } catch (e) { console.error('REGUA_FALHOU', String(e)) }
+    }
+    const comRegua = async (ordem: any[]) => {
+      if (!regua) return ordem
+      try {
+        const listas = await listasDoCatalogo(supabase, ordem.map((p) => p.id))
+        const notas = notasDoCatalogo(ordem, listas, { onboarding: user, scan, memorias: regua.memorias }, regua.estante)
+        return pelaRegua(ordem, new Map([...notas].map(([id, r]) => [id, r.nota])))
+      } catch (e) { console.error('REGUA_FALHOU', String(e)); return ordem }
+    }
+
     const poolFor = async (categoria: string, gateCodes?: string[], pref?: { codes: string[]; light: boolean }) => {
       let q = supabase
         .from('produtos')
@@ -503,7 +527,7 @@ Deno.serve(async (req) => {
         // Reação por ingrediente (23/nov/2026): glicólico leve não tira BHA/PHA/lático suave.
         .filter((p) => avaliarProduto({ codigos: p.ativos_principais, alergenos: p.alergenos, texto: p.nome, intensidade: p.intensidade }, reacoes)?.tipo !== 'bloqueia')
       if (gateCodes) elig = elig.filter((p) => overlaps(p.ativos_principais, gateCodes)) // GATE de ingrediente
-      return rank(elig, pref)
+      return await comRegua(rank(elig, pref))
     }
 
     // Resolve cada passo → 'ia' (vai pra IA), 'sem_produto' (mensagem honesta) ou omitido (nem entra).
