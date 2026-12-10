@@ -113,7 +113,8 @@ Deno.serve(async (req) => {
     // Troca de modelo (dez/2026): o laço de sempre virou `rodar(modelo, tentativas)`. O modelo
     // novo (gpt-6-luna, para o percentual de `ia_modelos_config`) tem 1 tentativa e o tempo-limite
     // da config; falhou, passou do tempo ou resposta fora do formato → gpt-5.4-mini, 2 tentativas.
-    const rodar = async (modelo: string, tentativas: number, signal?: AbortSignal, fallbackMotivo: string | null = null) => {
+    // `esforco` (10/dez/2026): reasoning_effort da coluna `esforco` da config, só para o modelo novo; a reserva vai sem.
+    const rodar = async (modelo: string, tentativas: number, signal?: AbortSignal, fallbackMotivo: string | null = null, esforco: string | null = null) => {
     let ultimoErro = ''
 
     // 2 tentativas: nova só em erro do servidor, tempo esgotado ou resposta fora do formato.
@@ -133,6 +134,7 @@ Deno.serve(async (req) => {
             // inclui o raciocínio — teto curto devolve resposta vazia (README). A resposta
             // tem ~100 tokens; cobra-se só o que sai.
             max_completion_tokens: 1000,
+            ...(esforco ? { reasoning_effort: esforco } : {}),
             response_format: { type: 'json_schema', json_schema: esquemaDaResposta(pedidos) },
             messages: [
               { role: 'system', content: SYSTEM_PROMPT },
@@ -177,7 +179,7 @@ Deno.serve(async (req) => {
     const desfecho = await comReserva({
       novo,
       chamarNovo: async (modelo, signal) => {
-        const r = await rodar(modelo, 1, signal)
+        const r = await rodar(modelo, 1, signal, null, novo?.esforco ?? null)
         if (!r.resultado) throw new RespostaInvalida(r.ultimoErro || 'sem resultado')
         return r
       },
