@@ -387,7 +387,7 @@ Deno.serve(async (req) => {
     // Falha inesperada → segue no caminho antigo.
     if (await usaMotorNovo(supabase, user_id)) {
       try {
-        const r = await montarProdutosV2(supabase, user_id, { scanId: scan_id ?? null, regenerate: regenerate === true, idioma })
+        const r = await montarProdutosV2(supabase, user_id, { scanId: scan_id ?? null, regenerate: regenerate === true, idioma, loteId: typeof corpo?.lote_id === 'string' ? corpo.lote_id : null })
         return json({ recomendacao: r.recomendacao, ...(('cached' in r && r.cached) ? { cached: true } : {}) })
       } catch (e: any) {
         if (e?.status === 404 || e?.status === 409) return json({ error: String(e.message) }, e.status)

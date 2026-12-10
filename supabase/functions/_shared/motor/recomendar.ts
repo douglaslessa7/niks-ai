@@ -124,6 +124,31 @@ export interface OpcoesRecomendar {
   idioma?: Idioma
   /** Força (teste) a rotina a partir da estante; sem o campo, vale a chave do gravador único. */
   estante?: boolean
+  /**
+   * Lote do pós-compra que acabou de terminar (app 1.69+, `lib/loteDoPosCompra.ts`). Os produtos
+   * que ESSE lote deixou de fora (`resultado.fora_da_rotina`) não entram na recomendação refeita,
+   * e o motivo que o lote gravou fica. Sem o campo (app antigo), nada muda.
+   */
+  loteId?: string | null
+}
+
+/**
+ * Itens da estante que o lote deixou de fora. O lote decide com a ficha do rótulo (com a
+ * porcentagem); a estante só tem nome + tabela de ingredientes, e às vezes deixava passar o
+ * mesmo produto (ex.: salicílico abaixo do piso). Só o lote DELA (filtro por `user_id`).
+ * Erro de leitura = nenhum item (não trava a recomendação).
+ */
+async function foraDoLote(db: any, uid: string, loteId: string, log: (e: string, d?: any) => void): Promise<Set<string>> {
+  const { data, error } = await db.from('rotina_lotes').select('resultado').eq('id', loteId).eq('user_id', uid).maybeSingle()
+  if (error || !data) { log('LOTE_FORA_ERRO', { erro: error?.message ?? 'lote não encontrado' }); return new Set() }
+  const produtos = (data.resultado?.produtos ?? []) as { indice?: number; colecao_item_id?: string | null }[]
+  const ids = new Set<string>()
+  for (const f of (data.resultado?.fora_da_rotina ?? []) as { produto_indice?: number }[]) {
+    const id = produtos.find((p) => p.indice === f.produto_indice)?.colecao_item_id
+    if (id) ids.add(id)
+  }
+  log('LOTE_FORA', { itens: ids.size })
+  return ids
 }
 
 /** Esta conta grava pela `aplicar_rotina`? (chave `rotina_config.gravador`; erro = não). */
@@ -293,7 +318,12 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
   let r: ResultadoProdutos
   if (comEstante) {
     const produtoDe = new Map<string, string | null>()
-    const fichas = fichasEstante = await carregarEstante(db, uid!, [], log, forteSemLista, produtoDe)
+    const tudo = await carregarEstante(db, uid!, [], log, forteSemLista, produtoDe)
+    // O que o lote do pós-compra deixou de fora não volta (nem como "forte sem lista", que
+    // regravaria o motivo do lote por cima).
+    const doLote = op.loteId ? await foraDoLote(db, uid!, op.loteId, log) : new Set<string>()
+    const fichas = fichasEstante = tudo.filter((f) => !f.colecaoId || !doLote.has(f.colecaoId))
+    for (let i = forteSemLista.length - 1; i >= 0; i--) if (doLote.has(forteSemLista[i])) forteSemLista.splice(i, 1)
     const ctxCasa: ContextoCasa = {
       perfil, plano, filtros, alergiaDescricao: onboarding.allergy_description ?? null, memorias,
       fortesPermitidos: filtros.fortesPermitidos as AtivoId[], ativosDoPlano: [...efetivo] as AtivoId[],
