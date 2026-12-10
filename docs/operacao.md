@@ -98,7 +98,7 @@ xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Releas
 
 ## Checklist da build 1.68 (só consertos)
 
-**1.68 (1) enviada ao TestFlight em 10/dez/2026** (archive do Xcode, da pasta oficial, commit `1663f93`; não enviada para revisão). Entraram: os consertos da PR #30, a proposta do lote, "Tipo de pele" e "Quero comprar", as fotos do lote tentando de novo, a folha por baixo da carta, `nivel_subiu` no skincare, o "Agora não" e a Adapty em modo observador (PR #31). Ficaram de fora os dois itens abaixo. Os passos 4 e 5 (Release e teste no simulador) foram pulados; o teste é no TestFlight. Falta: criar a versão "1.68" no App Store Connect e anexar a build, só com OK do Felipe.
+**1.68 (2) enviada ao TestFlight em 10/dez/2026** (commit `eeb039f`: a 1.68 (1) + PR #33, compra de quem volta a assinar e "Restaurar compra" sem beco; pede a `confirmar-compra` v5, no ar desde 10/dez; não enviada para revisão). Antes, **1.68 (1) enviada ao TestFlight em 10/dez/2026** (archive do Xcode, da pasta oficial, commit `1663f93`; não enviada para revisão). Entraram: os consertos da PR #30, a proposta do lote, "Tipo de pele" e "Quero comprar", as fotos do lote tentando de novo, a folha por baixo da carta, `nivel_subiu` no skincare, o "Agora não" e a Adapty em modo observador (PR #31). Ficaram de fora os dois itens abaixo. Os passos 4 e 5 (Release e teste no simulador) foram pulados; o teste é no TestFlight. Falta: criar a versão "1.68" no App Store Connect e anexar a build, só com OK do Felipe.
 
 Não entrou no código da 1.68 (fica para a próxima):
 
