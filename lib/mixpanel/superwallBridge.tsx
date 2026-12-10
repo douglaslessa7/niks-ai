@@ -5,11 +5,12 @@
 // Montada UMA vez no layout raiz, dentro do `SuperwallProvider`, SEM `handlerId`: um ouvinte sem
 // handlerId recebe também os eventos dos `usePlacement` (paywall-soft, AvisoCadeado) — ver
 // `isMatchingSubscriber` em expo-superwall/build/src/internal/superwallEventBridge.js (v1.0.9).
-// Não mexe em nada do fluxo de compra: só lê e manda ao Mixpanel.
+// Não mexe em nada do fluxo de compra: só lê e manda ao Mixpanel (e a compra à Adapty, lib/adapty.ts).
 import { useSuperwallEvents } from 'expo-superwall';
 import type { PaywallInfo, PaywallResult, SuperwallEventInfo } from 'expo-superwall';
 import { trackFora } from './MixpanelProvider';
 import { forcarPlano } from './perfil';
+import { reportarCompraAdapty } from '../adapty';
 
 function propsPaywall(info: PaywallInfo | null | undefined): Record<string, unknown> {
   return {
@@ -82,6 +83,8 @@ function aoEvento(e: SuperwallEventInfo) {
           ...propsPaywall(ev.paywallInfo), ...propsProduto(ev.product),
         });
         forcarPlano(comTrial ? 'trial' : 'pago', fimDoTrial(ev.product)); // na hora, antes do status do Superwall virar
+        // Adapty (modo observador): só informa a compra; o Superwall já a finalizou.
+        reportarCompraAdapty(ev.transaction?.storeTransactionId);
         break;
       }
       case 'freeTrialStart':

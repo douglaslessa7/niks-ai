@@ -125,6 +125,18 @@ A fazer no app antes do OK:
    - **Carta e skincare:** com uma carta abrindo sozinha na home, tocar em "Iniciar skincare" logo em seguida: a carta fica, sem a tela "em folha"; depois de fechar a carta, o botão abre o skincare.
    - **"Agora não" na pergunta da assinatura** (Apple ID do simulador com assinatura de sandbox de outra conta): vindo da rotina pronta, volta para ela; vindo do app (sem tela atrás), abre o login.
    - **Nível no modo pontos:** com uma conta de teste perto de subir de nível, concluir o skincare: `nivel_subiu` chega com `origem: skincare`.
+
+   **Adapty em modo observador** (só se a PR `feat/adapty-observador` entrou; pede OK do Felipe). O SDK `react-native-adapty` 4.6.0 vai por CocoaPods (`iosDisableSPM: true` no `app.json`), sem `use_frameworks`; o prebuild só acrescenta um bloco no `Podfile` (`adapty_disable_spm!`); `Info.plist` e `PrivacyInfo.xcprivacy` não mudam. Pods Adapty 4.6.1 resolvidos em 09/dez/2026 numa worktree, sem compilar.
+   - Antes de compilar: `EXPO_PUBLIC_ADAPTY_IOS_KEY` (chave **pública** do SDK, `public_live_…`) no `.env`, vinda de `~/Developer/niks-ai-segredos/adapty.env`. Sem ela, a Adapty fica desligada e o resto do app segue igual. Conferir no bundle com `grep -c -a -F` sem imprimir o valor.
+   - Se o `pod install` ou a compilação falharem por causa da Adapty: tirar a PR da 1.68; não trocar para `use_frameworks` (mexe no MediaPipe, no Google Sign-In e no `-ObjC`).
+   - **Compra em Sandbox, em Release no iPhone, com Sandbox Tester NOVO** (o simulador não basta):
+     1. onboarding → `paywall_onboarding` → comprar. O pós-compra abre como antes; `purchase_completed` no Mixpanel; a compra em `assinaturas_loja`.
+     2. Na Adapty (Profiles / Event feed, ambiente Sandbox): um perfil com a compra, com o id do Supabase depois do cadastro.
+     3. Cancelar a folha da Apple → downsell → comprar. Mesmo resultado; a compra aparece **uma vez** na Adapty.
+     4. Fechar e reabrir o app: entra direto (o portão não mudou). Nenhum aviso ou tela novos (a Adapty não mostra nada).
+     5. "Restaurar" no paywall: entra como antes; não gera compra nova na Adapty.
+     6. Sair da conta e criar outra sem comprar: paywall, como antes.
+     7. No Console do Mac (Release), nenhum erro da Adapty em loop. Sem a chave no `.env`, o app funciona igual.
 6. **Archive e envio ao TestFlight** (seção "Archive e TestFlight"), com `<versão>` 1.68 e `<n>` 1. Conferir no archive a versão do app e de cada `PlugIns/*.appex`, `NSPrivacyTracking` em `false` e os `EXPO_PUBLIC_*` no bundle (sem imprimir o valor).
 7. **App Store Connect.** Criar a versão com o nome **"1.68"**, igual ao `app.json` (não "1.0.69"), e anexar a build 1.68 (1). Textos da versão: OK do Felipe.
 8. **Depois de aprovada.** `curl -s "https://itunes.apple.com/lookup?bundleId=br.com.niksai.app&country=br" | grep -o '"version":"[^"]*"'` deve mostrar "1.68". Registrar versão e data nos docs. Subir `grupos_config.versao_minima` só com decisão do Felipe.

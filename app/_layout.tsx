@@ -11,6 +11,7 @@ import { PaywalloProvider } from '@virex-tech/paywallo-sdk';
 import * as Application from 'expo-application';
 import * as TrackingTransparency from 'expo-tracking-transparency';
 import { initRevenueCat, loginRevenueCat, matchesProduct, ENTITLEMENT_ID } from '../lib/revenuecat';
+import { iniciarAdapty } from '../lib/adapty';
 import { supabase } from '../lib/supabase';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Linking from 'expo-linking';
@@ -318,6 +319,8 @@ export default function RootLayout() {
 
   useEffect(() => {
     initRevenueCat();
+    // Adapty em modo observador: só reporta a receita, não compra nem decide acesso (lib/adapty.ts).
+    void iniciarAdapty();
     // Mixpanel: plano (free/trial/pago/convidada/expirado) pelo status de assinatura do Superwall.
     ligarPlanoMixpanel();
 
