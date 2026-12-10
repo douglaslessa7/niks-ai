@@ -25,11 +25,10 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 ## Planejado
 
 - **Adapty em modo observador (09/dez/2026), esperando o Felipe** ([monetizacao.md](monetizacao.md#adapty-modo-observador)):
-  1. Felipe: conta e app na Adapty; chave de compra (.p8) nova no App Store Connect, enviada à Adapty; URL de notificações e chave pública do SDK em `~/Developer/niks-ai-segredos/adapty.env`.
-  2. Com OK: gravar `ADAPTY_APPLE_URL` e publicar a `apple-notificacoes` v4 a partir da pasta `publicar` (= v3 do ar + `adapty.ts`). Conferir com uma compra em sandbox que o status na Adapty passa a "Active".
-  3. Com OK: PR #31 na 1.68 e o roteiro de compra Sandbox da checklist.
-  4. Uma semana depois do app com o SDK na loja: enviar o arquivo do histórico à Adapty (Google Drive + suporte). CONFIRMAR COM A ADAPTY se as 335 compras de produção sem conta (09/dez) entram de outro jeito.
-  5. CONFIRMAR COM FELIPE: Política de Privacidade e "Privacidade do app" no App Store Connect citam a Adapty (recebe o id da conta e as compras).
+  1. Feito em 10/dez/2026: conta e app na Adapty, `ADAPTY_APPLE_URL` gravado, `apple-notificacoes` com o repasse no ar (00:17 UTC), status "Active" no painel e os 13 produtos criados.
+  2. Com OK: PR #31 na 1.68 e o roteiro de compra Sandbox da checklist.
+  3. Uma semana depois do app com o SDK na loja: enviar o arquivo do histórico à Adapty (Google Drive + suporte). CONFIRMAR COM A ADAPTY se as 335 compras de produção sem conta (09/dez) entram de outro jeito.
+  4. CONFIRMAR COM FELIPE: Política de Privacidade e "Privacidade do app" no App Store Connect citam a Adapty (recebe o id da conta e as compras).
 
 - **Achados de 09/dez/2026 (sessão do banco), aguardando decisão do Felipe:**
   - **Recorte:** corrida corrigida no ar (ver servidor-e-funcoes). Falta reparar os 211 scans marcados `falhou` que têm o `_recorte.webp` no bucket (176 na estante), por id e com OK. O `analisar-produto` no ar não grava o custo do Replicate em `ia_custos` (o `scanCutout.ts` do ar não tem `registrarReplicate`; regra 10): entra na próxima publicação dele.
