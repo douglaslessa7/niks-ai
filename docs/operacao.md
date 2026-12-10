@@ -243,3 +243,4 @@ Este Mac não tem `timeout`: prefixar com ele faz o comando não rodar e parecer
 | 30/nov/2026 | Retinol para quem tentava engravidar, perfil ainda vazio | Trava no banco |
 | 01/dez/2026 | Aba Rotina em loop de erro; paywall em loop; cadastro em dobro | Conferir formato antes de `.map`; falha de página conta como "não apareceu"; guard com `useRef` |
 | 06–09/dez/2026 | As três contas da Anthropic paradas (duas sem crédito, uma no limite do ciclo): scan e chat 100% no gpt de reserva, e o scan sem lista de ingredientes, porque a identificação não tem reserva no ar | Acompanhar `anthropic_contas` e o `fallback_motivo` em `ia_custos`; a identificação do scan precisa de reserva |
+| 07/dez/2026 | A OpenAI caiu (12:15–13:35 UTC) com a Anthropic já sem crédito: o chat respondeu erro sem texto e ninguém foi avisado | Alerta de IA sem crédito por push (`vigia-ia` + gatilho); o chat responde um aviso quando o gpt falha |
