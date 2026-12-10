@@ -170,3 +170,27 @@ Deno.test('o produto bate com o ativo do passo: "Sérum de Niacinamida" não rec
   assertEquals(escolherProdutos(passos, [az, semNome], [], f).escolhas[0].principal?.id, semNome.id)
   assertEquals(escolherProdutos(passos, [az], [], f).escolhas[0].principal, null)
 })
+
+// 10/dez/2026: o mesmo produto não vai em dois passos diferentes do mesmo período; o demaquilante
+// pede óleo/micelar antes do gel.
+Deno.test('demaquilante e gel da noite: produtos diferentes; demaquilante prefere o oleoso', () => {
+  const oleo = prod('limpeza_oleosa', ['oleos_vegetais'])
+  const r = escolherProdutos([
+    { passo: passo('Gel de Limpeza Suave', 'ceramidas'), periodo: 'am', ativo: null },
+    { passo: passo('Demaquilante Suave', ''), periodo: 'pm', ativo: null },
+    { passo: passo('Gel de Limpeza Suave', 'ceramidas'), periodo: 'pm', ativo: null },
+  ], [limpezaSuave, oleo], [], filtros())
+  const [am, demaq, gel] = r.escolhas
+  assertEquals(demaq.principal?.id, oleo.id)
+  assertEquals(gel.principal?.id, limpezaSuave.id)
+  assertEquals(am.principal?.id, gel.principal?.id) // o mesmo passo de manhã e à noite segue igual
+})
+
+Deno.test('sem demaquilante no catálogo: o passo fica sem o gel que já está na limpeza da noite', () => {
+  const r = escolherProdutos([
+    { passo: passo('Demaquilante Suave', ''), periodo: 'pm', ativo: null },
+    { passo: passo('Gel de Limpeza Suave', 'ceramidas'), periodo: 'pm', ativo: null },
+  ], [limpezaSuave], [], filtros())
+  const ids = r.escolhas.map((e) => e.principal?.id).filter(Boolean)
+  assertEquals(new Set(ids).size, ids.length)
+})
