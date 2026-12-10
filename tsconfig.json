@@ -3,5 +3,5 @@
   "compilerOptions": {
     "strict": true
   },
-  "exclude": ["supabase/functions", "video", "**/*_test.ts"]
+  "exclude": ["supabase/functions", "video", "scripts/simular", "**/*_test.ts"]
 }
