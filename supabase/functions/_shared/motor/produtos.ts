@@ -301,6 +301,13 @@ export function escolherProdutos(
   const casaPorAtivo = new Map<AtivoId, ItemCasa>()  // nunca dois de casa do mesmo ativo
   const porNome = new Map<string, Escolha>()
   const avisos: string[] = []
+  // Nomes de passo de cada período: o mesmo passo de manhã e de noite repete o produto da manhã,
+  // então esse produto fica reservado para ele no outro período (10/dez/2026).
+  const nomesNoPeriodo = new Map<string, Set<string>>()
+  for (const x of passos) {
+    if (!nomesNoPeriodo.has(x.periodo)) nomesNoPeriodo.set(x.periodo, new Set())
+    nomesNoPeriodo.get(x.periodo)!.add(norm(x.passo.name))
+  }
 
   for (const { passo, periodo, ativo } of passos) {
     const chave = norm(passo.name)
@@ -323,6 +330,8 @@ export function escolherProdutos(
     // Nem dois passos diferentes do MESMO período com o mesmo produto (ex.: demaquilante e gel de
     // limpeza com o mesmo gel, 10/dez/2026).
     lista = lista.filter((p) => { const u = usadosNoPeriodo.get(`${periodo}|${p.id}`); return !u || u === chave })
+    lista = lista.filter((p) => !escolhas.some((e) => e.periodo !== periodo && e.principal?.id === p.id &&
+      norm(e.passo.name) !== chave && !!nomesNoPeriodo.get(periodo)?.has(norm(e.passo.name))))
     let principal: ProdutoCatalogo | null = null
     let fora = false
     if (deCasa) {

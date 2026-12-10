@@ -61,17 +61,34 @@ export function manterEstaveis(
   const antes = unicos.map((p) => {
     const passo = passoDoNome(p.passo)
     const principal = (p.produtos ?? []).find((x) => x.principal) ?? (p.produtos ?? [])[0] ?? null
-    return { nome: p.passo, chave: norm(p.passo), tipo: tipoDoPasso(passo), ativo: ativosDoPasso(passo)[0] ?? null, principal: principal?.produto_id ?? null, usado: false }
+    return { nome: p.passo, chave: norm(p.passo), tipo: tipoDoPasso(passo), ativo: ativosDoPasso(passo)[0] ?? null, principal: principal?.produto_id ?? null, usado: false,
+      periodos: new Set(String((p as { periodo?: unknown }).periodo ?? '').split('+')), repetido: false }
   })
+  // O mesmo produto em dois passos diferentes do MESMO período (o motor punha o gel da limpeza no
+  // demaquilante) não é mantido: o passo recebe a escolha nova, que já não repete (10/dez/2026).
+  for (const a of antes) {
+    a.repetido = !!a.principal && antes.some((b) => b !== a && b.principal === a.principal && [...a.periodos].some((x) => x && b.periodos.has(x)))
+  }
 
   const mudancas: Mudanca[] = []
+  // Outro passo (de outro nome) num período deste passo já usa o produto? Então o de antes não volta
+  // e fica a escolha de agora, sem registro de troca (10/dez/2026).
+  const ocupado = (e: Escolha, chave: string, id: string) => {
+    const periodos = new Set(escolhas.filter((x) => norm(x.passo.name) === chave).map((x) => x.periodo))
+    return escolhas.some((o) => o !== e && norm(o.passo.name) !== chave && periodos.has(o.periodo) &&
+      (o.principal?.id === id || o.casa?.produtoId === id))
+  }
   const feitos = new Map<string, { principal: ProdutoCatalogo | null; alternativas: ProdutoCatalogo[] }>()
 
   for (const e of escolhas) {
     const chave = norm(e.passo.name)
     // O mesmo passo de manhã e de noite: aplica a mesma decisão.
     const ja = feitos.get(chave)
-    if (ja) { e.principal = ja.principal; e.alternativas = ja.alternativas; continue }
+    if (ja) {
+      // ...a não ser que outro passo deste período já use o produto: aí fica a escolha de agora.
+      if (!(ja.principal && ocupado(e, chave, ja.principal.id))) { e.principal = ja.principal; e.alternativas = ja.alternativas }
+      continue
+    }
 
     const tipo = tipoDoPasso(e.passo)
     const ehTrat = tipo === 'tratamento' || tipo === 'olhos'
@@ -81,7 +98,7 @@ export function manterEstaveis(
     const outroAtivo = !mesmo && ehTrat ? livres[0] : undefined
     const prev = mesmo ?? outroAtivo
     if (prev) prev.usado = true
-    const prevId = prev?.principal ?? null
+    const prevId = prev && !prev.repetido ? prev.principal : null
     const depoisAgora = e.casa ? { id: e.casa.produtoId ?? e.casa.colecaoId, nome: `${e.casa.marca} ${e.casa.nome}` }
       : e.principal ? { id: e.principal.id, nome: nomeProduto(e.principal, e.principal.id) } : null
     const antesInfo = prevId ? { id: prevId, nome: nomeProduto(catalogoPorId.get(prevId), prevId) } : null
@@ -94,7 +111,7 @@ export function manterEstaveis(
       if (prevId && prevId !== e.casa.produtoId) {
         mudancas.push({ passo: e.passo.name, motivo: 'produto_de_casa', antes: antesInfo, depois: depoisAgora })
       }
-    } else if (prevId && e.principal?.id !== prevId) {
+    } else if (prevId && e.principal?.id !== prevId && !ocupado(e, chave, prevId)) {
       const deAntes = elegiveis(e).find((p) => p.id === prevId)
       if (deAntes) {
         // Ainda serve: volta a ser o principal; o escolhido agora vira alternativa.
