@@ -8,7 +8,8 @@
 //      a primeira recomendação (`recomendacoes_produtos`) foi feita com a estante VAZIA, antes
 //      de o lote pôr os produtos dela na estante. Uma vez por lote. O `regenerate` aplica direto
 //      (origem 'geracao', modo 'aplicar' da `aplicar_rotina`): não vira proposta, e o
-//      `recomendar-produtos` não manda push.
+//      `recomendar-produtos` não manda push. Vai com o `lote_id`: o que o lote deixou de fora não
+//      volta na recomendação (a função lê o `fora_da_rotina` dele).
 // ─────────────────────────────────────────────────────────────────────────────
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
@@ -63,7 +64,7 @@ export async function refazerRecomendacaoDoLote(lote: { id: string; status: stri
   try {
     // Marca ANTES de chamar: duas telas lendo o lote ao mesmo tempo não pedem duas vezes.
     await AsyncStorage.setItem(CHAVE, JSON.stringify({ ...guardado, recomendacaoRefeita: true }));
-    const { error } = await supabase.functions.invoke('recomendar-produtos', { body: { regenerate: true, idioma } });
+    const { error } = await supabase.functions.invoke('recomendar-produtos', { body: { regenerate: true, idioma, lote_id: lote.id } });
     if (error) throw error;
     invalidateCache(`minharotina:${guardado.userId}`);
     invalidateCache(`produtos:recomendacao:${guardado.userId}`); // lib/produtosTela.ts

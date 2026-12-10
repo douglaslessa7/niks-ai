@@ -268,7 +268,7 @@ export default function LoteResultado() {
                 ? t('Montei sua rotina com {{usados}} dos seus {{total}} produtos', { usados: totalNaRotina, total })
                 : t('Nenhum dos seus produtos entrou na rotina agora')}</Text>
               {nenhumReconhecido && <Text style={st.sub}>{t('Montei sua rotina com sugestões. Escaneie um produto quando quiser e eu troco.')}</Text>}
-              {!nenhumReconhecido && totalNaRotina === 0 && <Text style={st.sub}>{t('Montei sua rotina com sugestões. Veja abaixo o motivo de cada um.')}</Text>}
+              {!nenhumReconhecido && totalNaRotina === 0 && <Text style={st.sub}>{t('Veja abaixo o motivo de cada um. Eles continuam na sua estante.')}</Text>}
             </>
           ) : (
           <>
