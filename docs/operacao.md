@@ -98,7 +98,16 @@ xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Releas
 
 ## Checklist da build 1.68 (só consertos)
 
-**1.68 (2) enviada ao TestFlight em 10/dez/2026** (commit `eeb039f`: a 1.68 (1) + PR #33, compra de quem volta a assinar e "Restaurar compra" sem beco; pede a `confirmar-compra` v5, no ar desde 10/dez; não enviada para revisão). Antes, **1.68 (1) enviada ao TestFlight em 10/dez/2026** (archive do Xcode, da pasta oficial, commit `1663f93`; não enviada para revisão). Entraram: os consertos da PR #30, a proposta do lote, "Tipo de pele" e "Quero comprar", as fotos do lote tentando de novo, a folha por baixo da carta, `nivel_subiu` no skincare, o "Agora não" e a Adapty em modo observador (PR #31). Ficaram de fora os dois itens abaixo. Os passos 4 e 5 (Release e teste no simulador) foram pulados; o teste é no TestFlight. Falta: criar a versão "1.68" no App Store Connect e anexar a build, só com OK do Felipe.
+**1.68 (2) enviada para revisão da Apple em 10/dez/2026 às 18:01 UTC** (15:01 em Brasília), com lançamento automático depois da aprovação e liberação em etapas de 7 dias. A etapa vale só para a atualização automática; quem baixa o app pega a 1.68 na hora.
+
+**Vigia da 1.68 (só leitura, ligado em 10/dez/2026 18:10 UTC).** Script local da sessão de build (`vigia168.py`, na pasta temporária da sessão; roda enquanto a sessão estiver aberta). Nunca republica função nem muda config; a única escrita é o push de alerta pela `alertar_ia_push` (os mesmos destinos do alerta de IA).
+- Lançamento: a cada 10 min confere se o rótulo da App Store saiu de "1.0.68" ou se 5+ pessoas usam a 1.68 em produção (Superwall, `isSandbox = 0`).
+- Depois, a cada 30 min, compara 1.68 × 1.67 no mesmo período: compras da Superwall (`transaction_complete`, `meta.appVersion`) com mais de 1 h que viraram conta (`assinaturas_loja.user_id`), compras sem conta há mais de 1 h e erros novos em `erros_app` da 1.68 (que não apareceram na 1.67 em 14 dias). Se a 1.67 tiver menos de 30 compras no período, compara com a 1.67 nos 7 dias antes do lançamento. Base de 07 a 10/dez/2026: 94,3% das compras da 1.67 viraram conta.
+- Alerta por push se a 1.68 ficar 5 pontos ou mais abaixo, com pelo menos 30 compras na 1.68 (no máximo um a cada 12 h).
+- Resumo para o Felipe 3 h depois do lançamento e depois um por dia; termina 7 dias depois do lançamento.
+- Não mede (sem fonte acessível): "Ainda não recebemos a confirmação" (`compra_confirmacao_esgotada`) e `compra_confirmacao_restaurar_falhou`, que só existem no Mixpanel (JQL com 403); e as chamadas da `confirmar-compra` com e sem `transacao`, que ficam só nos logs da função.
+
+Antes, **1.68 (2) enviada ao TestFlight em 10/dez/2026** (commit `eeb039f`: a 1.68 (1) + PR #33, compra de quem volta a assinar e "Restaurar compra" sem beco; pede a `confirmar-compra` v5, no ar desde 10/dez; não enviada para revisão). Antes, **1.68 (1) enviada ao TestFlight em 10/dez/2026** (archive do Xcode, da pasta oficial, commit `1663f93`; não enviada para revisão). Entraram: os consertos da PR #30, a proposta do lote, "Tipo de pele" e "Quero comprar", as fotos do lote tentando de novo, a folha por baixo da carta, `nivel_subiu` no skincare, o "Agora não" e a Adapty em modo observador (PR #31). Ficaram de fora os dois itens abaixo. Os passos 4 e 5 (Release e teste no simulador) foram pulados; o teste é no TestFlight. Falta: criar a versão "1.68" no App Store Connect e anexar a build, só com OK do Felipe.
 
 Não entrou no código da 1.68 (fica para a próxima):
 
