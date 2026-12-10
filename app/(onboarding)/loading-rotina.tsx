@@ -17,7 +17,7 @@ import { esperarRotina } from '../../lib/esperaDaRotina';
 import { useFaceScan } from '../../hooks/useFaceScan';
 import { supabase } from '../../lib/supabase';
 import { buscarLote, loteSemProdutoReconhecido } from '../../lib/rotinaLotes';
-import { lerLoteDoPosCompra } from '../../lib/loteDoPosCompra';
+import { esperarRecomendacaoDoLote, lerLoteDoPosCompra } from '../../lib/loteDoPosCompra';
 
 // TELA DE ESPERA depois da compra (06/nov/2026) — "Criando uma rotina só sua, <nome>". O
 // visual é o da antiga tela 23 do fluxo completo (fora do fluxo desde out/2026): anel R 122
@@ -58,6 +58,9 @@ const HOLD_AT = 0.95;
 // Lote do pós-compra: 20 s na mediana, 29 s no p90 e 47 s no máximo (30 dias até 10/dez/2026).
 const ESPERA_LOTE_MS = 45_000;
 const INTERVALO_LOTE_MS = 2_000;
+// Recomendação refeita depois do lote (no teste de 10/dez: ~9 s). Passou disso, segue: o resultado
+// (`lote-resultado?primeira=1`) espera o resto antes de ler a Minha rotina.
+const ESPERA_RECOMENDACAO_MS = 30_000;
 // Só o lote enviado agora (nesta conclusão da compra), nunca um antigo guardado no aparelho.
 const LOTE_RECENTE_MS = 10 * 60_000;
 
@@ -96,6 +99,9 @@ export default function LoadingRotina() {
     while (Date.now() - desde < ESPERA_LOTE_MS) {
       const l = await buscarLote(lote.loteId).catch(() => null);
       if (l?.status === 'pronto') {
+        // A recomendação é refeita logo depois do lote (`buscarLote`) e troca as sugestões da
+        // Minha rotina: espera ela terminar, para o resultado mostrar a rotina como ficou.
+        await esperarRecomendacaoDoLote(l.id, ESPERA_RECOMENDACAO_MS);
         destino.current = `/(scan)/lote-resultado?id=${encodeURIComponent(lote.loteId)}&primeira=1&esperou=${esperou()}`;
         return;
       }
