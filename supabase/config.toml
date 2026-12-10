@@ -82,6 +82,13 @@ enabled = true
 verify_jwt = false
 entrypoint = "./functions/recortar-catalogo/index.ts"
 
+[functions.vigia-ia]
+enabled = true
+# Vigia da OpenAI (alerta de IA sem crédito): só o pg_cron chama, com o header x-admin-secret
+# (secret VIGIA_IA_SECRET). O app nunca chama.
+verify_jwt = false
+entrypoint = "./functions/vigia-ia/index.ts"
+
 [functions.montar-rotina-com-produtos]
 enabled = true
 # Mesmo padrão do analisar-produto: o gateway não barra, e a função verifica o JWT
