@@ -169,6 +169,8 @@ Lembrete de hora em hora (CronCreate, minuto 23), texto:
 
 > Vigia da 1.68: leia ~/Developer/niks-ai-vigias/vigia168/PENDENTE. Se não existir ou estiver vazio, não faça nada. Se tiver linhas: para cada resumo_*.txt, mande ao Felipe o resumo (curto, sem dados pessoais) e uma notificação; "LANCOU": avise que a 1.68 apareceu na loja; "FIM": avise que terminou e apague este lembrete. Depois esvazie o PENDENTE. Confira se vigia168.py, vigia_proposta.py e vigia.sh ainda rodam; se algum morreu, avise. Nunca publique, migre ou mude config.
 
+Conta de teste para o vigia do gravador ignorar: acrescentar o id numa linha de `~/Developer/niks-ai-vigias/contas-teste.txt` (vale na próxima leitura, sem reiniciar).
+
 Sem o lembrete, nada se perde: o `PENDENTE` guarda os resumos até alguém ler.
 
 Não religar (terminam antes de 21:30 de Brasília de 10/dez/2026): o vigia do scan (`vigia-scan.sh`) e o da reserva da busca (`vigia-busca.sh`), ambos até 21:00 UTC. Os vigias do luna e da régua são de outras sessões, ficam em `~/Developer/niks-ai-backups/` e também terminam antes (luna 21:00 UTC; régua 11/dez 00:24 UTC).
