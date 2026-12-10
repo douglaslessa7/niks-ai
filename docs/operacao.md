@@ -103,6 +103,7 @@ Preparada em 09/dez/2026, sem compilar. **Só começa com o OK do Felipe**, que 
 A fazer no app antes do OK:
 
 - Impedir o mesmo produto em dois passos da rotina (app).
+- Consertar loop 'Maximum update depth exceeded' na tela da rotina (aparece desde 27/11; conta exemplo 78bfe822, 10/12 00:55 UTC).
 
 1. **Juntar.** Com o OK, juntar `release/1.68` no `newdesign3` e atualizar `~/Developer/niks-ai` (a única pasta que gera build). Conferir que o `newdesign3` local é igual ao do GitHub.
 2. **Projeto iOS.** `npm install`, `npx expo prebuild -p ios` (sem `--clean`) e `pod install` de dentro de `ios/`. Conferir a versão nos arquivos nativos (seção "Versão" acima):
