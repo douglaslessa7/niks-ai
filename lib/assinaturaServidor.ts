@@ -13,6 +13,7 @@
 import { SuperwallExpoModule, useSuperwallStore } from 'expo-superwall';
 import { comprovantesApple } from './comprovanteApple';
 import { supabase } from './supabase';
+import { transacaoDaCompraRecente } from './transacaoDaCompra';
 import { getCustomerInfo, isPremium } from './revenuecat';
 
 const FN_URL = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/assinatura`;
@@ -266,13 +267,15 @@ export type CompraNoServidor = {
 /** `null` = sem id do Superwall, sem rede ou erro. Nunca lança. */
 export async function compraRecenteNoServidor(transferir?: OrigemTransferencia): Promise<CompraNoServidor | null> {
   try {
-    const alias = await aliasSuperwallDoAparelho();
-    if (!alias) return null;
+    // O id anônimo do aparelho e, se houve compra aqui na última hora, o id da transação
+    // (o servidor usa quando o webhook veio com o id anônimo antigo — 1.68 (2)). Basta um dos dois.
+    const [alias, transacao] = await Promise.all([aliasSuperwallDoAparelho(), transacaoDaCompraRecente()]);
+    if (!alias && !transacao) return null;
     const { data: { session } } = await supabase.auth.getSession();
     const resp = await comTeto(fetch(FN_CONFIRMAR_COMPRA, {
       method: 'POST',
       headers: cabecalhos(session?.access_token ?? ANON_KEY),
-      body: JSON.stringify({ superwall_id: alias, transferir: session ? transferir : undefined }),
+      body: JSON.stringify({ superwall_id: alias ?? undefined, transacao: transacao ?? undefined, transferir: session ? transferir : undefined }),
     }));
     if (!resp?.ok) return null;
     const r = await comTeto(resp.json());

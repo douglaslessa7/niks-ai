@@ -179,7 +179,8 @@ export default function PaywallSoft() {
   // Compra ou restauração dentro do paywall: SÓ aqui o RevenueCat é consultado
   // para liberar. Confirmou o `premium` → cadastro (nova usuária) ou home (já tem
   // conta). Não confirmou → paywall de novo (ela pode tocar em "Restaurar compra").
-  const confirmarESeguir = async (tipo: 'purchased' | 'restored', compra: DadosDaCompra = { paywall: null, produto: null }) => {
+  // `naTelaDeFalha`: veio do "Restaurar compra" da tela "Ainda não recebemos a confirmação".
+  const confirmarESeguir = async (tipo: 'purchased' | 'restored', compra: DadosDaCompra = { paywall: null, produto: null }, naTelaDeFalha = false) => {
     // Comprou ou restaurou neste aparelho: a compra que estiver em outra conta vem para esta.
     let transferenciaFalhou = false;
     const transferencia = {
@@ -212,6 +213,15 @@ export default function PaywallSoft() {
       }
     }
     if (ok) enviarCompraConfirmada({ ...dadosEvento, fonte, tentativas: r.tentativas.length, ms_total: r.ms_total }, track);
+    // "Restaurar compra" da tela de falha que não confirmou (1.68 (2), 10/dez/2026): volta para
+    // ela. Abrir o paywall aqui não mostrava nada — o Superwall não mostra paywall para quem já
+    // assina no Apple ID — e o botão parecia não fazer nada.
+    if (!ok && naTelaDeFalha) {
+      track('compra_confirmacao_restaurar_falhou', { ...propsDoPortao(r) });
+      if (transferenciaFalhou) await avisarTransferenciaFalhou();
+      if (telaViva.current) setConfirmando('falhou');
+      return;
+    }
     if (!ok) {
       await pwDecisao(`onDismiss(${tipo})`, 'PAYWALL de novo (paywall_onboarding)', 'paywall',
         'O Superwall disse que houve compra/restauração, mas o RevenueCat não confirmou o premium.');
@@ -273,7 +283,7 @@ export default function PaywallSoft() {
     haptics.action();
     track('compra_confirmacao_restaurar');
     setConfirmando('esperando');
-    void confirmarESeguir('restored').finally(() => {
+    void confirmarESeguir('restored', undefined, true).finally(() => {
       // `restored` sem confirmação volta ao paywall (o caminho de sempre).
       if (telaViva.current) setConfirmando((c) => (c === 'esperando' ? null : c));
     });

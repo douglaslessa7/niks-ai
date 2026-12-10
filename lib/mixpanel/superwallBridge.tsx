@@ -11,6 +11,7 @@ import type { PaywallInfo, PaywallResult, SuperwallEventInfo } from 'expo-superw
 import { trackFora } from './MixpanelProvider';
 import { forcarPlano } from './perfil';
 import { reportarCompraAdapty } from '../adapty';
+import { guardarTransacaoDaCompra } from '../transacaoDaCompra';
 
 function propsPaywall(info: PaywallInfo | null | undefined): Record<string, unknown> {
   return {
@@ -83,6 +84,9 @@ function aoEvento(e: SuperwallEventInfo) {
           ...propsPaywall(ev.paywallInfo), ...propsProduto(ev.product),
         });
         forcarPlano(comTrial ? 'trial' : 'pago', fimDoTrial(ev.product)); // na hora, antes do status do Superwall virar
+        // O id da transação: a `confirmar-compra` acha a compra por ele quando o webhook vem
+        // com o id anônimo antigo (reassinatura, reinstalação — lib/transacaoDaCompra.ts).
+        guardarTransacaoDaCompra(ev.transaction?.storeTransactionId);
         // Adapty (modo observador): só informa a compra; o Superwall já a finalizou.
         reportarCompraAdapty(ev.transaction?.storeTransactionId);
         break;
