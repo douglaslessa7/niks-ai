@@ -27,6 +27,12 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
 ## Planejado
 
+- **Adapty em modo observador (09/dez/2026), esperando o Felipe** ([monetizacao.md](monetizacao.md#adapty-modo-observador)):
+  1. Feito em 10/dez/2026: conta e app na Adapty, `ADAPTY_APPLE_URL` gravado, `apple-notificacoes` com o repasse no ar (00:17 UTC), status "Active" no painel e os 13 produtos criados.
+  2. PR #31 entrou na 1.68, enviada à Apple em 10/dez/2026. Roteiro de compra Sandbox da checklist feito? CONFIRMAR COM FELIPE.
+  3. Uma semana depois do app com o SDK na loja: enviar o arquivo do histórico à Adapty (Google Drive + suporte). CONFIRMAR COM A ADAPTY se as 335 compras de produção sem conta (09/dez) entram de outro jeito.
+  4. CONFIRMAR COM FELIPE: Política de Privacidade e "Privacidade do app" no App Store Connect citam a Adapty (recebe o id da conta e as compras).
+
 - **Achados de 09/dez/2026 (sessão do banco), o que sobrou depois de 10/dez:**
   - **Recorte:** corrida corrigida no ar e os 211 scans `falhou` com o recorte no bucket reparados por id em 10/dez (backup e volta em `~/Developer/niks-ai-backups/2026-12-10_recorte_211`). Os 334 `falhou` restantes não têm arquivo. O `analisar-produto` no ar não grava o custo do Replicate em `ia_custos` (o `scanCutout.ts` do ar não tem `registrarReplicate`; regra 10): entra na próxima publicação dele.
   - **Contas pagas sem passo na Minha rotina (e4fbe176, 0ef1ba62; a 252f939f foi reembolsada):** não recriadas. Regra do Felipe (10/dez): só recriar com sinal de que não foi ela que apagou; nas duas não há rastro (antes do registro de edição de 09/dez).

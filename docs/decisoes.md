@@ -69,6 +69,7 @@ Só a decisão que vale hoje, com a data e o motivo. Quando uma for revertida, t
 
 | Data | Decisão | Motivo |
 |---|---|---|
+| 09/dez/2026 | Adapty em modo observador: só vê a receita. Notificações da Apple repassadas pela `apple-notificacoes` (a URL no App Store Connect não muda), SDK no app só para informar as compras e histórico importado por arquivo. Superwall, portão e RevenueCat sem mudança; nada muda na tela; sem integração Adapty → Mixpanel | A Adapty adianta dinheiro com base na receita, que precisa aparecer no painel dela. A migração completa trocaria o paywall (visual) e o fluxo de compra |
 | 01/dez/2026 | Cupom de influenciadora aposentado | Não é mais usado |
 | 01/dez/2026 | RevenueCat fica como reserva legada, sem mudanças. Não é mais pago nem fonte principal (nov/2026) | Decisão do dono; a remoção foi preparada e arquivada (PR #7) |
 | 01/dez/2026 | Trava de assinatura nas IAs continua só avisando | Motivo não registrado |
