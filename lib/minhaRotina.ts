@@ -93,7 +93,9 @@ function mapPasso(r: any): PassoRotina {
       nome: p.nome ?? null,
       imagemUrl: p.imagem_url ?? null,
       recorteUrl: p.imagem_recorte_status === 'ok' ? (p.imagem_recorte_url ?? null) : null,
-      status: 'tenho',
+      // Produto do catálogo no passo é uma SUGESTÃO que ela ainda não tem (10/dez/2026): nunca
+      // "tenho". A tag do passo mostra "Sugestão · você ainda não tem" (`TagStatusProduto`).
+      status: 'quero_comprar',
       catalogoId: p.id,
     } : null,
   };

@@ -10,7 +10,9 @@
 //   d1  escanear um produto: aba Produtos → "Escanear produto" → botão da câmera → (análise)
 //   d2  colocar na estante: logo depois do d1, "Adicionar à estante" no resultado; vindo do
 //       card, aba Produtos → último escaneado → "Adicionar à estante" (dentro do Modal do detalhe)
-//   d3  produtos na rotina: aba Rotina → "+" do 1º passo vazio → folha → repete até completar
+//   d3  fazer a primeira rotina (10/dez/2026): aba Rotina → balão "marque cada passo" → concluiu
+//       a rotina do período → "Pronto!". (Os passos d3-escolher/d3-folha, do desafio antigo de
+//       escolher produto, ficam sem uso pelo card.)
 //   d4  fazer o skincare: "Iniciar skincare" (home) → "Concluir skincare"; fora do horário, o
 //       balão "Seu skincare abre às HH:MM."
 // Em memória: app fechado = a dica some; o progresso fica no servidor e o card retoma.
@@ -20,7 +22,7 @@ import { useSyncExternalStore } from 'react';
 export type PassoGuia =
   | 'd1-aba' | 'd1-scan' | 'd1-foto' | 'd1-espera'
   | 'd2-aba' | 'd2-card' | 'd2-detalhe' | 'd2-adicionar' | 'd2-pronto'
-  | 'd3-aba' | 'd3-escolher' | 'd3-folha' | 'd3-pronto'
+  | 'd3-aba' | 'd3-marcar' | 'd3-escolher' | 'd3-folha' | 'd3-pronto'
   | 'd4-iniciar' | 'd4-concluir' | 'd4-fora';
 
 export type Guia = {

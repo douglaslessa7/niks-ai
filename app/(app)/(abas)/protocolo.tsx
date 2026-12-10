@@ -918,7 +918,7 @@ export default function Protocolo() {
       img: chosen ? (chosen.recorteUrl ?? chosen.imagemUrl ?? '') : '', cut: !!chosen?.recorteUrl, // recorte sem fundo quando pronto
       tint: chosen ? PRODUCT_BG : NO_PRODUCT_BG,
       // O status ("Quero comprar"/"Acabou") é uma TAG à parte (`TagStatusProduto`), nunca no nome.
-      pline: chosen ? [chosen.marca, chosen.nome].filter(Boolean).join(' · ') : t('Escolher produto'),
+      pline: chosen ? [chosen.marca, chosen.nome].filter(Boolean).join(' · ') : t('Ver sugestões'),
       // Faixa de preço: só produto do catálogo (escaneado não tem `catalogoId`).
       // Ícone da categoria (sem produto) e o nome para mostrar onde cabe um só (nome
       // do passo; sem ele, o do produto) — o nome do passo é opcional (Fase 3).
@@ -967,6 +967,8 @@ export default function Protocolo() {
     keys.forEach((key) => markStepCompleted(period, key));
     setDoneSteps((d) => ({ ...d, [period]: [...new Set([...d[period], ...keys])] }));
     const feita = markRoutineDone(period).then(() => getRoutineHistory().then(setHist));
+    // Desafio 3 ("Fazer sua primeira rotina", 10/dez/2026): concluiu → "Pronto!".
+    avancarGuiaDe('d3-marcar', 'd3-pronto', { periodo: period });
     // Servidor: sequência + carta do dia (sorteio). Sem rede, fica na fila e sobe depois.
     const noServidor = concluirRotina(period).then((r) => {
       const atual = (r?.sequencia as { atual?: number } | undefined)?.atual;
@@ -1397,7 +1399,7 @@ export default function Protocolo() {
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => abrirEscolher(s.i)}
-                              accessibilityLabel={t('Escolher produto para {{passo}}', { passo: s.titulo })}
+                              accessibilityLabel={t('Ver sugestões para {{passo}}', { passo: s.titulo })}
                               style={[styles.tile, { backgroundColor: s.tint }, finToday && { opacity: 0.55 }]}
                             >
                               <StepIcon tipo={s.tipo} size={24} />
@@ -1409,7 +1411,7 @@ export default function Protocolo() {
                           <TouchableOpacity
                             activeOpacity={0.7}
                             onPress={() => abrirEscolher(s.i)}
-                            accessibilityLabel={t('Escolher produto para {{passo}}', { passo: s.titulo })}
+                            accessibilityLabel={t('Ver sugestões para {{passo}}', { passo: s.titulo })}
                             style={[styles.tile, { backgroundColor: s.tint }, finToday && { opacity: 0.55 }]}
                           >
                             <StepIcon tipo={s.tipo} size={24} />
@@ -1418,7 +1420,8 @@ export default function Protocolo() {
                         <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
                           {/* Card mais limpo (pedido do usuário): sem a categoria. O nome do passo
                               vira o texto pequeno de cima e o produto sobe para o centro — ou
-                              "Escolher produto" em rosa, se ainda não houver produto. */}
+                              "Ver sugestões" em rosa (10/dez/2026; antes "Escolher produto"), se
+                              ainda não houver produto. */}
                           {/* Nome do passo + produto: nome pequeno em cima, produto grande.
                               Só produto: só ele, grande. Só nome: nome grande + "Escolher
                               produto". Nenhum dos dois: "Escolher produto" grande. */}
@@ -1432,10 +1435,10 @@ export default function Protocolo() {
                               activeOpacity={0.6}
                               onPress={() => abrirEscolher(s.i)}
                               hitSlop={{ top: 8, bottom: 8 }}
-                              accessibilityLabel={t('Escolher produto para {{passo}}', { passo: s.titulo })}
+                              accessibilityLabel={t('Ver sugestões para {{passo}}', { passo: s.titulo })}
                               style={{ alignSelf: 'flex-start' }}
                             >
-                              <Text style={[styles.stepName, { color: PINK_TEXT }]} numberOfLines={2}>{t('Escolher produto')}</Text>
+                              <Text style={[styles.stepName, { color: PINK_TEXT }]} numberOfLines={2}>{t('Ver sugestões')}</Text>
                             </TouchableOpacity>
                           ) : (
                             <Text
@@ -1451,14 +1454,14 @@ export default function Protocolo() {
                               activeOpacity={0.6}
                               onPress={() => abrirEscolher(s.i)}
                               hitSlop={{ top: 8, bottom: 8 }}
-                              accessibilityLabel={t('Escolher produto para {{passo}}', { passo: s.titulo })}
+                              accessibilityLabel={t('Ver sugestões para {{passo}}', { passo: s.titulo })}
                               style={{ alignSelf: 'flex-start' }}
                             >
-                              <Text style={{ fontSize: 15, fontWeight: '500', letterSpacing: -0.3, color: PINK_TEXT }}>{t('Escolher produto')}</Text>
+                              <Text style={{ fontSize: 15, fontWeight: '500', letterSpacing: -0.3, color: PINK_TEXT }}>{t('Ver sugestões')}</Text>
                             </TouchableOpacity>
                           )}
                           {/* Status do produto ("Quero comprar"): tag, como na estante. */}
-                          {s.hasProd && <TagStatusProduto status={s.chosen?.status} style={{ marginTop: 6 }} />}
+                          {s.hasProd && <TagStatusProduto status={s.chosen?.status} origem={s.chosen?.origem} style={{ marginTop: 6 }} />}
                           {/* Frequência do passo não diário: selo rosa com calendário. */}
                           {!!s.dias && (
                             <View style={styles.seloDias}>
@@ -1487,7 +1490,7 @@ export default function Protocolo() {
                             style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}
                           >
                             <Text style={{ fontSize: 15, fontWeight: '500', letterSpacing: -0.3, color: PINK_TEXT }}>
-                              {s.hasProd ? t('Trocar produto') : t('Escolher produto')}
+                              {s.hasProd ? t('Trocar produto') : t('Ver sugestões')}
                             </Text>
                             <Svg width={14} height={14} viewBox="0 0 24 24">
                               <Path d="M9 6l6 6-6 6" fill="none" stroke={PINK_TEXT} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
@@ -1724,7 +1727,7 @@ export default function Protocolo() {
                   ) : (
                     <View style={{ alignItems: 'center', gap: 6 }}>
                       <StepIcon tipo={rs.tipo} size={36} />
-                      <Text style={{ color: PINK_TEXT, fontSize: 15, fontWeight: '500' }}>{t('Escolher produto')}</Text>
+                      <Text style={{ color: PINK_TEXT, fontSize: 15, fontWeight: '500' }}>{t('Ver sugestões')}</Text>
                     </View>
                   )}
                 </TouchableOpacity>
@@ -1904,10 +1907,11 @@ export default function Protocolo() {
         onEscolhido={() => {
           passoNovoSemNome.current = null;
           void refreshMinha();
-          // Desafio 3: a dica vai para o próximo passo vazio até completar o período (o passo
-          // recém-escolhido ainda conta como vazio aqui). Completou → pontos na hora.
+          // Dica antiga do desafio 3 (escolher produto em cada passo): vai para o próximo passo
+          // vazio. Desde 10/dez/2026 o card não abre mais esse caminho (o d3 é concluir a
+          // primeira rotina); sem passo vazio, a dica só termina.
           if (stepsAll.filter((x) => !x.hasProd).length > 1) avancarGuiaDe('d3-folha', 'd3-escolher', { periodo: period });
-          else avancarGuiaDe('d3-folha', 'd3-pronto', { periodo: period });
+          else avancarGuiaDe('d3-folha', 'd3-marcar', { periodo: period });
           void verificarDesafios();
         }}
       />

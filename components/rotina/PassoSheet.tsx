@@ -188,7 +188,7 @@ export default function PassoSheet({ modo, onClose, onSalvo, onEscolherProduto }
                 <Text style={s.prodNome} numberOfLines={1}>
                   {editando.produto ? [editando.produto.marca, editando.produto.nome].filter(Boolean).join(' · ') : t('Sem produto')}
                 </Text>
-                <TagStatusProduto status={editando.produto?.status} />
+                <TagStatusProduto status={editando.produto?.status} origem={editando.produto?.origem} />
                 <TouchableOpacity onPress={() => { haptics.tap(); onClose(); setTimeout(() => onEscolherProduto(editando), 350); }} hitSlop={8}>
                   <Text style={s.link}>{editando.produto ? t('Trocar') : t('Escolher')}</Text>
                 </TouchableOpacity>

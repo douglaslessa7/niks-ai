@@ -31,7 +31,7 @@ export type MissaoId = DesafioId;
 const TITULOS: Record<MissaoId, string> = {
   d1: t('Escanear um produto'),
   d2: t('Colocar na estante'),
-  d3: t('Colocar os produtos na rotina'),
+  d3: t('Fazer sua primeira rotina'),
   d4: t('Fazer o skincare'),
 };
 

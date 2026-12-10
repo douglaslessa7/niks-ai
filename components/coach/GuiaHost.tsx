@@ -69,11 +69,13 @@ const PASSOS: Record<PassoGuia, Passo> = {
   'd2-detalhe': { texto: () => null, rotas: ['/recomendacao-produtos'] },
   'd2-adicionar': { alvo: 'scan-estante', pad: 4, r: 'pill', texto: () => ESTANTE, rotas: ['/product-result'], livre: true },
   'd2-pronto': { texto: () => t('Produto na estante! Seu próximo desafio está na Home.'), rotas: [], some: 4000 },
-  'd3-aba': { alvo: 'nav-rotina', pad: 4, r: 'pill', texto: () => t('Vamos montar sua rotina. Toque em Rotina.'), rotas: ['/home'], avanca: [{ rota: '/protocolo', para: 'd3-escolher' }], pular: 'd3' },
+  // Desafio 3 desde 10/dez/2026: "Fazer sua primeira rotina" (a rotina já vem com produtos).
+  'd3-aba': { alvo: 'nav-rotina', pad: 4, r: 'pill', texto: () => t('Vamos fazer sua primeira rotina. Toque em Rotina.'), rotas: ['/home'], avanca: [{ rota: '/protocolo', para: 'd3-marcar' }] },
+  'd3-marcar': { texto: () => t('Marque cada passo conforme for fazendo. Marcou todos, sua primeira rotina está feita.'), rotas: ['/protocolo'], some: 6000 },
   'd3-escolher': { alvo: 'rot-escolher', pad: 6, r: 14, texto: () => t('Toque aqui para escolher o produto deste passo.'), rotas: ['/protocolo'], atalho: true, pular: 'd3' },
   // Dentro da folha de produtos (Modal): a dica mora nela (`EscolherProdutoSheet`).
   'd3-folha': { texto: () => null, rotas: ['/protocolo'] },
-  'd3-pronto': { texto: (g) => (g.periodo === 'pm' ? t('Pronto! Sua rotina da noite está completa.') : t('Pronto! Sua rotina da manhã está completa.')), rotas: [], some: 4500 },
+  'd3-pronto': { texto: () => t('Pronto! Você fez sua primeira rotina.'), rotas: [], some: 4500 },
   'd4-iniciar': { alvo: 'home-rot', pad: 6, r: 'pill', texto: () => D4, rotas: ['/home'], avanca: [{ rota: '/skincare', para: 'd4-concluir' }] },
   'd4-concluir': { alvo: 'sk-concluir', pad: 6, r: 'pill', texto: () => D4, rotas: ['/skincare'] },
   'd4-fora': { texto: (g) => (g.hora ? t('Seu skincare abre às {{hora}}.', { hora: horaNaTela(g.hora) }) : null), rotas: [], some: 4000 },
