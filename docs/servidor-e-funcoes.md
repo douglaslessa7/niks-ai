@@ -10,7 +10,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 | Função | Versão | JWT | Repo × ar | O que faz |
 |---|---|---|---|---|
-| `analisar-produto` | 64 | não | difere | Analisa um produto escaneado |
+| `analisar-produto` | 65 | não | difere | Analisa um produto escaneado |
 | `analise-rapida` | 16 | sim | igual | Análise leve antes da compra |
 | `analyze-food` | 44 | não | difere | Refeição (aposentada) |
 | `analyze-skin` | 64 | não | difere | Análise completa do onboarding, depois da compra |
@@ -52,6 +52,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 São 16 com diferença, contando a `motor-teste`. Conferido arquivo por arquivo em 09/dez/2026, contra todo o histórico do git: **nada no ar está à frente do repo**. Os três consertos que só existiam no ar (conferência de segurança do `analisar-produto`, recorte sem reuso, lote antigo que completa o período vazio) entraram pelo `fix/consolidar-ar`. Toda diferença que sobra é código do repo ainda não publicado. As principais:
 
 - Régua da nota na recomendação (09/dez/2026, ~21:56 UTC): `recomendar-produtos` v50 (v49 da etapa 4 + só a régua com a reserva; checagem de login igual à da v49).
+- Lista da tabela nos bloqueios quando a foto não confirmou (10/dez/2026, ~13:18 UTC): `analisar-produto` v65 (v64 + só `analisar-produto/regua.ts` e `index.ts`): gravidez, tentante ou lactante → "com ressalva" com o aviso de gestação; isotretinoína → "evitaria"; nota segue estimada. Checagem de login desligada, como na v64. A v64 (v61 + `_shared/scanCutout.ts`) é da sessão [CONSERTOS].
 - Fragrância do scan de rosto na régua (09/dez/2026, ~21:52 UTC): `analisar-produto` v61 (v60 + só `ficha.ts` e `regua.ts`; checagem de login igual à da v60).
 - Régua da nota no scan (09/dez/2026, ~21:24 UTC): `analisar-produto` v60 (v59 + só a régua; checagem de login igual à da v59). Ligada para todas às 21:25 UTC pela `nota_regua_config`.
 - Lista inteira na conferência (09/dez/2026): `analisar-produto` v59 (v58 + gestação, isotretinoína e reação pela lista de ingredientes conferida; `conferir.ts` e `index.ts`). Checagem de login do gateway igual à da v58.
