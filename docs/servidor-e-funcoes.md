@@ -10,7 +10,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 | Função | Versão | JWT | Repo × ar | O que faz |
 |---|---|---|---|---|
-| `analisar-produto` | 62 | não | difere | Analisa um produto escaneado |
+| `analisar-produto` | 64 | não | difere | Analisa um produto escaneado |
 | `analise-rapida` | 16 | sim | igual | Análise leve antes da compra |
 | `analyze-food` | 44 | não | difere | Refeição (aposentada) |
 | `analyze-skin` | 64 | não | difere | Análise completa do onboarding, depois da compra |
@@ -27,23 +27,23 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `convite` | 11 | não | igual | Redireciona links antigos de convite |
 | `delete-account` | 23 | sim | igual | Apaga conta e arquivos |
 | `extrair-imagem-produto` | 25 | não | difere | Foto e título a partir de um link |
-| `generate-protocol` | 70 | sim | difere | Gera a rotina ideal |
+| `generate-protocol` | 73 | sim | difere | Gera a rotina ideal |
 | `generate-skin-preview` | 31 | sim | igual | Preview de pele; o app atual não chama (builds antigas) |
 | `grupos` | 26 | não | igual | Tudo dos grupos, moderação e `convidada_status` |
 | `identificar-produto-casa` | 4 | sim | igual | Identifica produto de casa no pós-compra |
-| `montar-rotina-com-produtos` | 45 | não | difere | Monta a rotina com os produtos dela |
+| `montar-rotina-com-produtos` | 48 | não | difere | Monta a rotina com os produtos dela |
 | `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
-| `niks-chat` | 82 | não | difere | Chat |
-| `recomendar-produtos` | 50 | não | difere | Produtos por passo da rotina |
+| `niks-chat` | 83 | não | difere | Chat |
+| `recomendar-produtos` | 53 | não | difere | Produtos por passo da rotina |
 | `recortar-catalogo` | 21 | não | igual | Recorta fotos do catálogo |
-| `recortar-produto` | 31 | não | difere | Recorta foto de produto sob demanda |
+| `recortar-produto` | 33 | não | difere | Recorta foto de produto sob demanda |
 | `revenuecat-webhook` | 30 | não | igual | Webhook do RevenueCat (reserva legada) |
 | `send-notifications` | 34 | não | igual | Envia pushes |
 | `sos-espinha` | 13 | não | difere | SOS espinha e a conversa dela |
 | `superwall-webhook` | 13 | não | igual | Eventos da loja pelo Superwall |
 | `suporte-equipe` | 13 | não | igual | Suporte: planejado, ver abaixo |
 | `validar-cupom` | 21 | não | igual | Valida cupom (aposentado) |
-| `vigia-ia` | 1 | não | igual | Testa a OpenAI a cada 5 min e avisa a equipe se faltar crédito |
+| `vigia-ia` | 2 | não | igual | Testa a OpenAI a cada 5 min e avisa a equipe se faltar crédito |
 
 `analyze-skin` está no ar **sem** JWT, mas o `config.toml` diz `verify_jwt = true`: publique com `--no-verify-jwt`.
 
@@ -73,6 +73,8 @@ São 16 com diferença, contando a `motor-teste`. Conferido arquivo por arquivo 
 - `niks-chat` v80 (09/dez/2026, ~23:20 UTC) = v79 do ar + só o aviso de proposta substituída (`proposta.ts`: `resumirProposta` e `substituiu` no resultado; `index.ts`: o aviso no fim da resposta). Checagem de login como na v79; conferido depois: OPTIONS 200, sem login 401, pacote no ar igual ao publicado. Backup da v79: `~/Developer/niks-ai-backups/2026-12-09_chat_substituida/ar`.
 - `niks-chat` v82 (10/dez/2026, ~00:30 UTC) = v81 do ar (mesmo conteúdo da v80) + só o aviso de falha do gpt (`roteador.ts`: try/catch na chamada ao gpt-5.4-mini; `index.ts`: passa o idioma). Se o gpt falhar, a usuária recebe "Estou com instabilidade agora. Tenta de novo em alguns minutos?" (em inglês: "I'm having some trouble right now. Could you try again in a few minutes?"), a falha vira linha em `ia_custos` com custo 0 e `fallback_motivo` com `gpt_falhou`, e falta de crédito chama `alertar_ia` na hora. Antes, a falha virava erro 500 sem resposta e sem registro. Checagem de login desligada como na v81; conferido depois: OPTIONS 200, sem login 401, pacote no ar igual ao publicado, chat respondendo. Backup da v81: `~/Developer/niks-ai-backups/2026-12-10_chat_aviso_gpt`.
 - `vigia-ia` v1 (10/dez/2026, ~00:00 UTC), função nova: só o pg_cron chama (job `vigia-ia`, a cada 5 min), com o header `x-admin-secret` (`VIGIA_IA_SECRET`, também no Vault como `vigia_ia_secret`: troque nos dois). Faz uma chamada mínima ao gpt-5.4-mini (custo em `ia_custos`, parte `interno`, ~US$ 0,02/dia); sem crédito/cota ou chave recusada → `alertar_ia('openai', …)`; respondeu → `alertar_ia_voltou('openai')`.
+- Produto repetido no período (10/dez/2026, 00:28–00:29 UTC): `montar-rotina-com-produtos` v48, `recomendar-produtos` v53 e `generate-protocol` v73, cada uma = a versão do ar (v47, v52, v72, que eram a v45, a v50 e a v70 republicadas sem mudança) + só o diff do `_shared/motor` (PR `fix/produto-repetido`): `produtos.ts` nas três (o demaquilante pede óleo, bálsamo ou micelar antes do gel; o mesmo produto não vai para dois passos de nomes diferentes do mesmo período; o produto de um passo que se repete de manhã e à noite fica reservado para ele), `casa.ts` na `montar` e na `recomendar` (a mesma trava na decisão com a estante) e `estabilidade.ts` só na `recomendar` (o produto anterior não volta se estava repetido no período ou se outro passo do período já o usa). Na `generate-protocol` nenhuma das funções alteradas é chamada: o resultado dela não muda. Checagem de login como estava (desligada na `montar` e na `recomendar`, ligada na `generate-protocol`); conferido depois: OPTIONS 200, sem login 401, pacote no ar igual ao publicado. Simulação antes (219 contas, código do ar × novo, estante e caminho antigo, com e sem recomendação anterior; `scripts/simular/recomendacao.ts`): repetidos de 12–15 para 0, nenhum produto dela saiu, nenhum passo vazio a mais, só demaquilante, removedor e gel mudaram. Backup das três: `~/Developer/niks-ai-backups/2026-12-10_motor_repetido`.
+- Versão a mais idêntica: várias publicações de 09–10/dez (pela CLI, `--use-api`) deixaram uma ou duas versões a mais com o mesmo código, gravadas segundos antes de o script terminar (ex.: `niks-chat` v82 → v83, `recortar-produto` v31 → v33, `vigia-ia` v1 → v2). O número no ar pode ficar acima do anotado sem mudança de código; confira pelo conteúdo baixado, não só pelo número.
 - Todas as que levam `_shared/motor`: sem os termos em inglês.
 
 Publicar uma dessas leva junto tudo o que o repo tem a mais nela. Confira o diff da pasta baixada antes.
