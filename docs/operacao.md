@@ -19,7 +19,7 @@ Build, deploy, banco, testes e regras. Comandos de Xcode e aparelho vêm de buil
 - Worktrees são temporárias: uma por tarefa, branch enviado ao GitHub, e apagada no fim. Antes de apagar: `git status` limpo, nada por enviar (`git rev-list HEAD --not --remotes`) e nenhum `node_modules` de outra pasta apontando para ela. Depois `git worktree remove <pasta>`.
 - O que é útil e não é do repositório (design, vídeo, planilhas de preço) fica em `~/Developer/niks-ai-arquivos`. Nada solto na pasta oficial.
 
-**Primeira build na pasta oficial.** O `ios/` dela é de antes da consolidação: build 2, sem Sentry nos Pods e com o caminho antigo do `hermesc`. Antes do primeiro archive: prebuild sem `--clean`, `pod install`, número de build, e `export SENTRY_DISABLE_AUTO_UPLOAD=true` no `ios/.xcode.env.local`. As builds até a 1.67 (5) saíram de `~/Developer/niks-ai-1.68`; guarde aquele `ios/` até a primeira build sair daqui. Feito isso, apague este parágrafo.
+**Pasta de build.** Desde a 1.68 (1) as builds saem de `~/Developer/niks-ai` (`ios/` com Sentry nos Pods e `SENTRY_DISABLE_AUTO_UPLOAD=true` no `ios/.xcode.env.local`). O `ios/` antigo em `~/Developer/niks-ai-1.68` já pode ser apagado. CONFIRMAR COM FELIPE antes de apagar.
 
 - Nunca trabalhe dentro de pasta do iCloud (Mesa, Documentos): build parado em "Planning build" e cópias " 2" (`'glog/logging.h' file not found`). Correção: `rm -rf ios/Pods node_modules ~/Library/Developer/Xcode/DerivedData/NIKS-*`, `npm ci`, `cd ios && pod install`.
 - `~/Desktop/billion-dollar/niks-ai` parece cópia velha, mas é o `.git` pai de outros worktrees. Não apagar.
@@ -98,9 +98,9 @@ xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Releas
 
 ## Checklist da build 1.68 (só consertos)
 
-Preparada em 09/dez/2026, sem compilar. **Só começa com o OK do Felipe**, que ainda vai juntar mais coisas. Conteúdo em 09/dez: os consertos da PR #30, a tela da proposta do lote e, também como consertos (decisão do Felipe em 09/dez), a pergunta "Tipo de pele" no cadastro e o recomendado do catálogo entrando na estante como "Quero comprar". Consertos novos (ex.: os que vierem da análise do Mixpanel) entram antes do OK. A branch `release/1.68` tem só `version "1.68"` e `buildNumber "1"` no `app.json`.
+**1.68 (1) enviada ao TestFlight em 10/dez/2026** (archive do Xcode, da pasta oficial, commit `1663f93`; não enviada para revisão). Entraram: os consertos da PR #30, a proposta do lote, "Tipo de pele" e "Quero comprar", as fotos do lote tentando de novo, a folha por baixo da carta, `nivel_subiu` no skincare, o "Agora não" e a Adapty em modo observador (PR #31). Ficaram de fora os dois itens abaixo. Os passos 4 e 5 (Release e teste no simulador) foram pulados; o teste é no TestFlight. Falta: criar a versão "1.68" no App Store Connect e anexar a build, só com OK do Felipe.
 
-A fazer no app antes do OK:
+Não entrou no código da 1.68 (fica para a próxima):
 
 - Impedir o mesmo produto em dois passos da rotina (app).
 - Consertar loop 'Maximum update depth exceeded' na tela da rotina (aparece desde 27/11; conta exemplo 78bfe822, 10/12 00:55 UTC).
