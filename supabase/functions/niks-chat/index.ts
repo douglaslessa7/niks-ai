@@ -188,6 +188,7 @@ Deno.serve(async (req) => {
       tools: ferramentaProposta(v2),
       // Agente: consultas só de leitura, sempre da usuária do token (consultas.ts).
       consultas: criarConsultas(supabase, userId),
+      en,
     })
 
     // Intercepta chunks inline (sem tee) e CORTA o bloco [[PROTOCOL_PATCH]]…[[/PROTOCOL_PATCH]]

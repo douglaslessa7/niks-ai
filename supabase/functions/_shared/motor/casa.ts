@@ -709,7 +709,8 @@ export function decidirCasa(
     const tipo = tipoDoPasso(d.passo)
     const usos = decisoes.filter((y) => y !== ignorar && y.casa?.indice === x.indice)
     if (!usos.length) return true
-    const mesmoNome = usos.every((y) => norm(y.passo.name) === norm(d.passo.name))
+    // Mesmo nome = o mesmo passo de manhã e à noite; no MESMO período, nunca dois passos (10/dez/2026).
+    const mesmoNome = usos.every((y) => norm(y.passo.name) === norm(d.passo.name) && y.periodo !== d.periodo)
     return mesmoNome || (REUSO_BASICO.includes(tipo) && usos.every((y) => tipoDoPasso(y.passo) === tipo && y.periodo !== d.periodo && !y.extra))
   }
 
@@ -731,13 +732,16 @@ export function decidirCasa(
     return { boas, cands, piores }
   }
 
-  const catalogoDoPasso = (d: { passo: Passo; ativo: AtivoId | null }, ignorar?: DecisaoPasso) => {
+  const catalogoDoPasso = (d: { passo: Passo; periodo: 'am' | 'pm'; ativo: AtivoId | null }, ignorar?: DecisaoPasso) => {
     if (ctx.opcionais?.has(d.passo)) return [] // passo opcional: só com produto dela
     let lista = listaDoCatalogo(d.passo, d.ativo, catalogo, f)
     // O mesmo produto do catálogo não vai em dois passos de tratamento diferentes.
     if (EH_TRAT(d.passo)) {
       lista = lista.filter((p) => !decisoes.some((z) => z !== ignorar && z.principal?.id === p.id && EH_TRAT(z.passo) && norm(z.passo.name) !== norm(d.passo.name)))
     }
+    // Nem dois passos diferentes do MESMO período com o mesmo produto (10/dez/2026).
+    lista = lista.filter((p) => !decisoes.some((z) => z !== ignorar && z.periodo === d.periodo &&
+      z.principal?.id === p.id && norm(z.passo.name) !== norm(d.passo.name)))
     return lista
   }
 

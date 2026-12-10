@@ -10,7 +10,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 | Função | Versão | JWT | Repo × ar | O que faz |
 |---|---|---|---|---|
-| `analisar-produto` | 61 | não | difere | Analisa um produto escaneado |
+| `analisar-produto` | 64 | não | difere | Analisa um produto escaneado |
 | `analise-rapida` | 16 | sim | igual | Análise leve antes da compra |
 | `analyze-food` | 44 | não | difere | Refeição (aposentada) |
 | `analyze-skin` | 64 | não | difere | Análise completa do onboarding, depois da compra |
@@ -27,22 +27,23 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `convite` | 11 | não | igual | Redireciona links antigos de convite |
 | `delete-account` | 23 | sim | igual | Apaga conta e arquivos |
 | `extrair-imagem-produto` | 25 | não | difere | Foto e título a partir de um link |
-| `generate-protocol` | 70 | sim | difere | Gera a rotina ideal |
+| `generate-protocol` | 73 | sim | difere | Gera a rotina ideal |
 | `generate-skin-preview` | 31 | sim | igual | Preview de pele; o app atual não chama (builds antigas) |
 | `grupos` | 26 | não | igual | Tudo dos grupos, moderação e `convidada_status` |
 | `identificar-produto-casa` | 4 | sim | igual | Identifica produto de casa no pós-compra |
-| `montar-rotina-com-produtos` | 44 | não | difere | Monta a rotina com os produtos dela |
+| `montar-rotina-com-produtos` | 48 | não | difere | Monta a rotina com os produtos dela |
 | `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
-| `niks-chat` | 80 | não | difere | Chat |
-| `recomendar-produtos` | 50 | não | difere | Produtos por passo da rotina |
+| `niks-chat` | 83 | não | difere | Chat |
+| `recomendar-produtos` | 53 | não | difere | Produtos por passo da rotina |
 | `recortar-catalogo` | 21 | não | igual | Recorta fotos do catálogo |
-| `recortar-produto` | 30 | não | difere | Recorta foto de produto sob demanda |
+| `recortar-produto` | 33 | não | difere | Recorta foto de produto sob demanda |
 | `revenuecat-webhook` | 30 | não | igual | Webhook do RevenueCat (reserva legada) |
 | `send-notifications` | 34 | não | igual | Envia pushes |
 | `sos-espinha` | 13 | não | difere | SOS espinha e a conversa dela |
 | `superwall-webhook` | 13 | não | igual | Eventos da loja pelo Superwall |
 | `suporte-equipe` | 13 | não | igual | Suporte: planejado, ver abaixo |
 | `validar-cupom` | 21 | não | igual | Valida cupom (aposentado) |
+| `vigia-ia` | 2 | não | igual | Testa a OpenAI a cada 5 min e avisa a equipe se faltar crédito |
 
 `analyze-skin` está no ar **sem** JWT, mas o `config.toml` diz `verify_jwt = true`: publique com `--no-verify-jwt`.
 
@@ -65,10 +66,15 @@ São 16 com diferença, contando a `motor-teste`. Conferido arquivo por arquivo 
 - `approve-coach-protocol-change`: texto antigo da ferramenta de proposta e remoção sem ingrediente.
 - `montar-rotina-com-produtos` v41 (09/dez/2026, 20:30 UTC) = v40 + o diff do produto dela com prioridade (`fichasDaEstante` conta o produto dos passos dela; o lote grava `resultado.fora_colecao`). Junto, a migration `20261231250000_rotina_produto_dela` (20:27 UTC): `categoria_passo`, `passos_equivalentes`, `rotina_com_preservados` com contexto e `aplicar_lote_rotina_v2` passando o que ficou de fora. Só para as contas da chave do gravador. Volta em `supabase/rollback/20261231250000_rotina_produto_dela_volta.sql`.
 - Etapa 4, rotina a partir da estante (09/dez/2026): migration `20261231260000_rotina_regenerar_estante` (`regenerar_minha_rotina`), `montar-rotina-com-produtos` v42 (21:26 UTC, v41 + só o diff da etapa 4) e `recomendar-produtos` v48 (21:30 UTC, v47 + o diff da etapa 4 e os arquivos `casa.ts`, `lote.ts`, `estante.ts` e `_shared/ingredientes.ts`). Checagem de login desligada nas duas, como antes. Volta em `supabase/rollback/20261231260000_rotina_regenerar_estante_volta.sql` e republicando o backup da v41 e da v47.
+- Recorte sem corrida (09/dez/2026, ~23:38 UTC): `recortar-produto` v31, `analisar-produto` v62 e `montar-rotina-com-produtos` v45, cada uma = a versão do ar (v30, v61, v44) + só o diff do `_shared/scanCutout.ts`: arquivo temporário com nome único por execução e "falhou" que não rebaixa um recorte já `ok`. Checagem de login desligada nas três, como antes. Conferido depois: OPTIONS 200, sem login 401, pacote no ar igual ao publicado; nos primeiros minutos, 7 recortes, todos `ok`. Backup: `~/Developer/niks-ai-backups/2026-12-10_recorte_corrida/`.
 - Estante, os que ficavam sem passo (09/dez/2026): `montar-rotina-com-produtos` v43 (21:46 UTC) e `recomendar-produtos` v49 (21:47 UTC), cada uma = a anterior + só esse diff (pré-limpeza, esfoliante e máscara 1x por semana, segundo do mesmo tipo com "Você já usa…"; o `montar` também leva o `estante.ts` sem o `scanCutout.ts`). Checagem de login desligada nas duas. Volta: republicar o backup da v42 e da v48.
 - Reação no lote com a regra da régua (09/dez/2026): `montar-rotina-com-produtos` v44 (v43 + só esse diff em `casa.ts` e `lote.ts`; checagem de login desligada). Sem "forte" escrito no texto da reação, ela vale como leve: o produto com o ingrediente sai; o da mesma família entra e aparece no lote como "com ressalva", com o aviso leve (`reacoesDoLote`, `ressalvaDeReacao`). "Forte" escrito tira a família inteira. O `recomendar-produtos` (v50, sessão [NOTA]) ainda tem o `casa.ts` sem isso; entra na próxima publicação dele. Volta: republicar o backup da v43 (`~/Developer/niks-ai-backups/2026-12-09_lote_reacao`).
 - `montar-rotina-com-produtos` (v37), `approve-coach-protocol-change` (v38) e `niks-chat` (v79), publicadas em 09/dez/2026: a versão anterior do ar mais só o diff do gravador único (PR #11). O resto da diferença acima continua de fora ([em-aberto.md](em-aberto.md#técnico)).
 - `niks-chat` v80 (09/dez/2026, ~23:20 UTC) = v79 do ar + só o aviso de proposta substituída (`proposta.ts`: `resumirProposta` e `substituiu` no resultado; `index.ts`: o aviso no fim da resposta). Checagem de login como na v79; conferido depois: OPTIONS 200, sem login 401, pacote no ar igual ao publicado. Backup da v79: `~/Developer/niks-ai-backups/2026-12-09_chat_substituida/ar`.
+- `niks-chat` v82 (10/dez/2026, ~00:30 UTC) = v81 do ar (mesmo conteúdo da v80) + só o aviso de falha do gpt (`roteador.ts`: try/catch na chamada ao gpt-5.4-mini; `index.ts`: passa o idioma). Se o gpt falhar, a usuária recebe "Estou com instabilidade agora. Tenta de novo em alguns minutos?" (em inglês: "I'm having some trouble right now. Could you try again in a few minutes?"), a falha vira linha em `ia_custos` com custo 0 e `fallback_motivo` com `gpt_falhou`, e falta de crédito chama `alertar_ia` na hora. Antes, a falha virava erro 500 sem resposta e sem registro. Checagem de login desligada como na v81; conferido depois: OPTIONS 200, sem login 401, pacote no ar igual ao publicado, chat respondendo. Backup da v81: `~/Developer/niks-ai-backups/2026-12-10_chat_aviso_gpt`.
+- `vigia-ia` v1 (10/dez/2026, ~00:00 UTC), função nova: só o pg_cron chama (job `vigia-ia`, a cada 5 min), com o header `x-admin-secret` (`VIGIA_IA_SECRET`, também no Vault como `vigia_ia_secret`: troque nos dois). Faz uma chamada mínima ao gpt-5.4-mini (custo em `ia_custos`, parte `interno`, ~US$ 0,02/dia); sem crédito/cota ou chave recusada → `alertar_ia('openai', …)`; respondeu → `alertar_ia_voltou('openai')`.
+- Produto repetido no período (10/dez/2026, 00:28–00:29 UTC): `montar-rotina-com-produtos` v48, `recomendar-produtos` v53 e `generate-protocol` v73, cada uma = a versão do ar (v47, v52, v72, que eram a v45, a v50 e a v70 republicadas sem mudança) + só o diff do `_shared/motor` (PR `fix/produto-repetido`): `produtos.ts` nas três (o demaquilante pede óleo, bálsamo ou micelar antes do gel; o mesmo produto não vai para dois passos de nomes diferentes do mesmo período; o produto de um passo que se repete de manhã e à noite fica reservado para ele), `casa.ts` na `montar` e na `recomendar` (a mesma trava na decisão com a estante) e `estabilidade.ts` só na `recomendar` (o produto anterior não volta se estava repetido no período ou se outro passo do período já o usa). Na `generate-protocol` nenhuma das funções alteradas é chamada: o resultado dela não muda. Checagem de login como estava (desligada na `montar` e na `recomendar`, ligada na `generate-protocol`); conferido depois: OPTIONS 200, sem login 401, pacote no ar igual ao publicado. Simulação antes (219 contas, código do ar × novo, estante e caminho antigo, com e sem recomendação anterior; `scripts/simular/recomendacao.ts`): repetidos de 12–15 para 0, nenhum produto dela saiu, nenhum passo vazio a mais, só demaquilante, removedor e gel mudaram. Backup das três: `~/Developer/niks-ai-backups/2026-12-10_motor_repetido`.
+- Versão a mais idêntica: várias publicações de 09–10/dez (pela CLI, `--use-api`) deixaram uma ou duas versões a mais com o mesmo código, gravadas segundos antes de o script terminar (ex.: `niks-chat` v82 → v83, `recortar-produto` v31 → v33, `vigia-ia` v1 → v2). Causa: a própria CLI, num único deploy (os scripts chamavam o deploy uma vez). O número no ar pode ficar acima do anotado sem mudança de código; confira pelo conteúdo baixado. `scripts/publicar-funcao.sh` espera a versão parar de mudar e avisa o pulo.
 - Todas as que levam `_shared/motor`: sem os termos em inglês.
 
 Publicar uma dessas leva junto tudo o que o repo tem a mais nela. Confira o diff da pasta baixada antes.
@@ -230,15 +236,17 @@ Listas por conta: `contas_teste` (1), `contas_scan_ilimitado` (1), `convidada_te
 | `denuncias-prazo` | minuto 7 de cada hora |
 | `grupos-resumo-diario` | 01:00 |
 | `apple-reembolso-pendentes` | a cada 15 min |
+| `vigia-ia` | a cada 5 min |
 
 Os antigos `morning-routine` e `night-routine` não existem mais; os lembretes são locais.
 
 ## Banco e Storage
 
-- 116 migrations aplicadas, até a `20261231280000` (exclusão de conta, 09/dez/2026; a `20261231270000` é a da régua da nota e a `20261231260000` a da etapa 4, `rotina_regenerar_estante`; as de 180000 a 240000 vieram de outros branches). Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) foi aplicada à mão em 08/dez e registrada com `migration repair` em 09/dez.
+- 117 migrations aplicadas, até a `20261231290000` (alerta de IA sem crédito, 10/dez/2026; a `20261231280000` é a da exclusão de conta; a `20261231270000` é a da régua da nota e a `20261231260000` a da etapa 4, `rotina_regenerar_estante`; as de 180000 a 240000 vieram de outros branches). Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) foi aplicada à mão em 08/dez e registrada com `migration repair` em 09/dez.
 - `20261231180000` (salicilato de filtro solar não conta como salicílico em `texto_contraindicado`) e `20261231190000` (origem `seguranca` em `rotina_versoes`): aplicadas e registradas em 09/dez/2026 (PR #12).
 - `20261231230000` (fila e reserva da busca: `reservar_busca` com a regra de 1 h, `liberar_busca`, `reserva_busca_liberada`, `teto_reserva_usd_dia`, linha `ingredientes-busca` e 282 linhas presas de volta à fila): aplicada e registrada em 09/dez/2026.
 - `20261231210000` (colunas `produto_chave`, `perfil_hash`, `cache_de` e índice `product_scans_cache_idx` em `product_scans`) e `20261231220000` (linha `analisar-produto-identificar` em `ia_modelos_config`): aplicadas e registradas em 09/dez/2026.
+- `20261231290000` (alerta de IA sem crédito): aplicada e registrada em 10/dez/2026 ~00:00 UTC. Cria `alertas_ia_destinos` (contas da equipe que recebem o push; hoje 2), `alertas_ia_enviados` (trava de 2 h por provedor/conta), `alertar_ia`, `alertar_ia_voltou`, `alertar_ia_push` (só service_role) e o gatilho `anthropic_conta_sem_credito_alerta` em `anthropic_contas`. Cada aviso grava em `erros_app` (plataforma `servidor`, tela `ia`, nome `ia_sem_credito`) e manda push "NIKS: IA sem crédito"; a volta manda "NIKS: IA voltou". Pôr outra conta: `insert into alertas_ia_destinos (user_id) values (…)`. Teste em 10/dez: push entregue em um dos dois aparelhos; o outro token está recusado pela Apple (BadDeviceToken).
 - `20261231280000` (exclusão de conta: gatilho `users_apagada_limpa_logs` e índice `ia_custos_user_id_idx`): aplicada e registrada em 09/dez/2026 ~23:00 UTC. Volta: `~/Developer/niks-ai-backups/2026-12-09_exclusao_logs/volta.sql`.
 - `20261231270000` (tabela `nota_regua_config`, régua da nota, criada a 0%): aplicada e registrada em 09/dez/2026 21:23 UTC. A `20261231260000` é da etapa 4 (`rotina_regenerar_estante`).
 - RLS ligada em todas as tabelas de `public`.
@@ -256,4 +264,4 @@ Hoje o suporte é só por e-mail. O plano é um chat no app para a usuária fala
 
 ## Segredos (só nomes)
 
-OpenAI, Anthropic (3), Gemini, Replicate (`REPLICATE_API_TOKEN` é o usado; `REPLICATE_API_KEY` e `FAL_API_KEY` sobraram), Apple IAP, Superwall, RevenueCat, JWT próprio, e um por rotina de cron (`CLEANUP_SECRET`, `ORPHAN_CLEANUP_SECRET`, `SEND_NOTIFICATIONS_SECRET`, `CATALOG_CUTOUT_SECRET`, `SUPORTE_EQUIPE_SECRET`, `APPLE_NOTIF_ADMIN_SECRET`). `CATALOG_CUTOUT_SECRET` também está no Vault: troque nos dois. Existe um segredo chamado `NIKS 2` de uso desconhecido; fica por enquanto, não apagar.
+OpenAI, Anthropic (3), Gemini, Replicate (`REPLICATE_API_TOKEN` é o usado; `REPLICATE_API_KEY` e `FAL_API_KEY` sobraram), Apple IAP, Superwall, RevenueCat, JWT próprio, e um por rotina de cron (`CLEANUP_SECRET`, `ORPHAN_CLEANUP_SECRET`, `SEND_NOTIFICATIONS_SECRET`, `CATALOG_CUTOUT_SECRET`, `SUPORTE_EQUIPE_SECRET`, `APPLE_NOTIF_ADMIN_SECRET`, `VIGIA_IA_SECRET`). `CATALOG_CUTOUT_SECRET` também está no Vault: troque nos dois. Existe um segredo chamado `NIKS 2` de uso desconhecido; fica por enquanto, não apagar.

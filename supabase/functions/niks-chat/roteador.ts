@@ -1,4 +1,4 @@
-import { geminiModel, type ChamadaFerramenta, type Uso } from './model.ts'
+import { geminiModel, USO_ZERO, type ChamadaFerramenta, type Uso } from './model.ts'
 import { ClaudeModel, type ConfigClaude, type Consultas, type RegistroFerramenta } from './claude.ts'
 import { custoUsd, MODELO_OPENAI } from '../_shared/ia-custos.ts'
 import { contasDisponiveis, marcarProblema, problemaDaConta } from '../_shared/anthropic-contas.ts'
@@ -74,6 +74,18 @@ type Chamada = {
   rodadas?: Promise<number>
 }
 
+// Aviso quando nenhum modelo responde (texto aprovado pelo Felipe em 10/dez/2026).
+export const AVISO_FALHA = 'Estou com instabilidade agora. Tenta de novo em alguns minutos?'
+export const AVISO_FALHA_EN = "I'm having some trouble right now. Could you try again in a few minutes?"
+
+function respostaFixa(texto: string): { stream: ReadableStream<Uint8Array>; ferramentas: Promise<ChamadaFerramenta[]> } {
+  const bytes = new TextEncoder().encode(texto)
+  return {
+    stream: new ReadableStream<Uint8Array>({ start(c) { c.enqueue(bytes); c.close() } }),
+    ferramentas: Promise.resolve([]),
+  }
+}
+
 export async function responder(args: {
   supabase: Supabase
   userId: string
@@ -83,6 +95,8 @@ export async function responder(args: {
   tools: unknown[]
   // Consultas do agente (só o Claude usa; a reserva gpt-5.4-mini segue no modo de antes).
   consultas?: Consultas
+  /** Idioma da resposta (só para o aviso de falha do gpt). */
+  en?: boolean
 }): Promise<{
   stream: ReadableStream<Uint8Array>
   ferramentas: Promise<ChamadaFerramenta[]>
@@ -159,12 +173,31 @@ export async function responder(args: {
 
   if (!escolhido) {
     const inicio = Date.now()
-    const o = await geminiModel.stream(systemPrompt, contextPack, images, tools)
-    chamadas.push({
-      provedor: 'openai', modelo: MODELO_OPENAI, esforco: null, conta: null, uso: o.uso, inicio,
-      primeiroTextoMs: null, fim: o.uso.then(() => Date.now()), motivo,
-    })
-    escolhido = o
+    try {
+      const o = await geminiModel.stream(systemPrompt, contextPack, images, tools)
+      chamadas.push({
+        provedor: 'openai', modelo: MODELO_OPENAI, esforco: null, conta: null, uso: o.uso, inicio,
+        primeiroTextoMs: null, fim: o.uso.then(() => Date.now()), motivo,
+      })
+      escolhido = o
+    } catch (e) {
+      // Depois do gpt não há outra reserva (10/dez/2026; em 07/dez a OpenAI caiu com a
+      // Anthropic já sem crédito e o chat respondia 500 sem registro). Agora: a usuária recebe
+      // um aviso, a falha vira linha em ia_custos (custo 0, motivo 'gpt_falhou') e, se for
+      // falta de crédito, o alerta da equipe sai na hora (migration 20261231290000).
+      const erro = String((e as Error)?.message ?? e).slice(0, 300)
+      console.error('niks-chat/roteador: gpt-5.4-mini falhou, respondendo com aviso —', erro)
+      chamadas.push({
+        provedor: 'openai', modelo: MODELO_OPENAI, esforco: null, conta: null, uso: Promise.resolve({ ...USO_ZERO }),
+        inicio, primeiroTextoMs: null, fim: Promise.resolve(Date.now()),
+        motivo: `${motivo ? `${motivo}; ` : ''}gpt_falhou: ${erro}`.slice(0, 500),
+      })
+      if (/insufficient_quota|exceeded your current quota|billing|error 401|error 402/i.test(erro)) {
+        supabase.rpc('alertar_ia', { p_provedor: 'openai', p_detalhe: `niks-chat: ${erro}` })
+          .then(({ error }: { error: unknown }) => { if (error) console.error('niks-chat/roteador: alertar_ia', error) })
+      }
+      escolhido = respostaFixa(args.en ? AVISO_FALHA_EN : AVISO_FALHA)
+    }
   }
 
   const registrarCusto = async () => {

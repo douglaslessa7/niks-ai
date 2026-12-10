@@ -86,9 +86,11 @@ Tudo atrás de `Platform.OS === 'android'`. Teclado com `keyboardDidShow/Hide`, 
 
 ## Operação e scripts
 
+- `supabase functions deploy --use-api` (CLI v2.115) às vezes grava 1 ou 2 versões a mais com o mesmo código num único deploy, e a lista lida segundos depois ainda mostra a versão anterior a elas. Em 09–10/dez/2026, 6 de ~20 publicações (ex.: `niks-chat` v82 → v83, `recortar-produto` v31 → v33, `identificar-produto-casa` v4 → v6); os scripts chamavam o deploy uma vez só, sem nova tentativa, e cortavam a saída da CLI para as 2 últimas linhas. Use `scripts/publicar-funcao.sh`: guarda a saída inteira, só anota a versão quando ela para de mudar e avisa o pulo. Confira a versão pelo código baixado, não só pelo número.
 - `supabase db query` pode devolver um JSON de erro da API (502 do Cloudflare) em vez das linhas. Script que age sozinho (vigia, rollback) tem de exigir a chave esperada na resposta e tratar o resto como leitura que falhou; senão o erro vira disparo (09/dez/2026: a lista do gravador único foi esvaziada por isso).
 
 ## Servidor e IA
+- Arquivo temporário com nome fixo no Storage (`<scan>_tmp.png`) quebra quando duas execuções rodam no mesmo item: a primeira a terminar apaga o arquivo da outra, e a que perde grava "falhou" por cima do "ok". Caso real: o recorte do scan (`analisar-produto`, em segundo plano) e o pedido do app (`recortar-produto`, ao pôr o produto na estante) no mesmo scan; ~0,5% dos scans e 211 marcados `falhou` com o recorte pronto no bucket (09/dez/2026). Use nome único por execução e grave a falha só se o estado ainda não for de sucesso.
 
 - Busca de ingredientes: linha que fica em "buscando" quando a IA falha nunca era buscada de novo, porque o scan e o lote só buscam produto sem linha e `reservar_busca` só repetia "não encontrado". Sem a Anthropic (07 a 09/dez/2026) foram 290 linhas presas, e as tentativas sem IA ainda comiam o teto do dia.
 - A conferência do scan só via os ativos que a IA escreveu em `ativos_detectados`, nunca a lista: salicílico ou retinoide em baixa concentração passava para gestante quando a IA não o listava. Desde a v59 a lista conferida entra nos bloqueios. Ao ler uma lista, ácido lático/glicólico no fim (depois do conservante ou espessante) é ajuste de pH, não esfoliante; e kójico dipalmitato é derivado, não o ácido kójico.

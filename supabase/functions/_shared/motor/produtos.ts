@@ -99,7 +99,10 @@ export function categoriasDoPasso(p: Passo, tipo: TipoPasso, ativo: AtivoId | nu
   const t = norm(`${p.name} ${p.ingredient}`)
   switch (tipo) {
     case 'protetor': return ['protetor_solar']
-    case 'limpeza': return /oleo|balm|balsamo|oil/.test(t) ? ['limpeza_oleosa'] : ['limpeza']
+    // Demaquilante (10/dez/2026): pede o demaquilante (óleo, bálsamo, micelar) antes do gel; antes
+    // caía em 'limpeza' e recebia o mesmo gel do passo de limpeza da noite.
+    case 'limpeza': return /oleo|balm|balsamo|oil/.test(t) ? ['limpeza_oleosa']
+      : /demaquil|removedor|makeup remover|micelar|micellar/.test(t) ? ['limpeza_oleosa', 'limpeza'] : ['limpeza']
     case 'tonico': return ['tonico']
     case 'olhos': return ['olhos']
     case 'hidratante': return /oclusivo|vaselina|esqualano/.test(t) ? ['oclusivo', 'hidratante'] : ['hidratante']
@@ -192,7 +195,7 @@ export function candidatos(passo: Passo, ativo: AtivoId | null, catalogo: Produt
     ordem = [...ordem.filter(suave), ...ordem.filter((p) => !suave(p))]
   }
   // Água micelar não é o sabonete da rotina: só vai primeiro se o passo pedir micelar.
-  if (tipo === 'limpeza' && !/micelar/.test(norm(`${passo.name} ${passo.ingredient}`))) {
+  if (tipo === 'limpeza' && !/micelar|demaquil|removedor/.test(norm(`${passo.name} ${passo.ingredient}`))) {
     const micelar = (p: ProdutoCatalogo) => /micelar|micellar/.test(norm(p.nome))
     ordem = [...ordem.filter((p) => !micelar(p)), ...ordem.filter(micelar)]
   }
@@ -294,14 +297,25 @@ export function escolherProdutos(
   const escolhas: Escolha[] = []
   const usadosCasa = new Map<string, string>()      // colecaoId → nome do passo
   const usadosTratamento = new Map<string, string>() // produto do catálogo → passo de tratamento que o usa
+  const usadosNoPeriodo = new Map<string, string>()  // `periodo|produto` → passo que já o usa (10/dez/2026)
   const casaPorAtivo = new Map<AtivoId, ItemCasa>()  // nunca dois de casa do mesmo ativo
   const porNome = new Map<string, Escolha>()
   const avisos: string[] = []
+  // Nomes de passo de cada período: o mesmo passo de manhã e de noite repete o produto da manhã,
+  // então esse produto fica reservado para ele no outro período (10/dez/2026).
+  const nomesNoPeriodo = new Map<string, Set<string>>()
+  for (const x of passos) {
+    if (!nomesNoPeriodo.has(x.periodo)) nomesNoPeriodo.set(x.periodo, new Set())
+    nomesNoPeriodo.get(x.periodo)!.add(norm(x.passo.name))
+  }
 
   for (const { passo, periodo, ativo } of passos) {
     const chave = norm(passo.name)
     const igual = porNome.get(chave)
-    if (igual) { escolhas.push({ ...igual, passo, periodo }); continue }
+    if (igual) {
+      if (igual.principal) usadosNoPeriodo.set(`${periodo}|${igual.principal.id}`, chave)
+      escolhas.push({ ...igual, passo, periodo }); continue
+    }
 
     const deCasa = casa.find((c) =>
       !usadosCasa.has(c.colecaoId) && casaServe(c, passo, ativo, f) &&
@@ -313,6 +327,11 @@ export function escolherProdutos(
       const livres = lista.filter((p) => !usadosTratamento.has(p.id) || usadosTratamento.get(p.id) === chave)
       lista = livres
     }
+    // Nem dois passos diferentes do MESMO período com o mesmo produto (ex.: demaquilante e gel de
+    // limpeza com o mesmo gel, 10/dez/2026).
+    lista = lista.filter((p) => { const u = usadosNoPeriodo.get(`${periodo}|${p.id}`); return !u || u === chave })
+    lista = lista.filter((p) => !escolhas.some((e) => e.periodo !== periodo && e.principal?.id === p.id &&
+      norm(e.passo.name) !== chave && !!nomesNoPeriodo.get(periodo)?.has(norm(e.passo.name))))
     let principal: ProdutoCatalogo | null = null
     let fora = false
     if (deCasa) {
@@ -321,6 +340,7 @@ export function escolherProdutos(
     } else {
       principal = lista[0] ?? null
       if (principal && ehTrat) usadosTratamento.set(principal.id, chave)
+      if (principal) usadosNoPeriodo.set(`${periodo}|${principal.id}`, chave)
       fora = !!principal && f.orcamento != null && (principal.faixa_preco ?? 1) > f.orcamento
       if (fora) avisos.push(idioma === 'en' ? avisoOrcamentoEn(passo.name) : `Não achamos um produto para "${passo.name}" dentro do seu orçamento; escolhemos o mais em conta que serve para a sua pele.`)
     }

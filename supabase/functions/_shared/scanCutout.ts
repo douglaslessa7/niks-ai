@@ -191,8 +191,9 @@ export async function ensureScanCutout(supabase: any, scanId: string, opts: Opts
 
     const img = trimAndFit(await Image.decode(await removeBackground(signed.signedUrl, token, scan.user_id ?? null)))
 
-    // PNG temporário (mesma pasta da usuária) → o Storage converte para WebP.
-    const tmp = `${scan.user_id}/${scanId}_tmp.png`
+    // PNG temporário (mesma pasta da usuária) → o Storage converte para WebP. Nome único por
+    // execução: o recorte do scan e o pedido do app no mesmo scan apagavam o tmp um do outro.
+    const tmp = `${scan.user_id}/${scanId}_tmp_${crypto.randomUUID().slice(0, 8)}.png`
     const up = await supabase.storage.from(BUCKET).upload(tmp, await img.encode(1), { contentType: 'image/png', upsert: true })
     if (up.error) throw new Error(`upload temporário: ${up.error.message}`)
     // URL assinada JÁ com a conversão (independe do formato da chave de serviço).
@@ -221,7 +222,11 @@ export async function ensureScanCutout(supabase: any, scanId: string, opts: Opts
     const msg = String((e as Error)?.message ?? e).slice(0, 300)
     console.error('scanCutout:', scanId, msg)
     if (msg === 'predição 402') await avisarFaltaCredito(supabase, scanId)
-    await done({ recorte_status: 'falhou', recorte_erro: msg })
+    // Não rebaixa um recorte que outra chamada já deixou 'ok'.
+    const { data: upd } = await supabase.from('product_scans')
+      .update({ recorte_status: 'falhou', recorte_erro: msg, recorte_em: new Date().toISOString() })
+      .eq('id', scanId).or('recorte_status.is.null,recorte_status.neq.ok').select('id')
+    if (!upd?.length) return { status: 'ok' } // outra chamada já recortou
     return { status: 'falhou', erro: msg }
   }
 }
