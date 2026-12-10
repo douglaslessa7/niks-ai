@@ -1,0 +1,152 @@
+{
+  "appPolicies": {
+    "eula": "",
+    "policies": [
+      {
+        "locale": "en_US",
+        "policyText": "",
+        "policyURL": ""
+      }
+    ]
+  },
+  "identifier": "5E1A2B3C",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_applicationInternalID": "",
+    "_askToBuyEnabled": false,
+    "_billingGracePeriodEnabled": false,
+    "_billingIssuesEnabled": false,
+    "_developerTeamID": "",
+    "_disableDialogs": false,
+    "_failTransactionsEnabled": false,
+    "_locale": "pt_BR",
+    "_renewalBillingIssuesEnabled": false,
+    "_storefront": "BRA",
+    "_storeKitErrors": [],
+    "_timeRate": 0
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21000001",
+      "localizations": [],
+      "name": "NIKS Premium",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "149.90",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6700000001",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Anual 149,90",
+              "displayName": "Anual 149,90",
+              "locale": "pt_BR"
+            }
+          ],
+          "productID": "br.com.niksai.app.anual.149",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Anual 149,90",
+          "subscriptionGroupID": "21000001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "59.90",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "6700000002",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Mensal 59,90",
+              "displayName": "Mensal 59,90",
+              "locale": "pt_BR"
+            }
+          ],
+          "productID": "br.com.niksai.app.mensal.v2",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Mensal 59,90",
+          "subscriptionGroupID": "21000001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "129.90",
+          "familyShareable": false,
+          "groupNumber": 3,
+          "internalID": "6700000003",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Anual 129,90",
+              "displayName": "Anual 129,90",
+              "locale": "pt_BR"
+            }
+          ],
+          "productID": "com.niksai.anual129",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Anual 129,90",
+          "subscriptionGroupID": "21000001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "99.90",
+          "familyShareable": false,
+          "groupNumber": 4,
+          "internalID": "6700000004",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Anual 99,90",
+              "displayName": "Anual 99,90",
+              "locale": "pt_BR"
+            }
+          ],
+          "productID": "br.com.niksai.app.anual.99",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Anual 99,90",
+          "subscriptionGroupID": "21000001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "39.90",
+          "familyShareable": false,
+          "groupNumber": 5,
+          "internalID": "6700000005",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Mensal 39,90",
+              "displayName": "Mensal 39,90",
+              "locale": "pt_BR"
+            }
+          ],
+          "productID": "br.com.niksai.app.mensal.39",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Mensal 39,90",
+          "subscriptionGroupID": "21000001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}
