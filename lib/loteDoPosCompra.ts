@@ -52,8 +52,11 @@ let refazendo: string | null = null;
  * recomendação nova (`regenerate`), agora com a estante dela. Só para o lote guardado aqui e
  * uma vez por lote. Nunca lança e não segura nada (roda em segundo plano).
  */
-export async function refazerRecomendacaoDoLote(lote: { id: string; status: string } | null): Promise<void> {
+export async function refazerRecomendacaoDoLote(lote: { id: string; status: string; rotina_status?: string | null } | null): Promise<void> {
   if (!lote || lote.status !== 'pronto' || refazendo === lote.id) return;
+  // Proposta (ela decide), recusada ou vazia (nenhum produto entrou): a estante e a rotina não
+  // mudaram pelo lote, ou a decisão é dela. Não refaz.
+  if (lote.rotina_status && lote.rotina_status !== 'aplicada' && lote.rotina_status !== 'igual') return;
   const guardado = await lerLoteDoPosCompra();
   if (!guardado || guardado.loteId !== lote.id || guardado.recomendacaoRefeita) return;
   refazendo = lote.id;
@@ -63,7 +66,7 @@ export async function refazerRecomendacaoDoLote(lote: { id: string; status: stri
     const { error } = await supabase.functions.invoke('recomendar-produtos', { body: { regenerate: true, idioma } });
     if (error) throw error;
     invalidateCache(`minharotina:${guardado.userId}`);
-    invalidateCache(`recomendacoes:${guardado.userId}`);
+    invalidateCache(`produtos:recomendacao:${guardado.userId}`); // lib/produtosTela.ts
   } catch (e) {
     console.warn('[loteDoPosCompra] recomendação não refeita:', e);
   } finally {

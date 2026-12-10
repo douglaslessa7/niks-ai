@@ -40,6 +40,8 @@ pc-boas-vindas → pc-criar-rotina → (pc-camera) → pc-gerando → pc-rotina-
 - Produtos de casa: cada foto é identificada na hora; +20 pontos por produto reconhecido e único, até 7. A fila de envio vale 7 dias.
 - Retomada: volta à tela em que parou. A ex-convidada nunca retoma. Limite real em [em-aberto.md](em-aberto.md).
 - Lembrete local 10 minutos depois, só sem conta e com permissão já dada.
+- Primeira rotina = resultado do lote (branch `rotina-guiada`, 1.69): quem mandou fotos espera o lote na `loading-rotina` por até 45 s, com "Encaixando seus {{n}} produtos na sua rotina…", e cai no `lote-resultado` em modo primeira rotina (`?primeira=1`): título "Montei sua rotina com {{usados}} dos seus {{total}} produtos", sem "Usar a nova / Manter a atual", "Continuar" e o X levam à Home. Nenhum produto reconhecido: "Não consegui reconhecer seus produtos pelas fotos." e "Montei sua rotina com sugestões. Escaneie um produto quando quiser e eu troco." Passou de 45 s ou o lote deu erro: Home como antes (aviso do topo e push). Lote pronto do pós-compra (aplicado ou igual): a recomendação de produtos é refeita uma vez com `regenerate` (`lib/loteDoPosCompra.ts`), porque a primeira foi feita com a estante vazia.
+- "Não tenho produtos agora" (branch `rotina-guiada`): na 1ª abertura da Rotina, no lugar do tutorial, desce o aviso "Montei com sugestões do catálogo. / Tem produtos em casa? Escaneie e eu reorganizo sua rotina com eles." com "Escanear" (abre o lote e grava a intro como `escanear`); deslizar para cima dispensa e grava `depois`. Marca no aparelho, por conta (`lib/avisoSemFotos.ts`). Textos do pedido de 10/dez; o rótulo "Escanear" do botão: CONFIRMAR COM FELIPE.
 
 ## Convidada e grupos por código
 
@@ -76,6 +78,14 @@ Com o gravador único ([servidor](servidor-e-funcoes.md#gravador-único-da-minha
 - A fila do pós-compra manda a data das fotos. Se a rotina dela mudou depois disso, também vira proposta.
 - Sem rotina ainda, aplica direto.
 - A tela do lote lista só os produtos fotografados. Os da estante entram na Minha rotina sem aparecer ali.
+
+Fluxo guiado na Rotina (branch `rotina-guiada`, 1.69):
+
+- Produto do catálogo num passo sai como `quero_comprar` (antes `tenho`) e o card mostra a tag "Sugestão · você ainda não tem" (cor da "Quero comprar"). Produto da estante marcado "Quero comprar" continua com "Quero comprar".
+- Folha de troca de produto: Da sua estante → Seus escaneados → recomendados do tipo do passo → Recomendados pra você.
+- Tutorial, tela 1: "Sua rotina está montada" / "Cada passo já tem um produto escolhido pra sua pele. Quer trocar algum? É só tocar."
+- Passo sem produto (card e guia passo a passo): "Ver sugestões", no lugar de "Escolher produto".
+- Sem o subtítulo "3 de 4 passos da manhã" no desafio 3: ninguém vê texto de "falta escolher".
 
 **Produtos.** Estante (tenho, quero, acabou), recomendados por passo, escaneados, faixa de preço por marca e aviso de troca de produto.
 
@@ -115,6 +125,7 @@ Valores de `cartas_config`, lidos em produção. Mudam sem deploy.
 | 4 desafios | 20, 20, 30, 30 |
 | Boas-vindas | 100 + 20 por produto, até 7 |
 
+- Desafios: 1 escanear um produto, 2 colocar na estante, 3 "Fazer sua primeira rotina", 4 fazer o skincare. No branch `rotina-guiada` o app considera o 3 feito quando ela conclui a rotina de um período (marcou todos os passos), o mesmo dado do 4 (`rotinas_concluidas`). O servidor ainda calcula e paga o 3 pela regra antiga (todos os passos de um período com produto) até a migration da regra nova ter OK. Guia do 3: aba Rotina → "Marque cada passo conforme for fazendo. Marcou todos, sua primeira rotina está feita." → "Pronto! Você fez sua primeira rotina."
 - Raridade multiplica por 3 (marcos de 7, 14 e 30 dias, campeã, dia 7 e 10% de sorte). Pontos em dobro multiplica por 2 por 2 dias.
 - No modo pontos (o app manda `regras: 3`) só existem cartas de poder: proteção de sequência e pontos em dobro.
 - O dia vira às 04:00 (Brasília).

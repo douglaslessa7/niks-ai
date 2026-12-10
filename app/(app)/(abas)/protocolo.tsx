@@ -58,6 +58,8 @@ import StepIcon from '../../../components/rotina/StepIcon';
 import RotinaIdealSheet from '../../../components/rotina/RotinaIdealSheet';
 import RotinaTutorial, { type EscolhaIntro } from '../../../components/rotina/RotinaTutorial';
 import MontandoComProdutos from '../../../components/rotina/MontandoComProdutos';
+import AvisoSemFotos from '../../../components/rotina/AvisoSemFotos';
+import { avisoSemFotosPendente, avisoSemFotosVisto } from '../../../lib/avisoSemFotos';
 import { tentarEnviarFila, useFilaCasa } from '../../../lib/filaProdutosCasa';
 import { TagStatusProduto } from '../../../components/rotina/TagStatusProduto';
 import { tipoDoPasso, focoDoPeriodo, ROTULO_TIPO } from '../../../lib/tipoPasso';
@@ -869,9 +871,27 @@ export default function Protocolo() {
     if (montandoAntes.current && !montandoCasa) { void refreshIntro(); void refreshLote(); }
     montandoAntes.current = montandoCasa;
   }, [montandoCasa]);
+  // Sem fotos no pós-compra ("Não tenho produtos agora", lib/avisoSemFotos.ts): na 1ª abertura, o
+  // aviso "Montei com sugestões do catálogo" fica NO LUGAR do tutorial (que faria a mesma
+  // pergunta). "Escanear" grava a intro como 'escanear' e abre o lote; dispensar grava 'depois'.
+  // null = ainda lendo (o tutorial espera, para não piscar).
+  const [semFotos, setSemFotos] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    let vivo = true;
+    void avisoSemFotosPendente(userId).then((v) => { if (vivo) setSemFotos(v); });
+    return () => { vivo = false; };
+  }, [userId]);
   const introConhecido = introEscolhida !== null || introState !== 'loading';
-  const tutorialVisivel = introEscolhida === null && introDb != null && introDb.status === null
+  const avisoSemFotosVisivel = semFotos === true && introEscolhida === null && introDb != null && introDb.status === null
     && !editando && !guia && !montandoCasa;
+  const tutorialVisivel = introEscolhida === null && introDb != null && introDb.status === null
+    && !editando && !guia && !montandoCasa && semFotos === false;
+  useEffect(() => {
+    if (!avisoSemFotosVisivel || !userId) return;
+    trackFora('aviso_sem_fotos_visto', {});
+    void avisoSemFotosVisto(userId);
+  }, [avisoSemFotosVisivel, userId]);
   const [introVenceu, setIntroVenceu] = useState(false);
   useEffect(() => {
     if (introConhecido) return;
@@ -1865,6 +1885,12 @@ export default function Protocolo() {
       {cobrirRotina && <View style={[StyleSheet.absoluteFill, { backgroundColor: '#FBEEF3' }]} />}
       {tutorialVisivel && <RotinaTutorial onEscolha={escolherIntro} />}
       {montandoCasa && <MontandoComProdutos miniaturas={filaCasa.miniaturas} topo={insets.top} />}
+      {avisoSemFotosVisivel && (
+        <AvisoSemFotos
+          onEscanear={() => { trackFora('aviso_sem_fotos_tocado', {}); setSemFotos(false); void escolherIntro('escanear'); }}
+          onDispensar={() => { setSemFotos(false); void escolherIntro('depois'); }}
+        />
+      )}
       <RotinaIdealSheet
         aberta={idealAberta}
         periodoInicial={period}

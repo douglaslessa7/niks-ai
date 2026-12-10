@@ -19,6 +19,7 @@ import { idioma } from './i18n';
 import { getScanCutouts } from './scanCutouts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { trackFora } from './mixpanel/MixpanelProvider';
+import { refazerRecomendacaoDoLote } from './loteDoPosCompra';
 
 // Mixpanel: `lote_concluido` / `lote_erro` uma vez por lote, quando o app vê o fim (na tela
 // "Montando…" ou no aviso dentro do app). Ids já medidos ficam no aparelho. Só lotes que
@@ -118,6 +119,8 @@ export async function loteDeHoje(userId: string): Promise<Lote | null> {
 export async function buscarLote(id: string): Promise<Lote | null> {
   const { data } = await supabase.from('rotina_lotes').select(CAMPOS).eq('id', id).maybeSingle();
   void medirFimDoLote((data as Lote | null) ?? null);
+  // Lote do pós-compra que terminou: a recomendação é refeita com a estante (uma vez).
+  void refazerRecomendacaoDoLote((data as Lote | null) ?? null);
   return (data as Lote | null) ?? null;
 }
 
@@ -131,6 +134,7 @@ export async function lotePendente(userId: string): Promise<Lote | null> {
     .eq('user_id', userId).is('visto_em', null)
     .order('criado_em', { ascending: false }).limit(1).maybeSingle();
   void medirFimDoLote((data as Lote | null) ?? null);
+  void refazerRecomendacaoDoLote((data as Lote | null) ?? null);
   return (data as Lote | null) ?? null;
 }
 

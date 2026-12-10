@@ -9,6 +9,12 @@
 //     (o servidor não diz a posição);
 //   · "Ficaram de fora": motivo, selo "Não indicado pra você" / "Não identificado" e o
 //     aviso de precisão baixa de quem foi sem rótulo.
+// MODO "PRIMEIRA ROTINA" (`?primeira=1`, fluxo guiado de 10/dez/2026): vem da tela de espera do
+// pós-compra (`(onboarding)/loading-rotina`), que esperou o lote das fotos dela. Título "Montei sua
+// rotina com X dos seus Y produtos", sem "Usar a nova / Manter a atual", e o botão final (e o X)
+// levam para a Home. Nenhum produto reconhecido: "Não consegui reconhecer seus produtos pelas
+// fotos." + "Montei sua rotina com sugestões. Escaneie um produto quando quiser e eu troco."
+// Evento `primeira_rotina_lote_vista` { usados, total, esperou_s }.
 // "Ir para minha rotina" (e o X) levam para a Rotina. Nenhum produto serviu → a rotina
 // atual dela não muda (o servidor não aplica rotina vazia) e a tela diz isso. Abrir
 // marca o lote como visto (some o aviso).
@@ -29,6 +35,7 @@ import { buscarLote, fotosDoLote, marcarVisto, recusarProposta, usarProposta, ty
 import VoltarPelaBorda from '../../components/VoltarPelaBorda';
 import { getCutoutsByProductId } from '../../lib/productCutouts';
 import { t } from '../../lib/i18n';
+import { trackFora } from '../../lib/mixpanel/MixpanelProvider';
 
 const INK = '#121212';
 const PINK = '#FF5EA8';
@@ -62,7 +69,8 @@ function nomeProduto(p?: ProdutoResultado | null): string {
 
 export default function LoteResultado() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, primeira: primeiraParam, esperou } = useLocalSearchParams<{ id: string; primeira?: string; esperou?: string }>();
+  const primeira = primeiraParam === '1';
   const [lote, setLote] = useState<Lote | null>(null);
   const [fotos, setFotos] = useState<Record<number, string>>({});
   // Recortes sem fundo dos produtos do catálogo sugeridos (só o recorte: regra do catálogo).
@@ -161,12 +169,22 @@ export default function LoteResultado() {
     return out;
   }, [r, porIndice]);
 
-  const sair = () => router.replace('/(app)/protocolo' as any);
+  const sair = () => router.replace((primeira ? '/(app)/home' : '/(app)/protocolo') as any);
+  // Nenhum produto reconhecido pelas fotos (a rotina ficou com as sugestões do catálogo).
+  const nenhumReconhecido = !!r && !(r.produtos ?? []).some((p) => p.identificado);
+  const medido = useRef(false);
+  useEffect(() => {
+    if (!primeira || !r || medido.current) return;
+    medido.current = true;
+    const s = Number(esperou);
+    trackFora('primeira_rotina_lote_vista', { usados: totalNaRotina, total, esperou_s: Number.isFinite(s) ? s : null });
+  }, [primeira, r, totalNaRotina, total, esperou]);
 
   // A rotina mudou enquanto o lote montava (ou depois das fotos da compra): a montada ficou
   // guardada como proposta. Ela decide: "Usar a nova rotina" ou "Manter a atual" (registra a
   // recusa e fecha). Fechar pelo X não decide nada: a proposta continua guardada.
-  const proposta = lote?.rotina_status === 'proposta' && !!lote.versao_id;
+  // Primeira rotina: sem a decisão "Usar a nova / Manter a atual" (a proposta, se houver, fica guardada).
+  const proposta = !primeira && lote?.rotina_status === 'proposta' && !!lote.versao_id;
   const naoMudou = proposta || lote?.rotina_status === 'recusada';
   // Decidiu: relê o lote de hoje, senão o "Montar" reabriria a proposta já decidida.
   const esquecerProposta = async () => {
@@ -219,6 +237,15 @@ export default function LoteResultado() {
       <ScrollView contentContainerStyle={{ paddingTop: 54, paddingBottom: proposta ? 180 : 124 }} showsVerticalScrollIndicator={false}>
         <View style={{ height: 44 }} />
         <View style={{ marginTop: 12, paddingHorizontal: 20, gap: 6 }}>
+          {primeira && (nenhumReconhecido || totalNaRotina > 0) ? (
+            <>
+              <Text style={st.titulo}>{nenhumReconhecido
+                ? t('Não consegui reconhecer seus produtos pelas fotos.')
+                : t('Montei sua rotina com {{usados}} dos seus {{total}} produtos', { usados: totalNaRotina, total })}</Text>
+              {nenhumReconhecido && <Text style={st.sub}>{t('Montei sua rotina com sugestões. Escaneie um produto quando quiser e eu troco.')}</Text>}
+            </>
+          ) : (
+          <>
           <Text style={st.titulo}>{totalNaRotina ? (naoMudou ? t('Montamos uma nova rotina para você') : t('Sua rotina está pronta')) : t('Não deu para montar uma rotina')}</Text>
           <Text style={st.sub}>
             {totalNaRotina && naoMudou
@@ -227,6 +254,8 @@ export default function LoteResultado() {
               ? t('Montei com {{usados}} dos seus {{total}} produtos. Ela já é a sua rotina, e você pode mudar quando quiser.', { usados: totalNaRotina, total })
               : t('Nenhum dos produtos serviu para a sua pele agora, então sua rotina continua como estava. Veja o motivo de cada um abaixo.')}
           </Text>
+          </>
+          )}
         </View>
 
         {/* Manhã | Noite */}
@@ -343,7 +372,7 @@ export default function LoteResultado() {
         </>
       ) : (
         <TouchableOpacity onPress={() => { haptics.action(); sair(); }} activeOpacity={0.85} style={st.ir}>
-          <Text style={st.irTxt}>{t('Ir para minha rotina')}</Text>
+          <Text style={st.irTxt}>{primeira ? t('Continuar') : t('Ir para minha rotina')}</Text>
         </TouchableOpacity>
       )}
     </View>
