@@ -100,7 +100,7 @@ xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Releas
 
 **1.68 (2) enviada para revisão da Apple em 10/dez/2026 às 18:01 UTC** (15:01 em Brasília), com lançamento automático depois da aprovação e liberação em etapas de 7 dias. A etapa vale só para a atualização automática; quem baixa o app pega a 1.68 na hora.
 
-**Vigia da 1.68 (só leitura, ligado em 10/dez/2026 18:10 UTC).** Script local da sessão de build (`vigia168.py`, na pasta temporária da sessão; roda enquanto a sessão estiver aberta). Nunca republica função nem muda config; a única escrita é o push de alerta pela `alertar_ia_push` (os mesmos destinos do alerta de IA).
+**Vigia da 1.68 (só leitura, ligado em 10/dez/2026 18:10 UTC).** Script local da sessão de build (`~/Developer/niks-ai-vigias/vigia168/vigia168.py`; como religar: [Vigias da sessão de build](#vigias-da-sessão-de-build-religar-depois-de-reiniciar-o-mac)). Nunca republica função nem muda config; a única escrita é o push de alerta pela `alertar_ia_push` (os mesmos destinos do alerta de IA).
 - Lançamento: a cada 10 min confere se o rótulo da App Store saiu de "1.0.68" ou se 5+ pessoas usam a 1.68 em produção (Superwall, `isSandbox = 0`).
 - Depois, a cada 30 min, compara 1.68 × 1.67 no mesmo período: compras da Superwall (`transaction_complete`, `meta.appVersion`) com mais de 1 h que viraram conta (`assinaturas_loja.user_id`), compras sem conta há mais de 1 h e erros novos em `erros_app` da 1.68 (que não apareceram na 1.67 em 14 dias). Se a 1.67 tiver menos de 30 compras no período, compara com a 1.67 nos 7 dias antes do lançamento. Base de 07 a 10/dez/2026: 94,3% das compras da 1.67 viraram conta.
 - Alerta por push se a 1.68 ficar 5 pontos ou mais abaixo, com pelo menos 30 compras na 1.68 (no máximo um a cada 12 h).
@@ -149,6 +149,29 @@ Não entrou no código da 1.68 (fica para a próxima):
 6. **Archive e envio ao TestFlight** (seção "Archive e TestFlight"), com `<versão>` 1.68 e `<n>` 1. Conferir no archive a versão do app e de cada `PlugIns/*.appex`, `NSPrivacyTracking` em `false` e os `EXPO_PUBLIC_*` no bundle (sem imprimir o valor).
 7. **App Store Connect.** Criar a versão com o nome **"1.68"**, igual ao `app.json` (não "1.0.69"), e anexar a build 1.68 (1). Textos da versão: OK do Felipe.
 8. **Depois de aprovada.** `curl -s "https://itunes.apple.com/lookup?bundleId=br.com.niksai.app&country=br" | grep -o '"version":"[^"]*"'` deve mostrar "1.68". Registrar versão e data nos docs. Subir `grupos_config.versao_minima` só com decisão do Felipe.
+
+## Vigias da sessão de build (religar depois de reiniciar o Mac)
+
+Desde 10/dez/2026 ficam em `~/Developer/niks-ai-vigias/` (a pasta temporária da sessão some no reinício). Todos só leem o banco, menos o que está dito em cada um, e nenhum republica função. O estado e os logs ficam na mesma pasta, então cada um continua de onde parou. Reiniciar o Mac mata os processos e a sessão do Claude, e com ela o lembrete de hora em hora.
+
+**Religar:** abrir o Claude Code em `~/Developer/niks-ai` e colar:
+
+> Religue os vigias da sessão de build conforme docs/operacao.md ("Vigias da sessão de build"): rode em segundo plano, cada um com `caffeinate -i`, os quatro comandos da tabela que ainda estão no prazo, confira a última linha do log de cada um e recrie o lembrete de hora em hora com o texto abaixo. Não mude nada no banco.
+
+| Vigia | Comando | Prazo | Escreve no banco? | Desligado por algumas horas |
+|---|---|---|---|---|
+| Gravador único | `caffeinate -i ~/Developer/niks-ai-vigias/vigia.sh` | até o Felipe avisar que a 1.68 está na loja (teto 30/jun/2027) | Só se disparar: `rotina_config.gravador = 'desligado'` | O gravador segue em `todas` sem vigia. As contagens são desde datas fixas, então um erro que aconteceu no intervalo dispara na primeira leitura ao religar. |
+| Lançamento da 1.68 (compra → conta) | `caffeinate -i python3 ~/Developer/niks-ai-vigias/vigia168/vigia168.py` | 7 dias depois do lançamento | Só o push de alerta (`alertar_ia_push`) | Se a 1.68 lançou no intervalo, ao religar ele acha pela App Store e conta desde a data de lançamento da loja. Alerta e resumo atrasam; nada se perde. |
+| Propostas do lote | `caffeinate -i python3 ~/Developer/niks-ai-vigias/vigia168/vigia_proposta.py` | 14 dias depois do lançamento | Só o push de alerta | Conta tudo desde o lançamento, então recupera o intervalo; o alerta atrasa. |
+| Fila da busca de ingredientes | `caffeinate -i ~/Developer/niks-ai-vigias/fila-busca.sh` | até 12/dez/2026 03:00 UTC | Chama a `ingredientes-piloto` (modo fila; segredo em `piloto/`, não copiar para o repo) | As linhas "buscando" só esperam mais. Nada se perde. |
+
+Lembrete de hora em hora (CronCreate, minuto 23), texto:
+
+> Vigia da 1.68: leia ~/Developer/niks-ai-vigias/vigia168/PENDENTE. Se não existir ou estiver vazio, não faça nada. Se tiver linhas: para cada resumo_*.txt, mande ao Felipe o resumo (curto, sem dados pessoais) e uma notificação; "LANCOU": avise que a 1.68 apareceu na loja; "FIM": avise que terminou e apague este lembrete. Depois esvazie o PENDENTE. Confira se vigia168.py, vigia_proposta.py e vigia.sh ainda rodam; se algum morreu, avise. Nunca publique, migre ou mude config.
+
+Sem o lembrete, nada se perde: o `PENDENTE` guarda os resumos até alguém ler.
+
+Não religar (terminam antes de 21:30 de Brasília de 10/dez/2026): o vigia do scan (`vigia-scan.sh`) e o da reserva da busca (`vigia-busca.sh`), ambos até 21:00 UTC. Os vigias do luna e da régua são de outras sessões, ficam em `~/Developer/niks-ai-backups/` e também terminam antes (luna 21:00 UTC; régua 11/dez 00:24 UTC).
 
 ## Quando o build falha
 
