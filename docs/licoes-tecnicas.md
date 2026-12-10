@@ -76,6 +76,8 @@ Armadilhas já pagas. Cada uma custou um bug.
 - Gatilho AFTER em tabela filha de `users` que grava em outra tabela com FK para `users` quebra a exclusão de conta (a cascata dispara o gatilho com a usuária já apagada). Confira se ela ainda existe antes de gravar (`minha_rotina_edicao`).
 - Coluna nova no `select` do app só depois da migration aplicada: o PostgREST recusa a consulta inteira se a coluna não existe.
 
+- Falha de rede depois de chamar uma função que responde na hora (202) não quer dizer que nada foi criado: o servidor pode ter gravado e a resposta se perdido. Não apague o que foi enviado; antes de reenviar, procure o que o servidor criou (caso do lote do pós-compra, `lib/envioFilaCasa.ts`).
+
 ## Haptics
 
 Todo clicável chama `haptics.*` de `lib/haptics.ts` na primeira linha. Nunca `expo-haptics` direto. Não em teclado, fundo, rolagem nem `Alert`, e não em função que também roda em `useEffect`.

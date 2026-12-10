@@ -153,7 +153,8 @@ export async function iniciarLote(caminhos: string[], temRotulo: boolean[], base
     if (status === 429) throw new TetoDoDiaError('teto');
     throw error;
   }
-  if (!data?.lote_id) throw new Error('sem lote_id');
+  // Respondeu sem o código: é resposta do servidor (não de rede) — lib/envioFilaCasa.ts.
+  if (!data?.lote_id) throw Object.assign(new Error('sem lote_id'), { servidor: true });
   return data.lote_id as string;
 }
 

@@ -59,6 +59,8 @@ Ligado no servidor (`grupos_config.convidada_ligada`). A convidada entra com o c
 
 **Lote.** Monta a rotina com até 7 produtos de casa, um lote por dia. Entradas: primeira opção do chat, tutorial da Rotina e atalho do guia. Só a frente do produto. Cada foto tenta subir até 3 vezes quando a rede cai ou o servidor responde 5xx/408/429 (espera de 0,8 s e 2 s, `lib/reenvioRede.ts`); só então aparece o erro. Vale para a aba Rotina e para a fila do pós-compra.
 
+Reenvio da fila do pós-compra (branch `rotina-guiada`, 1.69; `lib/envioFilaCasa.ts`): os caminhos das fotos no bucket ficam na fila antes de iniciar o lote. Se a resposta do servidor se perde, o reenvio procura em `rotina_lotes` um lote da conta com esses caminhos e trata como enviado; sem lote, reaproveita as mesmas fotos. No teto do dia, um lote de hoje criado depois da fila conta como o dela (`lote_enviado` com `retomado`), sem `lote_erro`. As fotos do bucket só saem quando o servidor responde com erro, nunca em falha de rede. Teste no simulador: arquivo `Documents/niks-dev-perder-resposta-lote` (só em desenvolvimento, vale uma vez) cria o lote e devolve erro de rede ao app.
+
 Com o gravador único ([servidor](servidor-e-funcoes.md#gravador-único-da-minha-rotina); no branch `feat/rotina-gravador-unico`, ainda não publicado):
 
 - Só para contas liberadas na chave `rotina_config.gravador`.

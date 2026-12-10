@@ -22,8 +22,11 @@
 //         e a fila é apagada;
 //       – falhou → fica, com o número de tentativas, e tenta de novo na próxima vez;
 //       – teto do dia (ela já montou a rotina pela aba Rotina hoje) → a da Rotina vale, a fila
-//         é apagada (se o lote recusado era o NOSSO, já enviado antes de o app fechar, conta
-//         como enviado).
+//         é apagada. Se há lote de hoje criado DEPOIS da fila, ele é o nosso (a resposta se
+//         perdeu): conta como enviado (1.69, lib/envioFilaCasa.ts);
+//       – resposta perdida (o servidor criou o lote, o app viu erro de rede) → os caminhos das
+//         fotos ficam na fila, e o reenvio acha o lote por eles em vez de criar outro. As fotos
+//         do bucket só saem quando o servidor responde com erro.
 //   • Validade: 7 dias (como a compra adiada). Passou disso, apaga — a Rotina volta a pedir o
 //     scan normalmente (`rotina_intro_status` continua null).
 // Enquanto há fila desta conta, a aba Rotina mostra "Estamos montando sua rotina com os seus
@@ -36,7 +39,9 @@ import { supabase } from './supabase';
 import { invalidateCache } from './cache';
 import { trackFora } from './mixpanel/MixpanelProvider';
 import { BUCKET_LOTES, MAX_PRODUTOS_LOTE, enviarLote, type ProdutoLote } from './loteProdutos';
-import { iniciarLote, TetoDoDiaError } from './rotinaLotes';
+import { iniciarLote, loteDeHoje, TetoDoDiaError } from './rotinaLotes';
+import { enviarLoteDaFila } from './envioFilaCasa';
+import { guardarLoteDoPosCompra } from './loteDoPosCompra';
 
 const CHAVE = 'pos_compra_produtos_casa';
 const PASTA = 'produtos-casa';
@@ -53,6 +58,9 @@ type Fila = {
   ultimaFalhaEm: string | null;
   /** Lote já criado no servidor (o app pode fechar antes de apagar a fila). */
   loteId: string | null;
+  /** Caminhos no bucket das fotos já enviadas, gravados ANTES de iniciar o lote (1.69): com eles,
+   *  o reenvio acha o lote que o servidor criou quando a resposta se perdeu (lib/envioFilaCasa.ts). */
+  caminhos?: string[] | null;
   /** Ex-convidada: só envia com uma rotina base gravada DEPOIS disto (a do scan novo que ela
    *  faz ao sair das boas-vindas), não com a antiga da conta. */
   rotinaDepoisDe?: string | null;
@@ -228,6 +236,7 @@ async function enviar(uidConhecido?: string | null): Promise<ResultadoFila> {
     // O lote já tinha sido criado (o app fechou antes de apagar a fila): não envia de novo.
     if (f.loteId) {
       await marcarEscaneou(uid);
+      await guardarLoteDoPosCompra({ loteId: f.loteId, userId: uid, total: f.produtos.length });
       await emOrdem(apagar);
       return 'enviada';
     }
@@ -251,32 +260,56 @@ async function enviar(uidConhecido?: string | null): Promise<ResultadoFila> {
     if (__DEV__ && new File(Paths.document, 'niks-dev-falhar-envio-produtos').exists) {
       throw new Error('falha simulada (dev)');
     }
-    let enviados: string[] = [];
-    try {
-      const { caminhos } = await enviarLote(uid, produtos);
-      enviados = caminhos;
-      // Base do lote = quando ela fotografou: se a rotina mudou depois, o servidor guarda como proposta.
-      const loteId = await iniciarLote(caminhos, produtos.map(() => false), f.criadaEm);
-      await emOrdem(async () => { const g = await ler(); if (g) await gravar({ ...g, loteId }); });
-      await marcarEscaneou(uid);
-      trackFora('lote_enviado', { qtd_produtos: produtos.length, com_rotulo: 0, origem: 'pos_compra_v2', tentativa: f.tentativas + 1 });
+    // Reenvio sem duplicar (1.69, lib/envioFilaCasa.ts): caminhos guardados antes de iniciar o
+    // lote, procura do lote que o servidor já criou, teto reconhecido e fotos do bucket apagadas
+    // só quando o servidor respondeu com erro.
+    const atualizarFila = (parcial: Partial<Fila>) => emOrdem(async () => { const g = await ler(); if (g) await gravar({ ...g, ...parcial }); });
+    const r = await enviarLoteDaFila(f, {
+      procurarLotePorCaminhos: async (caminhos) => {
+        const { data, error } = await supabase.from('rotina_lotes').select('id')
+          .eq('user_id', uid).contains('caminhos', [caminhos[0]])
+          .order('criado_em', { ascending: false }).limit(1).maybeSingle();
+        if (error) throw error;
+        return (data?.id as string | undefined) ?? null;
+      },
+      loteDeHojeDepoisDe: async (desde) => {
+        const l = await loteDeHoje(uid);
+        return l && Date.parse(l.criado_em) >= Date.parse(desde) ? l.id : null;
+      },
+      enviarFotos: async () => (await enviarLote(uid, produtos)).caminhos,
+      gravarCaminhos: (caminhos) => atualizarFila({ caminhos }),
+      esquecerCaminhos: () => atualizarFila({ caminhos: null }),
+      iniciarLote: async (caminhos) => {
+        // Base do lote = quando ela fotografou: se a rotina mudou depois, o servidor guarda como proposta.
+        const id = await iniciarLote(caminhos, caminhos.map(() => false), f.criadaEm);
+        // SÓ __DEV__: `Documents/niks-dev-perder-resposta-lote` simula a resposta perdida (o lote é
+        // criado, mas o app recebe erro de rede). Vale uma vez: o arquivo é apagado. Em Release não existe.
+        const perder = __DEV__ ? new File(Paths.document, 'niks-dev-perder-resposta-lote') : null;
+        if (perder?.exists) { perder.delete(); throw new TypeError('Network request failed (simulada, dev)'); }
+        return id;
+      },
+      removerFotos: async (caminhos) => {
+        const todas = caminhos.flatMap((c) => [c, c.replace(/\.jpg$/, '-frente.jpg')]);
+        const { error } = await supabase.storage.from(BUCKET_LOTES).remove(todas);
+        if (error) throw error;
+      },
+      ehTeto: (e) => e instanceof TetoDoDiaError,
+    });
+    if (r.fim === 'teto_do_dia') {
+      // Lote de hoje de ANTES da fila: ela montou pela aba Rotina hoje, e aquele vale.
+      trackFora('lote_erro', { qtd_produtos: produtos.length, etapa: 'teto_do_dia', origem: 'pos_compra_v2' });
       await emOrdem(apagar);
-      return 'enviada';
-    } catch (e) {
-      const todas = enviados.flatMap((c) => [c, c.replace(/\.jpg$/, '-frente.jpg')]);
-      if (todas.length) void supabase.storage.from(BUCKET_LOTES).remove(todas);
-      if (e instanceof TetoDoDiaError) {
-        // Lote de hoje já existe. Se o nosso já tinha sido criado (o app fechou antes de apagar a
-        // fila), ela está enviada; senão, ela montou pela aba Rotina e aquele vale.
-        if (f.loteId) await marcarEscaneou(uid);
-        trackFora(f.loteId ? 'lote_enviado' : 'lote_erro', f.loteId
-          ? { qtd_produtos: produtos.length, com_rotulo: 0, origem: 'pos_compra_v2', retomado: true }
-          : { qtd_produtos: produtos.length, etapa: 'teto_do_dia', origem: 'pos_compra_v2' });
-        await emOrdem(apagar);
-        return f.loteId ? 'enviada' : 'teto_do_dia';
-      }
-      throw e;
+      return 'teto_do_dia';
     }
+    await atualizarFila({ loteId: r.loteId });
+    await marcarEscaneou(uid);
+    await guardarLoteDoPosCompra({ loteId: r.loteId, userId: uid, total: produtos.length });
+    trackFora('lote_enviado', {
+      qtd_produtos: produtos.length, com_rotulo: 0, origem: 'pos_compra_v2', tentativa: f.tentativas + 1,
+      ...(r.retomado ? { retomado: true, achado_por: r.retomado } : {}),
+    });
+    await emOrdem(apagar);
+    return 'enviada';
   } catch (e) {
     console.warn('[filaProdutosCasa] envio falhou (fica para a próxima):', e);
     await emOrdem(async () => {
