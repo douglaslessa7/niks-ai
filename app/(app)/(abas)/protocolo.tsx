@@ -1481,7 +1481,7 @@ export default function Protocolo() {
                             </TouchableOpacity>
                           )}
                           {/* Status do produto ("Quero comprar"): tag, como na estante. */}
-                          {s.hasProd && <TagStatusProduto status={s.chosen?.status} origem={s.chosen?.origem} style={{ marginTop: 6 }} />}
+                          {s.hasProd && <TagStatusProduto status={s.chosen?.status} origem={s.chosen?.origem} catalogoId={s.chosen?.catalogoId} style={{ marginTop: 6 }} />}
                           {/* Frequência do passo não diário: selo rosa com calendário. */}
                           {!!s.dias && (
                             <View style={styles.seloDias}>

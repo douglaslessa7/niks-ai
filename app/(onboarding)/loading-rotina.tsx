@@ -16,7 +16,7 @@ import {
 import { esperarRotina } from '../../lib/esperaDaRotina';
 import { useFaceScan } from '../../hooks/useFaceScan';
 import { supabase } from '../../lib/supabase';
-import { buscarLote } from '../../lib/rotinaLotes';
+import { buscarLote, loteSemProdutoReconhecido } from '../../lib/rotinaLotes';
 import { lerLoteDoPosCompra } from '../../lib/loteDoPosCompra';
 
 // TELA DE ESPERA depois da compra (06/nov/2026) — "Criando uma rotina só sua, <nome>". O
@@ -96,6 +96,12 @@ export default function LoadingRotina() {
     while (Date.now() - desde < ESPERA_LOTE_MS) {
       const l = await buscarLote(lote.loteId).catch(() => null);
       if (l?.status === 'pronto') {
+        destino.current = `/(scan)/lote-resultado?id=${encodeURIComponent(lote.loteId)}&primeira=1&esperou=${esperou()}`;
+        return;
+      }
+      // Nenhum produto reconhecido: o lote termina em 'erro', mas é um resultado (a rotina fica
+      // com as sugestões do catálogo) e a tela do lote explica.
+      if (loteSemProdutoReconhecido(l)) {
         destino.current = `/(scan)/lote-resultado?id=${encodeURIComponent(lote.loteId)}&primeira=1&esperou=${esperou()}`;
         return;
       }

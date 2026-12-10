@@ -31,7 +31,7 @@ import { invalidateCache } from '../../lib/cache';
 import { getUserId } from '../../lib/currentUser';
 import { diaCurto, diasDoPasso } from '../../lib/frequencia';
 import { ROTULO_TIPO, tipoPorTexto, type TipoPasso } from '../../lib/tipoPasso';
-import { buscarLote, fotosDoLote, marcarVisto, recusarProposta, usarProposta, type Lote, type ProdutoResultado } from '../../lib/rotinaLotes';
+import { buscarLote, fotosDoLote, loteSemProdutoReconhecido, marcarVisto, recusarProposta, usarProposta, type Lote, type ProdutoResultado } from '../../lib/rotinaLotes';
 import VoltarPelaBorda from '../../components/VoltarPelaBorda';
 import { getCutoutsByProductId } from '../../lib/productCutouts';
 import { t } from '../../lib/i18n';
@@ -171,14 +171,16 @@ export default function LoteResultado() {
 
   const sair = () => router.replace((primeira ? '/(app)/home' : '/(app)/protocolo') as any);
   // Nenhum produto reconhecido pelas fotos (a rotina ficou com as sugestões do catálogo).
-  const nenhumReconhecido = !!r && !(r.produtos ?? []).some((p) => p.identificado);
+  // Também quando o servidor não reconheceu nada: o lote termina em 'erro' sem resultado.
+  const semResultadoReconhecido = loteSemProdutoReconhecido(lote);
+  const nenhumReconhecido = semResultadoReconhecido || (!!r && !(r.produtos ?? []).some((p) => p.identificado));
   const medido = useRef(false);
   useEffect(() => {
-    if (!primeira || !r || medido.current) return;
+    if (!primeira || !(r || semResultadoReconhecido) || medido.current) return;
     medido.current = true;
     const s = Number(esperou);
     trackFora('primeira_rotina_lote_vista', { usados: totalNaRotina, total, esperou_s: Number.isFinite(s) ? s : null });
-  }, [primeira, r, totalNaRotina, total, esperou]);
+  }, [primeira, r, semResultadoReconhecido, totalNaRotina, total, esperou]);
 
   // A rotina mudou enquanto o lote montava (ou depois das fotos da compra): a montada ficou
   // guardada como proposta. Ela decide: "Usar a nova rotina" ou "Manter a atual" (registra a
@@ -213,6 +215,24 @@ export default function LoteResultado() {
     }
   };
 
+  // Primeira rotina sem nenhum produto reconhecido: não há rotina do lote para mostrar, só o
+  // aviso e o caminho para o app (a rotina dela é a das sugestões do catálogo).
+  if (primeira && semResultadoReconhecido) {
+    return (
+      <View style={{ flex: 1 }}>
+        <StatusBar style="dark" />
+        <LinearGradient colors={BG.am as any} locations={BG_STOPS as any} style={st.fill} />
+        <View style={{ paddingTop: 110, paddingHorizontal: 20, gap: 6 }}>
+          <Text style={st.titulo}>{t('Não consegui reconhecer seus produtos pelas fotos.')}</Text>
+          <Text style={st.sub}>{t('Montei sua rotina com sugestões. Escaneie um produto quando quiser e eu troco.')}</Text>
+        </View>
+        <TouchableOpacity onPress={() => { haptics.action(); sair(); }} activeOpacity={0.85} style={st.ir}>
+          <Text style={st.irTxt}>{t('Continuar')}</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   if (!lote || !r) {
     return (
       <View style={{ flex: 1, backgroundColor: '#F9F3F6', alignItems: 'center', justifyContent: 'center' }}>
@@ -237,12 +257,18 @@ export default function LoteResultado() {
       <ScrollView contentContainerStyle={{ paddingTop: 54, paddingBottom: proposta ? 180 : 124 }} showsVerticalScrollIndicator={false}>
         <View style={{ height: 44 }} />
         <View style={{ marginTop: 12, paddingHorizontal: 20, gap: 6 }}>
-          {primeira && (nenhumReconhecido || totalNaRotina > 0) ? (
+          {primeira ? (
+            // Primeira rotina: a rotina dela já existe (sugestões do catálogo), então nunca
+            // "continua como estava". Três casos: nada reconhecido, reconhecidos mas nenhum
+            // serviu (o motor recusou todos), ou parte usada.
             <>
               <Text style={st.titulo}>{nenhumReconhecido
                 ? t('Não consegui reconhecer seus produtos pelas fotos.')
-                : t('Montei sua rotina com {{usados}} dos seus {{total}} produtos', { usados: totalNaRotina, total })}</Text>
+                : totalNaRotina > 0
+                ? t('Montei sua rotina com {{usados}} dos seus {{total}} produtos', { usados: totalNaRotina, total })
+                : t('Nenhum dos seus produtos entrou na rotina agora')}</Text>
               {nenhumReconhecido && <Text style={st.sub}>{t('Montei sua rotina com sugestões. Escaneie um produto quando quiser e eu troco.')}</Text>}
+              {!nenhumReconhecido && totalNaRotina === 0 && <Text style={st.sub}>{t('Montei sua rotina com sugestões. Veja abaixo o motivo de cada um.')}</Text>}
             </>
           ) : (
           <>

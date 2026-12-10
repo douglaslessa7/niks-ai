@@ -99,6 +99,13 @@ export type Lote = {
   versao_id: string | null;
 };
 
+/** O servidor não reconheceu nenhum produto nas fotos: o lote termina em 'erro' com esta
+ *  mensagem (montar-rotina-com-produtos, `NenhumIdentificado`). A primeira rotina trata esse
+ *  caso como resultado (rotina com sugestões), não como falha. */
+export function loteSemProdutoReconhecido(l: Pick<Lote, 'status' | 'erro'> | null | undefined): boolean {
+  return !!l && l.status === 'erro' && /^nenhum produto identificado/i.test(l.erro ?? '');
+}
+
 const CAMPOS = 'id, status, caminhos, tem_rotulo, resultado, erro, criado_em, concluido_em, visto_em, aplicado_em, rotina_status, versao_id';
 
 /** 00:00 de hoje no fuso de Brasília (UTC−3, sem horário de verão), em ISO. */
