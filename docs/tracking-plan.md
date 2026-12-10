@@ -166,6 +166,7 @@ Depois do "comprou" do Superwall, o portão (`lib/subscriptionGate.ts`) e o serv
 | `compra_sem_confirmacao` | O Superwall disse que comprou, mas o portão e o servidor não confirmaram | `tipo`, `fonte: null`, `com_sessao`, `servidor`, `servidor_compra`, `servidor_ligada` | `signup.tsx`, `app/index.tsx`, `paywall-soft.tsx` |
 | `compra_confirmacao_esgotada` | 30 s esperando a confirmação sem resposta: mostra "Restaurar compra" / "Voltar aos planos" | paywall + `ms_espera`, `consultas`, `servidor_respondeu` | `paywall-soft.tsx` |
 | `compra_confirmacao_voltou` | Tocou em "Voltar aos planos" depois da espera | — | `paywall-soft.tsx` |
+| `compra_confirmacao_restaurar_falhou` | 1.68 (2)+: "Restaurar compra" da tela de falha não confirmou; volta para a tela "Ainda não recebemos a confirmação" (antes tentava abrir o paywall, que o Superwall não mostra para quem já assina) | as do portão (`com_sessao`, `superwall`, `servidor`…) | `paywall-soft.tsx` |
 
 > **Página do paywall que não carrega (1.68+):** um `paywall_closed` com `close_reason = webViewFailedToLoad` conta como "não apareceu". Na 3ª seguida, a tela mostra "Não conseguimos carregar agora / Tentar de novo" (`Screen Viewed` continua "Paywall") em vez de reabrir em loop. Até a 1.67 reabria sem fim (varredura de 01/dez: 17 usuárias, até 643 reaberturas). Para conferir: `paywall_closed` com `webViewFailedToLoad`, no máximo 3 seguidos por usuária.
 

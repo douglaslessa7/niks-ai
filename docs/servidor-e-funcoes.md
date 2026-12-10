@@ -23,7 +23,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `cleanup-orphan-storage` | 20 | não | só comentário | Apaga arquivos de contas que não existem (remoção ligada) |
 | `cleanup-skin-previews` | 20 | não | igual | Apaga previews com mais de 2 h |
 | `comprovar-assinatura` | 7 | não | difere | Valida a prova da Apple e liga a compra à conta |
-| `confirmar-compra` | 2 | não | igual | Confirma no servidor a compra que o aparelho não confirmou |
+| `confirmar-compra` | 4 | não | difere (não publicado) | Confirma no servidor a compra que o aparelho não confirmou. O repo (10/dez/2026) também procura pelo id da transação (`transacao`, `confirmar-compra/transacao.ts`) quando o id anônimo não acha: reassinatura e reinstalação. Sem `transacao`, igual à v4 (a 1.67 não manda). Publicar só com OK |
 | `convite` | 11 | não | igual | Redireciona links antigos de convite |
 | `delete-account` | 23 | sim | igual | Apaga conta e arquivos |
 | `extrair-imagem-produto` | 25 | não | difere | Foto e título a partir de um link |
