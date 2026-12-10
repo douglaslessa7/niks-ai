@@ -78,6 +78,7 @@ Só a decisão que vale hoje, com a data e o motivo. Quando uma for revertida, t
 
 | Data | Decisão | Motivo |
 |---|---|---|
+| 10/dez/2026 | Limpeza de produtos repetidos: só a fase 1 (feita pelo motor). Fases 2 e 3 não serão feitas — escolha das usuárias. | Decisão do Felipe: nas fases 2 e 3 a repetição foi criada ou trocada pela própria usuária no app |
 | 09/dez/2026 | Exclusão de conta tira o id dos registros técnicos (custo de IA, ferramentas, pedidos de reembolso) e apaga o aceite retroativo dos termos, por gatilho no banco | Ficavam com o id da conta apagada. O gatilho cobre também a RPC antiga e o painel. Trilha de compra fica |
 | 09/dez/2026 | Proposta nova do chat avisa que tirou a pendente do lugar; manhã e noite juntas só com a próxima build | Ela perdia a pendente sem saber. O cartão da build da loja mostra um período só |
 | 09/dez/2026 | Versão mínima do app sobe para 1.67 | A 1.67 está na loja desde 02/dez e traz a correção da aba Rotina (dica em objeto quebrava a tela). Abaixo dela: 1,9% das usuárias ativas em 7 dias (488 de 25.683, Superwall) |

@@ -100,6 +100,10 @@ xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Releas
 
 Preparada em 09/dez/2026, sem compilar. **Só começa com o OK do Felipe**, que ainda vai juntar mais coisas. Conteúdo em 09/dez: os consertos da PR #30, a tela da proposta do lote e, também como consertos (decisão do Felipe em 09/dez), a pergunta "Tipo de pele" no cadastro e o recomendado do catálogo entrando na estante como "Quero comprar". Consertos novos (ex.: os que vierem da análise do Mixpanel) entram antes do OK. A branch `release/1.68` tem só `version "1.68"` e `buildNumber "1"` no `app.json`.
 
+A fazer no app antes do OK:
+
+- Impedir o mesmo produto em dois passos da rotina (app).
+
 1. **Juntar.** Com o OK, juntar `release/1.68` no `newdesign3` e atualizar `~/Developer/niks-ai` (a única pasta que gera build). Conferir que o `newdesign3` local é igual ao do GitHub.
 2. **Projeto iOS.** `npm install`, `npx expo prebuild -p ios` (sem `--clean`) e `pod install` de dentro de `ios/`. Conferir a versão nos arquivos nativos (seção "Versão" acima):
    - `CFBundleShortVersionString` 1.68 e `CFBundleVersion` 1 em `ios/NIKS/Info.plist`;
@@ -114,6 +118,7 @@ Preparada em 09/dez/2026, sem compilar. **Só começa com o OK do Felipe**, que 
    - **"Tenho em casa":** marcar um produto e vê-lo na estante como "tenho". Produto recomendado do catálogo escolhido num passo entra como "Quero comprar".
    - **Scan de produto:** escanear um produto e ver o resultado.
    - **Tipo de pele no cadastro:** a pergunta aparece em 2º, depois do sol, com a tela antiga; voltar leva à pergunta do sol; a resposta grava `users.tipo_pele`.
+   - **Mesmo produto em dois passos:** pôr no passo um produto que já está noutro passo do mesmo período não deixa o produto nos dois.
    - **Proposta do lote:** com a rotina mudada depois das fotos, o resultado mostra "Usar a nova rotina" e "Manter a atual"; fechar no X e tocar em montar de novo reabre o resultado.
 6. **Archive e envio ao TestFlight** (seção "Archive e TestFlight"), com `<versão>` 1.68 e `<n>` 1. Conferir no archive a versão do app e de cada `PlugIns/*.appex`, `NSPrivacyTracking` em `false` e os `EXPO_PUBLIC_*` no bundle (sem imprimir o valor).
 7. **App Store Connect.** Criar a versão com o nome **"1.68"**, igual ao `app.json` (não "1.0.69"), e anexar a build 1.68 (1). Textos da versão: OK do Felipe.
@@ -179,7 +184,7 @@ Só com OK, e partindo do que está **no ar**. O repo e o ar diferem (ver [servi
 1. Uma pasta vazia por função: `supabase functions download <nome> --project-ref <ref> --use-api`. **O download sobrescreve `_shared`.** Incidente de 09/nov/2026: o chat subiu com o `_shared` de outra função e caiu por 10 minutos; a volta falhou pelo mesmo motivo.
 2. Guarde a cópia como backup e aplique a mudança como patch sobre ela. Não copie arquivos do repo.
 3. `deno check` e testes.
-4. `supabase functions deploy <nome> --use-api --workdir <pasta> --project-ref <ref>`, com `--no-verify-jwt` nas marcadas "não" na tabela. `generate-protocol`, `analise-rapida`, `generate-skin-preview`, `delete-account` e `identificar-produto-casa` vão **sem** a flag. `analyze-skin` vai com.
+4. `scripts/publicar-funcao.sh <nome> <versão no ar> <pasta do backup> <pasta de publicação>` (confere antes e depois e mantém a checagem de login como está), ou à mão: `supabase functions deploy <nome> --use-api --workdir <pasta> --project-ref <ref>`, com `--no-verify-jwt` nas marcadas "não" na tabela. `generate-protocol`, `analise-rapida`, `generate-skin-preview`, `delete-account` e `identificar-produto-casa` vão **sem** a flag. `analyze-skin` vai com.
 5. Confira: OPTIONS responde 200; em 503, olhe o erro de boot nos logs. Teste o caminho real.
 6. Traga a mudança para o repo no mesmo dia e atualize a tabela.
 

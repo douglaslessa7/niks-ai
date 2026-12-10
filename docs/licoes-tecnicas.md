@@ -85,6 +85,7 @@ Tudo atrás de `Platform.OS === 'android'`. Teclado com `keyboardDidShow/Hide`, 
 
 ## Operação e scripts
 
+- `supabase functions deploy --use-api` (CLI v2.115) às vezes grava 1 ou 2 versões a mais com o mesmo código num único deploy, e a lista lida segundos depois ainda mostra a versão anterior a elas. Em 09–10/dez/2026, 6 de ~20 publicações (ex.: `niks-chat` v82 → v83, `recortar-produto` v31 → v33, `identificar-produto-casa` v4 → v6); os scripts chamavam o deploy uma vez só, sem nova tentativa, e cortavam a saída da CLI para as 2 últimas linhas. Use `scripts/publicar-funcao.sh`: guarda a saída inteira, só anota a versão quando ela para de mudar e avisa o pulo. Confira a versão pelo código baixado, não só pelo número.
 - `supabase db query` pode devolver um JSON de erro da API (502 do Cloudflare) em vez das linhas. Script que age sozinho (vigia, rollback) tem de exigir a chave esperada na resposta e tratar o resto como leitura que falhou; senão o erro vira disparo (09/dez/2026: a lista do gravador único foi esvaziada por isso).
 
 ## Servidor e IA
