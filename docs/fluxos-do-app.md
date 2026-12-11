@@ -22,6 +22,7 @@ abertura (vídeo) → nome → código de grupo (só com o modo convidada ligado
 - Perguntas: sol, tipo de pele (a tela antiga `skin-type.tsx`, sem mudança, aberta por `(scan)/pergunta?q=tipoPele`; grava `skin_type` → `users.tipo_pele` no cadastro; traduzida para o inglês só no que aparece, textos aprovados em 09/dez/2026), protetor, ácidos, maquiagem, gravidez, isotretinoína, alergia, orçamento.
 - O consentimento de IA fica dentro da câmera.
 - Antes da compra só roda `analise-rapida`. Análise completa e rotina vêm depois.
+- Análise rápida com a internet caindo (1.69, `lib/regraTentativaRede.ts`): erro de rede ("Network request failed") tenta até 4 vezes, esperando 2 s, 4 s e 8 s, com a barra andando; outro erro tenta 2 vezes. Só depois disso aparece "Confira a internet e tire a foto de novo".
 - São números fixos, não calculados: 40% e 30% das cartas, "200 mil" e os passos da rotina pronta.
 - O funil tem 30 passos (`OB_STEPS`). O 23 nunca é emitido.
 

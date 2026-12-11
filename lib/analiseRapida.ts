@@ -1,5 +1,6 @@
 import * as ImageManipulator from 'expo-image-manipulator';
 import { idioma } from './i18n';
+import { ehErroDeRede, esperaAntesDeTentarDeNovo } from './regraTentativaRede';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Análise RÁPIDA do scan do onboarding (06/nov/2026) — a Edge Function `analise-rapida`.
@@ -129,7 +130,8 @@ export async function chamarAnaliseRapida(foto: { uri: string; base64: string },
   } catch (e) {
     console.warn('[analiseRapida] não reduziu a foto, vai a original:', e);
   }
-  for (let tentativa = 1; tentativa <= 2; tentativa++) {
+  // Erro de rede tenta até 4 vezes (2 s, 4 s, 8 s); outro erro, 2 (lib/regraTentativaRede.ts).
+  for (let tentativa = 1; ; tentativa++) {
     try {
       const resp = await fetch(`${SUPABASE_URL}/functions/v1/analise-rapida`, {
         method: 'POST',
@@ -144,8 +146,9 @@ export async function chamarAnaliseRapida(foto: { uri: string; base64: string },
     } catch (e) {
       ultimoErro = (e as Error)?.message ?? String(e);
       console.warn(`[analiseRapida] tentativa ${tentativa} falhou:`, ultimoErro);
-      if (tentativa < 2) await new Promise((r) => setTimeout(r, 2000));
+      const espera = esperaAntesDeTentarDeNovo(tentativa, ehErroDeRede(e));
+      if (espera === null) return null;
+      await new Promise((r) => setTimeout(r, espera));
     }
   }
-  return null;
 }
