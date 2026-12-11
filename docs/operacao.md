@@ -160,6 +160,7 @@ Não entrou no código da 1.68 (fica para a próxima):
 | `RCTPackagerConnection` indefinido | RN pronto em vez de compilado: manter `buildReactNativeFromSource: true` |
 | `No member named 'thread'` | Falta `patches/react-native+0.83.4.patch` |
 | Erro no pod `fmt` | `plugins/withFmtCxx17.js` (fmt 11.0.2 em C++17) |
+| Alerta de compra pendente do Superwall em inglês ou com "responsável" | `plugins/withSuperwallTextos.js` (reescreve a tradução `pt*` do pod no `pod install`; conferir no `ios/Pods/SuperwallKit/.../pt_BR.lproj/Localizable.strings`) |
 | Parado em "Planning build" | Pasta no iCloud |
 | `hermesc: No such file` | Falta `HERMES_CLI_PATH` |
 | "Provisioning profile doesn't include the device" | `-allowProvisioningDeviceRegistration` |
