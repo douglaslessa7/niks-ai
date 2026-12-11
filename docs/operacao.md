@@ -96,8 +96,9 @@ xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Releas
 
 `CoreDeviceError 1002` é inofensivo. `console.log` de Release aparece no Console do Mac (subsistema `com.facebook.react.log`).
 
-## Build 1.69 (1), em preparação
+## Build 1.69 (1), enviada ao TestFlight em 11/dez/2026
 
+- **Enviada ao TestFlight em 11/dez/2026** (archive do commit `eb68a6c`, Xcode 26.4), só para testadores internos, com OK do Felipe. **Não enviada para revisão da Apple.** No archive: 1.69 (1) no app e nas duas extensões, `NSPrivacyTracking` em `false`; no bundle, token do Mixpanel, chave `public_live` da Adapty, Supabase de produção, os alertas em português e os eventos `compra_aprovada_depois_da_falha` e `tipo_falha`, sem `PAYWALL_REAL`; o patch do `expo-superwall` compilado (conferido nos objetos `SuperwallDelegateBridge.o` e `SuperwallPlacementInfo+Json.o`). As chaves iOS do RevenueCat e do Superwall vêm do código (o `.env` tem `placeholder` no RevenueCat iOS, ignorado por não começar com `appl_`). Avisos do envio: símbolos do Hermes (inofensivo) e "a partir de abril de 2027, só com o SDK do iOS 27".
 - Código: merge do `rotina-guiada` no `newdesign3` (commit `28d4cfb`, 10/dez/2026). Versão 1.69 (1) no `app.json` e nos arquivos nativos. `npm install`, prebuild sem `--clean` e `pod install` feitos; `tsc`, testes do `lib/` e das funções e i18n limpos.
 - Conferido no app compilado: os textos do alerta de compra pendente em `SuperwallKit.bundle/pt*.lproj`; os dois trechos do patch do `expo-superwall` (ver [licoes-tecnicas.md](licoes-tecnicas.md), "Patch com mais de um trecho").
 - Release no simulador: login com e-mail, paywall e "Restaurar compra" sem assinatura com o alerta em português. Uma conta nova não passa do scan de pele em Release no simulador (sem câmera; o desvio é só de desenvolvimento) nem do paywall sem compra; o que fica depois do paywall é testado numa build Debug do mesmo commit.
@@ -112,7 +113,7 @@ xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Releas
   - Alerta de compra pendente: visto na tela com StoreKit local e Ask to Buy (11/dez), com o texto aprovado. A liberação depois do "Approve" não foi provada (ver [em-aberto.md](em-aberto.md)).
   - Não testados aqui: campos novos do `transaction_failed` com erro real da loja, carta abrindo na Home, pergunta de tipo de pele no cadastro.
 - StoreKit local: usado só no teste do caso Mônica (11/dez) e retirado no mesmo dia. O scheme NIKS voltou ao original (sem `StoreKitConfigurationFileReference`) e o `ios/NIKS-teste.storekit` foi apagado; o simulador do teste também. Nada a tirar antes do archive.
-- Archive, TestFlight e envio para a Apple: só com OK do Felipe, depois da 1.68 aprovada.
+- Envio para revisão da Apple: só com OK do Felipe.
 
 ## Checklist da build 1.68 (só consertos)
 
