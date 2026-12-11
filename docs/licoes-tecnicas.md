@@ -93,6 +93,7 @@ Tudo atrás de `Platform.OS === 'android'`. Teclado com `keyboardDidShow/Hide`, 
 - `supabase db query` pode devolver um JSON de erro da API (502 do Cloudflare) em vez das linhas. Script que age sozinho (vigia, rollback) tem de exigir a chave esperada na resposta e tratar o resto como leitura que falhou; senão o erro vira disparo (09/dez/2026: a lista do gravador único foi esvaziada por isso).
 
 - `react-native-adapty` 4.x instala o SDK nativo por SPM, que pede `use_frameworks` dinâmico. Aqui a ligação é estática (MediaPipe, Google Sign-In, `-ObjC`): use `["react-native-adapty", { "iosDisableSPM": true }]`, que vai por CocoaPods e só acrescenta `adapty_disable_spm!` no `Podfile`.
+- Patch com mais de um trecho no mesmo pacote (ex.: `patches/expo-superwall+1.0.9.patch`) recusa o arquivo inteiro se um trecho já estiver aplicado em `node_modules` (de uma instalação anterior com o patch velho). O `npm install` termina com código 0 e só avisa no meio do log. Depois do `npm install`, conferir `npx patch-package` sem erro e o trecho novo no código do pacote. Para consertar: desfazer o trecho já aplicado (`patch -R`) ou reinstalar o pacote, e rodar `npx patch-package` de novo (10/dez/2026, 1.69).
 - `npx expo prebuild -p ios` sobre um `ios/` vazio falha no plugin `niks-action` (o storyboard da Share Extension ainda não existe). Para testar plugin novo, faça o prebuild sobre uma cópia do `ios/` da pasta oficial, sem `Pods` e `build`.
 
 ## Servidor e IA

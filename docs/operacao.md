@@ -96,6 +96,14 @@ xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Releas
 
 `CoreDeviceError 1002` é inofensivo. `console.log` de Release aparece no Console do Mac (subsistema `com.facebook.react.log`).
 
+## Build 1.69 (1), em preparação
+
+- Código: merge do `rotina-guiada` no `newdesign3` (commit `28d4cfb`, 10/dez/2026). Versão 1.69 (1) no `app.json` e nos arquivos nativos. `npm install`, prebuild sem `--clean` e `pod install` feitos; `tsc`, testes do `lib/` e das funções e i18n limpos.
+- Conferido no app compilado: os textos do alerta de compra pendente em `SuperwallKit.bundle/pt*.lproj`; os dois trechos do patch do `expo-superwall` (ver [licoes-tecnicas.md](licoes-tecnicas.md), "Patch com mais de um trecho").
+- Release no simulador: login com e-mail, paywall e "Restaurar compra" sem assinatura com o alerta em português. Uma conta nova não passa do scan de pele em Release no simulador (sem câmera; o desvio é só de desenvolvimento) nem do paywall sem compra; o que fica depois do paywall é testado numa build Debug do mesmo commit.
+- StoreKit local para o teste do caso Mônica: `ios/NIKS-teste.storekit` (do branch `teste/storekit-simulador`, com "Ask to Buy" ligado) e `StoreKitConfigurationFileReference` no Run (Debug) do scheme NIKS. `ios/` não vai para o git. **Antes do archive da 1.69:** tirar a referência do scheme e o arquivo (o archive não usa o Run, mas o scheme fica limpo).
+- Archive, TestFlight e envio para a Apple: só com OK do Felipe, depois da 1.68 aprovada.
+
 ## Checklist da build 1.68 (só consertos)
 
 **1.68 (2) enviada para revisão da Apple em 10/dez/2026 às 18:01 UTC** (15:01 em Brasília), com lançamento automático depois da aprovação e liberação em etapas de 7 dias. A etapa vale só para a atualização automática; quem baixa o app pega a 1.68 na hora.
