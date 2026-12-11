@@ -10,7 +10,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 | Função | Versão | JWT | Repo × ar | O que faz |
 |---|---|---|---|---|
-| `analisar-produto` | 68 | não | difere | Analisa um produto escaneado |
+| `analisar-produto` | 69 | não | difere | Analisa um produto escaneado |
 | `analise-rapida` | 16 | sim | igual | Análise leve antes da compra |
 | `analyze-food` | 44 | não | difere | Refeição (aposentada) |
 | `analyze-skin` | 64 | não | difere | Análise completa do onboarding, depois da compra |
@@ -34,7 +34,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `montar-rotina-com-produtos` | 48 | não | difere | Monta a rotina com os produtos dela |
 | `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
 | `niks-chat` | 83 | não | difere | Chat |
-| `recomendar-produtos` | 54 | não | difere | Produtos por passo da rotina |
+| `recomendar-produtos` | 55 | não | difere | Produtos por passo da rotina |
 | `recortar-catalogo` | 21 | não | igual | Recorta fotos do catálogo |
 | `recortar-produto` | 33 | não | difere | Recorta foto de produto sob demanda |
 | `revenuecat-webhook` | 30 | não | igual | Webhook do RevenueCat (reserva legada) |
@@ -53,6 +53,7 @@ São 16 com diferença, contando a `motor-teste`. Conferido arquivo por arquivo 
 
 - Lote não volta na recomendação refeita (10/dez/2026, 21:04 UTC): `recomendar-produtos` v54 (v53 + só `_shared/motor/recomendar.ts` e `recomendar-produtos/index.ts`). Com `lote_id` no corpo (app 1.69, recomendação refeita depois do lote do pós-compra), os itens do `fora_da_rotina` desse lote (só lote da própria conta) não entram e o motivo gravado pelo lote fica; sem o campo, nada muda. Checagem de login desligada, como na v53. Conferido no ar com a conta de teste: o creme que o lote recusou saiu do passo de salicílico. Backup da v53 e pacote publicado em `~/Developer/niks-ai-backups/2026-12-10_rotina_guiada/`.
 - Régua da nota na recomendação (09/dez/2026, ~21:56 UTC): `recomendar-produtos` v50 (v49 da etapa 4 + só a régua com a reserva; checagem de login igual à da v49).
+- Régua versão 4 no scan e na recomendação (11/dez/2026, 02:01 UTC): `analisar-produto` v69 (v68 + só `_shared/motor/detectar.ts`, `ficha.ts` e `regua.ts`) e `recomendar-produtos` v55 (v54 + o mesmo `regua.ts` e `ficha.ts`, o `detectar.ts` da v69 com os termos em inglês dele, e a ordem pela nota sem o teto de 90 em `recomendar.ts` e `index.ts`). Checagem de login desligada nos dois, como antes. A recomendação passa a ter as regras da v66 à v69.
 - Cânfora na régua (11/dez/2026, 00:43 UTC): `analisar-produto` v68 (v67 + só `_shared/motor/ficha.ts` e `regua.ts`; régua versão 3): pele sensível e grávida ou tentante declarada → "com ressalva" com o motivo; no enxágue só tira pontos. Checagem de login desligada, como na v67. O `recomendar-produtos` ainda não tem essa mudança.
 - Vitamina C por ingrediente (10/dez/2026, 17:01 UTC): `analisar-produto` v67 (v66 + só `_shared/motor/detectar.ts`): ácido ascórbico em qualquer item é pura; "estabilizada" é derivado. Checagem de login desligada, como na v66. O `recomendar-produtos` ainda não tem essa mudança.
 - Lacunas da régua (10/dez/2026, 16:49 UTC): `analisar-produto` v66 (v65 + só `_shared/motor/regua.ts`, `ficha.ts` e `analisar-produto/regua.ts`; régua versão 2): "comece devagar" e nota até 90 para retinoide ou ácido esfoliante sem ressalva, ácido esfoliante contraindicado pelo scan, óleos de flor e cítricos na regra de óleo essencial (no enxágue só tira pontos), contraindicação com sublinhado reconhecida e abrasivo em pó. Checagem de login desligada, como na v65. O `recomendar-produtos` ainda não tem essas regras.
