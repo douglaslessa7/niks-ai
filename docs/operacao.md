@@ -109,8 +109,9 @@ xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Releas
   - "falhou" e aprovação simulada na entrada do app: liberado aos 20 s, abre as boas-vindas do Premium. Paywall do cadastro e cadeado: testados na rodada anterior (mesmo código);
   - scan de pele com a rede caindo duas vezes: tentativas em 0, 2 e 6 s, sem erro na tela;
   - regressão: login, contador (passo "Hoje não" sem número), skincare até o nível subir, "Adicionar à estante" grava `tenho`, scan de produto.
-  - Não testados aqui: alerta de compra pendente na tela (precisa do StoreKit local; os textos estão no app compilado), campos novos do `transaction_failed` com erro real da loja, carta abrindo na Home, pergunta de tipo de pele no cadastro.
-- StoreKit local para o teste do caso Mônica: `ios/NIKS-teste.storekit` (do branch `teste/storekit-simulador`, com "Ask to Buy" ligado) e `StoreKitConfigurationFileReference` no Run (Debug) do scheme NIKS. `ios/` não vai para o git. **Antes do archive da 1.69:** tirar a referência do scheme e o arquivo (o archive não usa o Run, mas o scheme fica limpo).
+  - Alerta de compra pendente: visto na tela com StoreKit local e Ask to Buy (11/dez), com o texto aprovado. A liberação depois do "Approve" não foi provada (ver [em-aberto.md](em-aberto.md)).
+  - Não testados aqui: campos novos do `transaction_failed` com erro real da loja, carta abrindo na Home, pergunta de tipo de pele no cadastro.
+- StoreKit local: usado só no teste do caso Mônica (11/dez) e retirado no mesmo dia. O scheme NIKS voltou ao original (sem `StoreKitConfigurationFileReference`) e o `ios/NIKS-teste.storekit` foi apagado; o simulador do teste também. Nada a tirar antes do archive.
 - Archive, TestFlight e envio para a Apple: só com OK do Felipe, depois da 1.68 aprovada.
 
 ## Checklist da build 1.68 (só consertos)
