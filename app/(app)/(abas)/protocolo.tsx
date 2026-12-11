@@ -1924,10 +1924,13 @@ export default function Protocolo() {
             imagemUrl: prod.img, recorteUrl: prod.cut ? prod.img : null, status: prod.ref.origem === 'catalogo' ? 'quero_comprar' : 'tenho',
             catalogoId: prod.ref.origem === 'catalogo' ? prod.ref.id : null,
           };
-          mudarMinha((m) => m && {
-            am: m.am.map((x) => (x.id === p.id ? { ...x, produto } : x)),
-            pm: m.pm.map((x) => (x.id === p.id ? { ...x, produto } : x)),
-          });
+          // 1.69: o mesmo produto sai do outro passo do mesmo período (lib/minhaRotina,
+          // `tirarDosOutrosPassos`); a recarga depois da gravação confirma.
+          const noPeriodo = (lista: typeof p[]) => lista.some((x) => x.id === p.id);
+          const trocar = (lista: typeof p[]) => lista.map((x) => (x.id === p.id
+            ? { ...x, produto }
+            : noPeriodo(lista) && x.produto?.id === prod.ref.id ? { ...x, produto: null } : x));
+          mudarMinha((m) => m && { am: trocar(m.am), pm: trocar(m.pm) });
         }}
         onFalhou={() => { void refreshMinha(); }}
         onEscolhido={() => {
