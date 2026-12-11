@@ -112,7 +112,7 @@ Antes, **1.68 (2) enviada ao TestFlight em 10/dez/2026** (commit `eeb039f`: a 1.
 Não entrou no código da 1.68 (fica para a próxima):
 
 - Impedir o mesmo produto em dois passos da rotina (app).
-- Consertar loop 'Maximum update depth exceeded' na tela da rotina (aparece desde 27/11; conta exemplo 78bfe822, 10/12 00:55 UTC).
+- Consertar loop 'Maximum update depth exceeded' na tela da rotina: feito no branch `rotina-guiada` (1.69), causa e conserto em [licoes-tecnicas.md](licoes-tecnicas.md).
 
 1. **Juntar.** Com o OK, juntar `release/1.68` no `newdesign3` e atualizar `~/Developer/niks-ai` (a única pasta que gera build). Conferir que o `newdesign3` local é igual ao do GitHub.
 2. **Projeto iOS.** `npm install`, `npx expo prebuild -p ios` (sem `--clean`) e `pod install` de dentro de `ios/`. Conferir a versão nos arquivos nativos (seção "Versão" acima):

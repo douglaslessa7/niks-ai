@@ -624,21 +624,27 @@ export default function Protocolo() {
   }, [fromStore, saved, savedState, userId, runOnDemandGeneration, aplica]);
 
   // Sincroniza o store a partir da tabela (fonte de verdade). Guard de igualdade evita laço.
+  // 1.69 ("Maximum update depth" na Rotina, 1.65–1.67): com DUAS cópias desta tela montadas (um
+  // `router.replace('/(app)/…')` saindo do `(scan)` empilha outra cópia do app), cada uma gravava
+  // a sua rotina no store e reagia à gravação da outra, sem fim. Agora só a cópia com foco grava, e
+  // o efeito não depende mais do próprio `protocolResult` (lido na hora, sem virar dependência).
   useEffect(() => {
+    if (!focada) return;
     const amS = passosCrus(saved?.rotina_am);
     const pmS = passosCrus(saved?.rotina_pm);
     if (!amS.length && !pmS.length) return;
-    const same = protocolResult
-      && JSON.stringify(protocolResult.morning) === JSON.stringify(amS)
-      && JSON.stringify(protocolResult.night) === JSON.stringify(pmS);
+    const atual = useAppStore.getState().protocolResult;
+    const same = atual
+      && JSON.stringify(atual.morning) === JSON.stringify(amS)
+      && JSON.stringify(atual.night) === JSON.stringify(pmS);
     if (same) return;
     setProtocolResult({
-      ...(protocolResult ?? ({} as ProtocolResult)),
+      ...(atual ?? ({} as ProtocolResult)),
       morning: amS as unknown as ProtocolResult['morning'],
       night: pmS as unknown as ProtocolResult['night'],
       dicas: dicasCruas(saved?.dicas).map((d) => d ?? ''), // mantém as posições (dicas[4] = cronograma)
     });
-  }, [saved, protocolResult, setProtocolResult]);
+  }, [saved, focada, setProtocolResult]);
 
   // ── Extras da tela: foto, horários da rotina e o produto recomendado de cada passo ─
   const fetchExtras = useCallback(async () => {
