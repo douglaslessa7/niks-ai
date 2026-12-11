@@ -101,6 +101,15 @@ xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Releas
 - Código: merge do `rotina-guiada` no `newdesign3` (commit `28d4cfb`, 10/dez/2026). Versão 1.69 (1) no `app.json` e nos arquivos nativos. `npm install`, prebuild sem `--clean` e `pod install` feitos; `tsc`, testes do `lib/` e das funções e i18n limpos.
 - Conferido no app compilado: os textos do alerta de compra pendente em `SuperwallKit.bundle/pt*.lproj`; os dois trechos do patch do `expo-superwall` (ver [licoes-tecnicas.md](licoes-tecnicas.md), "Patch com mais de um trecho").
 - Release no simulador: login com e-mail, paywall e "Restaurar compra" sem assinatura com o alerta em português. Uma conta nova não passa do scan de pele em Release no simulador (sem câmera; o desvio é só de desenvolvimento) nem do paywall sem compra; o que fica depois do paywall é testado numa build Debug do mesmo commit.
+- Debug do mesmo código no simulador (11/dez/2026), com conta de teste nova (na lista do vigia):
+  - primeira rotina com 5 fotos: lote pronto em 17 s; resultado "Montei sua rotina com 3 dos seus 5 produtos" igual à aba Rotina; "Continuar" leva à Home sem fechar o app;
+  - mesmo produto em dois passos pelo seletor: sai do passo antigo (tela e banco), nos dois sentidos;
+  - sair do resultado do lote para a aba Rotina (botão, X e troca de abas, 3 vezes): sem "Maximum update depth";
+  - teto do lote com a resposta perdida (`niks-dev-perder-resposta-lote`): o reenvio acha o lote pelos caminhos; fila sem caminhos e de antes do lote do dia: reconhecida pelo teto ("enviada"); 1 lote no dia nos dois casos;
+  - "falhou" e aprovação simulada na entrada do app: liberado aos 20 s, abre as boas-vindas do Premium. Paywall do cadastro e cadeado: testados na rodada anterior (mesmo código);
+  - scan de pele com a rede caindo duas vezes: tentativas em 0, 2 e 6 s, sem erro na tela;
+  - regressão: login, contador (passo "Hoje não" sem número), skincare até o nível subir, "Adicionar à estante" grava `tenho`, scan de produto.
+  - Não testados aqui: alerta de compra pendente na tela (precisa do StoreKit local; os textos estão no app compilado), campos novos do `transaction_failed` com erro real da loja, carta abrindo na Home, pergunta de tipo de pele no cadastro.
 - StoreKit local para o teste do caso Mônica: `ios/NIKS-teste.storekit` (do branch `teste/storekit-simulador`, com "Ask to Buy" ligado) e `StoreKitConfigurationFileReference` no Run (Debug) do scheme NIKS. `ios/` não vai para o git. **Antes do archive da 1.69:** tirar a referência do scheme e o arquivo (o archive não usa o Run, mas o scheme fica limpo).
 - Archive, TestFlight e envio para a Apple: só com OK do Felipe, depois da 1.68 aprovada.
 
