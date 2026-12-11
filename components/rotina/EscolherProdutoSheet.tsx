@@ -1,10 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Folha "Escolher produto" (plano da Rotina, Fase 2 — decisão 5). Abre de baixo na
 // Rotina, para UM passo da Minha rotina: passo vazio ("Escolher produto") ou "Trocar".
-// No topo (20/out/2026), "<Tipo> pra você": só os RECOMENDADOS do tipo do passo
-// (protetores solares num passo de protetor solar…), sem filtros nem "Ver todos".
-// As três seções seguintes são FILEIRAS horizontais com "Ver todos" (lista completa na aba
-// Produtos, em modo escolha — `escolhaParaPasso`):
+// Ordem desde 10/dez/2026 (fluxo guiado: o que ela tem vem primeiro): estante → escaneados →
+// "<Tipo> pra você" (só os RECOMENDADOS do tipo do passo, sem filtros nem "Ver todos") →
+// todos os recomendados. As fileiras de estante, escaneados e recomendados têm "Ver todos"
+// (lista completa na aba Produtos, em modo escolha — `escolhaParaPasso`):
 //   · Da sua estante  — todos os produtos dela (colecao_produtos), com filtros de categoria
 //   · Seus escaneados — o que ela já escaneou, um card por produto (lib/productMatch),
 //     SEM o que já está na estante (não aparece duas vezes)
@@ -512,25 +512,15 @@ export default function EscolherProdutoSheet({ passo, onClose, onEscolhido, onEs
                 <Text style={s.dicaTxt}>{t('Escolha da sua estante, dos recomendados ou escaneie o seu.')}</Text>
               </Reanimated.View>
             )}
-            {/* Recomendados SÓ do tipo do passo (ex.: protetores solares) — primeira seção,
-                sem filtros e sem "Ver todos" (a lista é curta). */}
-            {(dados?.doPasso?.length ?? 0) > 0 && (
-              <>
-                <Text style={s.secTitle}>{(dados?.catPasso && TITULO_DO_PASSO[dados.catPasso]) || t('Recomendados pra este passo')}</Text>
-                <Text style={s.secSub}>{t('Os que a NIKS recomenda pra sua pele.')}</Text>
-                {fileira(dados?.doPasso ?? [])}
-              </>
-            )}
-
             {/* Da sua estante — filtros em cima da fileira */}
             {(dados?.estante?.length ?? 0) === 0 ? (
               <>
-                <Text style={[s.secTitle, (dados?.doPasso?.length ?? 0) > 0 && { marginTop: 26 }]}>{t('Da sua estante')}</Text>
+                <Text style={s.secTitle}>{t('Da sua estante')}</Text>
                 <Text style={s.vazio}>{t('Sua estante está vazia. Escaneie um produto que você tem em casa.')}</Text>
               </>
             ) : (
               <>
-                {cabecalho(t('Da sua estante'), 'estante', (dados?.doPasso?.length ?? 0) > 0 ? 26 : 8)}
+                {cabecalho(t('Da sua estante'), 'estante', 8)}
                 {filtros(tags, cat, setCat)}
                 {fileira(estanteFiltrada)}
               </>
@@ -541,6 +531,17 @@ export default function EscolherProdutoSheet({ passo, onClose, onEscolhido, onEs
               <>
                 {cabecalho(t('Seus escaneados'), 'escaneados', 26)}
                 {fileira(dados?.escaneados ?? [])}
+              </>
+            )}
+
+            {/* Recomendados SÓ do tipo do passo (ex.: protetores solares) — sem filtros e sem
+                "Ver todos" (a lista é curta). Desde 10/dez/2026 vem DEPOIS do que ela tem
+                (estante e escaneados): o produto dela primeiro, o catálogo depois. */}
+            {(dados?.doPasso?.length ?? 0) > 0 && (
+              <>
+                <Text style={[s.secTitle, { marginTop: 26 }]}>{(dados?.catPasso && TITULO_DO_PASSO[dados.catPasso]) || t('Recomendados pra este passo')}</Text>
+                <Text style={s.secSub}>{t('Os que a NIKS recomenda pra sua pele.')}</Text>
+                {fileira(dados?.doPasso ?? [])}
               </>
             )}
 

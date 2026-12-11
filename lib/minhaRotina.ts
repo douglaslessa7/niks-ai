@@ -93,7 +93,9 @@ function mapPasso(r: any): PassoRotina {
       nome: p.nome ?? null,
       imagemUrl: p.imagem_url ?? null,
       recorteUrl: p.imagem_recorte_status === 'ok' ? (p.imagem_recorte_url ?? null) : null,
-      status: 'tenho',
+      // Produto do catálogo no passo é uma SUGESTÃO que ela ainda não tem (10/dez/2026): nunca
+      // "tenho". A tag do passo mostra "Sugestão · você ainda não tem" (`TagStatusProduto`).
+      status: 'quero_comprar',
       catalogoId: p.id,
     } : null,
   };
@@ -262,6 +264,34 @@ export async function definirProdutoDoPasso(passoId: string, ref: RefProduto | n
     })
     .eq('id', passoId);
   if (error) throw error;
+  if (colecaoId) await tirarDosOutrosPassos(passoId, colecaoId);
+}
+
+/**
+ * O mesmo produto não fica em dois passos do mesmo período (1.69; no servidor desde 10/dez/2026,
+ * montar v48 / recomendar v53): ao pôr o produto num passo, ele sai do outro passo da manhã (ou da
+ * noite) em que estava. O outro período não muda (o mesmo limpador de manhã e à noite vale).
+ * Roda DEPOIS de gravar o passo novo: se falhar, o produto fica nos dois, nunca em nenhum.
+ */
+async function tirarDosOutrosPassos(passoId: string, colecaoId: string): Promise<void> {
+  const { data: passo } = await supabase
+    .from('minha_rotina_passos').select('user_id, periodo').eq('id', passoId).maybeSingle();
+  if (!passo) return;
+  const { error } = await supabase
+    .from('minha_rotina_passos')
+    .update({
+      colecao_item_id: null,
+      product_scan_id: null,
+      produto_catalogo_id: null,
+      aviso_nivel: 'nenhum',
+      aviso_texto: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('user_id', passo.user_id)
+    .eq('periodo', passo.periodo)
+    .eq('colecao_item_id', colecaoId)
+    .neq('id', passoId);
+  if (error) console.warn('[minhaRotina] produto repetido no período não saiu do outro passo', error.message);
 }
 
 /**

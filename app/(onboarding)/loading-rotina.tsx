@@ -15,6 +15,9 @@ import {
 } from '../../lib/concluirCompra';
 import { esperarRotina } from '../../lib/esperaDaRotina';
 import { useFaceScan } from '../../hooks/useFaceScan';
+import { supabase } from '../../lib/supabase';
+import { buscarLote, loteSemProdutoReconhecido } from '../../lib/rotinaLotes';
+import { esperarRecomendacaoDoLote, lerLoteDoPosCompra } from '../../lib/loteDoPosCompra';
 
 // TELA DE ESPERA depois da compra (06/nov/2026) — "Criando uma rotina só sua, <nome>". O
 // visual é o da antiga tela 23 do fluxo completo (fora do fluxo desde out/2026): anel R 122
@@ -40,11 +43,34 @@ import { useFaceScan } from '../../hooks/useFaceScan';
 // chamadas de IA também têm limite próprio): estourou ou falhou → tenta de novo sozinha; na
 // 2ª, segue para o app e a rotina termina por trás (a Rotina mostra o que já estiver pronto).
 //
+// PRIMEIRA ROTINA = RESULTADO DO LOTE (fluxo guiado, 10/dez/2026): quem mandou fotos dos produtos
+// de casa no pós-compra tem o lote criado no passo 3a (lib/filaProdutosCasa.ts). Aqui a tela
+// espera ESSE lote (até `ESPERA_LOTE_MS`), com "Encaixando seus N produtos na sua rotina…", e
+// abre o resultado em modo "primeira rotina" (`lote-resultado?primeira=1`). Passou do tempo ou o
+// lote deu erro: Home, como antes (o aviso do topo e o push levam ao resultado depois).
+// Eventos: `primeira_rotina_lote_timeout` aqui; `primeira_rotina_lote_vista` no resultado.
+//
 // ⚠️ A linha "43.754 mulheres com pele oleosa já seguem uma rotina NIKS" do design
 // ficou de fora: prova social não vai ao ar com número de exemplo.
 // O visual (anel, porcentagem, título, frase, tracinhos): components/onboarding/AnelCarregando.
 const RUN_MS = 6500;
 const HOLD_AT = 0.95;
+// Lote do pós-compra: 20 s na mediana, 29 s no p90 e 47 s no máximo (30 dias até 10/dez/2026).
+const ESPERA_LOTE_MS = 45_000;
+const INTERVALO_LOTE_MS = 2_000;
+// Recomendação refeita depois do lote (no teste de 10/dez: ~9 s). Passou disso, segue: o resultado
+// (`lote-resultado?primeira=1`) espera o resto antes de ler a Minha rotina.
+const ESPERA_RECOMENDACAO_MS = 30_000;
+// Só o lote enviado agora (nesta conclusão da compra), nunca um antigo guardado no aparelho.
+const LOTE_RECENTE_MS = 10 * 60_000;
+
+/** O lote do pós-compra desta conta, enviado há pouco (null = ela não mandou fotos, ou falhou). */
+async function loteParaEsperar(): Promise<{ loteId: string; total: number } | null> {
+  const [l, { data: { session } }] = await Promise.all([lerLoteDoPosCompra(), supabase.auth.getSession()]);
+  if (!l || l.userId !== session?.user?.id) return null;
+  if (Date.now() - Date.parse(l.enviadoEm) > LOTE_RECENTE_MS) return null;
+  return { loteId: l.loteId, total: l.total };
+}
 
 export default function LoadingRotina() {
   const router = useRouter();
@@ -60,6 +86,39 @@ export default function LoadingRotina() {
   const [falhas, setFalhas] = useState(0);
   const ready = useRef(false);
   const start = useRef(Date.now());
+  // Para onde ir quando a % chegar a 100 (Home, ou o resultado do lote como primeira rotina).
+  const destino = useRef<string>('/(app)/home');
+  // Esperando o lote do pós-compra: quantos produtos (para a frase).
+  const [encaixando, setEncaixando] = useState<number | null>(null);
+
+  // Espera o lote do pós-compra (até 45 s). Pronto → o resultado; erro ou tempo → Home.
+  const esperarLote = async (lote: { loteId: string; total: number }) => {
+    setEncaixando(lote.total);
+    const desde = Date.now();
+    const esperou = () => Math.round((Date.now() - desde) / 1000);
+    while (Date.now() - desde < ESPERA_LOTE_MS) {
+      const l = await buscarLote(lote.loteId).catch(() => null);
+      if (l?.status === 'pronto') {
+        // A recomendação é refeita logo depois do lote (`buscarLote`) e troca as sugestões da
+        // Minha rotina: espera ela terminar, para o resultado mostrar a rotina como ficou.
+        await esperarRecomendacaoDoLote(l.id, ESPERA_RECOMENDACAO_MS);
+        destino.current = `/(scan)/lote-resultado?id=${encodeURIComponent(lote.loteId)}&primeira=1&esperou=${esperou()}`;
+        return;
+      }
+      // Nenhum produto reconhecido: o lote termina em 'erro', mas é um resultado (a rotina fica
+      // com as sugestões do catálogo) e a tela do lote explica.
+      if (loteSemProdutoReconhecido(l)) {
+        destino.current = `/(scan)/lote-resultado?id=${encodeURIComponent(lote.loteId)}&primeira=1&esperou=${esperou()}`;
+        return;
+      }
+      if (l?.status === 'erro') {
+        track('primeira_rotina_lote_timeout', { motivo: 'erro', esperou_s: esperou(), total: lote.total });
+        return;
+      }
+      await new Promise((r) => setTimeout(r, INTERVALO_LOTE_MS));
+    }
+    track('primeira_rotina_lote_timeout', { motivo: 'tempo', esperou_s: esperou(), total: lote.total });
+  };
 
   useOnMount(() => track('onboarding_step_viewed', obStep(OB_STEPS.loadingRotina, 'Loading Rotina')));
 
@@ -70,7 +129,12 @@ export default function LoadingRotina() {
       abandonar: abandonarExecucao,
       aoTentarDeNovo: (n, motivo) => track('rotina_tentou_de_novo', { tentativa: n, motivo }),
     });
-    if (r.fim === 'ok') { ready.current = true; return; }
+    if (r.fim === 'ok') {
+      const lote = await loteParaEsperar().catch(() => null);
+      if (lote) await esperarLote(lote);
+      ready.current = true;
+      return;
+    }
     if (r.fim === 'sem_sessao') { router.replace('/'); return; }
     // O scan se perdeu entre a compra e o cadastro (09/dez/2026): não termina como se estivesse
     // tudo certo. Vai ao app e abre o scan do rosto que já existe (sem tela nova).
@@ -100,7 +164,7 @@ export default function LoadingRotina() {
       if (next >= 1 && !done) {
         done = true;
         track('onboarding_step_completed', obStep(OB_STEPS.loadingRotina, 'Loading Rotina'));
-        setTimeout(() => router.replace('/(app)/home'), 400);
+        setTimeout(() => router.replace(destino.current as any), 400);
         return;
       }
       id = requestAnimationFrame(loop);
@@ -128,7 +192,11 @@ export default function LoadingRotina() {
       <Stack.Screen options={{ gestureEnabled: false }} />
       <AnelCarregando
         p={p}
-        titulo={falhou ? t('Não conseguimos terminar sua rotina agora.') : name ? t('Criando uma rotina só sua, {{name}}', { name }) : t('Criando uma rotina só sua')}
+        titulo={falhou
+          ? t('Não conseguimos terminar sua rotina agora.')
+          : encaixando
+            ? t('Encaixando seus {{n}} produtos na sua rotina…', { n: encaixando })
+            : name ? t('Criando uma rotina só sua, {{name}}', { name }) : t('Criando uma rotina só sua')}
         linha={linha.texto}
         linhaOpacity={linha.opacity}
         carregando={!falhou}

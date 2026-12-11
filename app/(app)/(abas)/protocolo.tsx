@@ -58,6 +58,8 @@ import StepIcon from '../../../components/rotina/StepIcon';
 import RotinaIdealSheet from '../../../components/rotina/RotinaIdealSheet';
 import RotinaTutorial, { type EscolhaIntro } from '../../../components/rotina/RotinaTutorial';
 import MontandoComProdutos from '../../../components/rotina/MontandoComProdutos';
+import AvisoSemFotos from '../../../components/rotina/AvisoSemFotos';
+import { avisoSemFotosPendente, avisoSemFotosVisto } from '../../../lib/avisoSemFotos';
 import { tentarEnviarFila, useFilaCasa } from '../../../lib/filaProdutosCasa';
 import { TagStatusProduto } from '../../../components/rotina/TagStatusProduto';
 import { tipoDoPasso, focoDoPeriodo, ROTULO_TIPO } from '../../../lib/tipoPasso';
@@ -622,21 +624,27 @@ export default function Protocolo() {
   }, [fromStore, saved, savedState, userId, runOnDemandGeneration, aplica]);
 
   // Sincroniza o store a partir da tabela (fonte de verdade). Guard de igualdade evita laço.
+  // 1.69 ("Maximum update depth" na Rotina, 1.65–1.67): com DUAS cópias desta tela montadas (um
+  // `router.replace('/(app)/…')` saindo do `(scan)` empilha outra cópia do app), cada uma gravava
+  // a sua rotina no store e reagia à gravação da outra, sem fim. Agora só a cópia com foco grava, e
+  // o efeito não depende mais do próprio `protocolResult` (lido na hora, sem virar dependência).
   useEffect(() => {
+    if (!focada) return;
     const amS = passosCrus(saved?.rotina_am);
     const pmS = passosCrus(saved?.rotina_pm);
     if (!amS.length && !pmS.length) return;
-    const same = protocolResult
-      && JSON.stringify(protocolResult.morning) === JSON.stringify(amS)
-      && JSON.stringify(protocolResult.night) === JSON.stringify(pmS);
+    const atual = useAppStore.getState().protocolResult;
+    const same = atual
+      && JSON.stringify(atual.morning) === JSON.stringify(amS)
+      && JSON.stringify(atual.night) === JSON.stringify(pmS);
     if (same) return;
     setProtocolResult({
-      ...(protocolResult ?? ({} as ProtocolResult)),
+      ...(atual ?? ({} as ProtocolResult)),
       morning: amS as unknown as ProtocolResult['morning'],
       night: pmS as unknown as ProtocolResult['night'],
       dicas: dicasCruas(saved?.dicas).map((d) => d ?? ''), // mantém as posições (dicas[4] = cronograma)
     });
-  }, [saved, protocolResult, setProtocolResult]);
+  }, [saved, focada, setProtocolResult]);
 
   // ── Extras da tela: foto, horários da rotina e o produto recomendado de cada passo ─
   const fetchExtras = useCallback(async () => {
@@ -869,9 +877,27 @@ export default function Protocolo() {
     if (montandoAntes.current && !montandoCasa) { void refreshIntro(); void refreshLote(); }
     montandoAntes.current = montandoCasa;
   }, [montandoCasa]);
+  // Sem fotos no pós-compra ("Não tenho produtos agora", lib/avisoSemFotos.ts): na 1ª abertura, o
+  // aviso "Montei com sugestões do catálogo" fica NO LUGAR do tutorial (que faria a mesma
+  // pergunta). "Escanear" grava a intro como 'escanear' e abre o lote; dispensar grava 'depois'.
+  // null = ainda lendo (o tutorial espera, para não piscar).
+  const [semFotos, setSemFotos] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    let vivo = true;
+    void avisoSemFotosPendente(userId).then((v) => { if (vivo) setSemFotos(v); });
+    return () => { vivo = false; };
+  }, [userId]);
   const introConhecido = introEscolhida !== null || introState !== 'loading';
-  const tutorialVisivel = introEscolhida === null && introDb != null && introDb.status === null
+  const avisoSemFotosVisivel = semFotos === true && introEscolhida === null && introDb != null && introDb.status === null
     && !editando && !guia && !montandoCasa;
+  const tutorialVisivel = introEscolhida === null && introDb != null && introDb.status === null
+    && !editando && !guia && !montandoCasa && semFotos === false;
+  useEffect(() => {
+    if (!avisoSemFotosVisivel || !userId) return;
+    trackFora('aviso_sem_fotos_visto', {});
+    void avisoSemFotosVisto(userId);
+  }, [avisoSemFotosVisivel, userId]);
   const [introVenceu, setIntroVenceu] = useState(false);
   useEffect(() => {
     if (introConhecido) return;
@@ -918,7 +944,7 @@ export default function Protocolo() {
       img: chosen ? (chosen.recorteUrl ?? chosen.imagemUrl ?? '') : '', cut: !!chosen?.recorteUrl, // recorte sem fundo quando pronto
       tint: chosen ? PRODUCT_BG : NO_PRODUCT_BG,
       // O status ("Quero comprar"/"Acabou") é uma TAG à parte (`TagStatusProduto`), nunca no nome.
-      pline: chosen ? [chosen.marca, chosen.nome].filter(Boolean).join(' · ') : t('Escolher produto'),
+      pline: chosen ? [chosen.marca, chosen.nome].filter(Boolean).join(' · ') : t('Ver sugestões'),
       // Faixa de preço: só produto do catálogo (escaneado não tem `catalogoId`).
       // Ícone da categoria (sem produto) e o nome para mostrar onde cabe um só (nome
       // do passo; sem ele, o do produto) — o nome do passo é opcional (Fase 3).
@@ -967,6 +993,8 @@ export default function Protocolo() {
     keys.forEach((key) => markStepCompleted(period, key));
     setDoneSteps((d) => ({ ...d, [period]: [...new Set([...d[period], ...keys])] }));
     const feita = markRoutineDone(period).then(() => getRoutineHistory().then(setHist));
+    // Desafio 3 ("Fazer sua primeira rotina", 10/dez/2026): concluiu → "Pronto!".
+    avancarGuiaDe('d3-marcar', 'd3-pronto', { periodo: period });
     // Servidor: sequência + carta do dia (sorteio). Sem rede, fica na fila e sobe depois.
     const noServidor = concluirRotina(period).then((r) => {
       const atual = (r?.sequencia as { atual?: number } | undefined)?.atual;
@@ -1397,7 +1425,7 @@ export default function Protocolo() {
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => abrirEscolher(s.i)}
-                              accessibilityLabel={t('Escolher produto para {{passo}}', { passo: s.titulo })}
+                              accessibilityLabel={t('Ver sugestões para {{passo}}', { passo: s.titulo })}
                               style={[styles.tile, { backgroundColor: s.tint }, finToday && { opacity: 0.55 }]}
                             >
                               <StepIcon tipo={s.tipo} size={24} />
@@ -1409,7 +1437,7 @@ export default function Protocolo() {
                           <TouchableOpacity
                             activeOpacity={0.7}
                             onPress={() => abrirEscolher(s.i)}
-                            accessibilityLabel={t('Escolher produto para {{passo}}', { passo: s.titulo })}
+                            accessibilityLabel={t('Ver sugestões para {{passo}}', { passo: s.titulo })}
                             style={[styles.tile, { backgroundColor: s.tint }, finToday && { opacity: 0.55 }]}
                           >
                             <StepIcon tipo={s.tipo} size={24} />
@@ -1418,7 +1446,8 @@ export default function Protocolo() {
                         <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
                           {/* Card mais limpo (pedido do usuário): sem a categoria. O nome do passo
                               vira o texto pequeno de cima e o produto sobe para o centro — ou
-                              "Escolher produto" em rosa, se ainda não houver produto. */}
+                              "Ver sugestões" em rosa (10/dez/2026; antes "Escolher produto"), se
+                              ainda não houver produto. */}
                           {/* Nome do passo + produto: nome pequeno em cima, produto grande.
                               Só produto: só ele, grande. Só nome: nome grande + "Escolher
                               produto". Nenhum dos dois: "Escolher produto" grande. */}
@@ -1432,10 +1461,10 @@ export default function Protocolo() {
                               activeOpacity={0.6}
                               onPress={() => abrirEscolher(s.i)}
                               hitSlop={{ top: 8, bottom: 8 }}
-                              accessibilityLabel={t('Escolher produto para {{passo}}', { passo: s.titulo })}
+                              accessibilityLabel={t('Ver sugestões para {{passo}}', { passo: s.titulo })}
                               style={{ alignSelf: 'flex-start' }}
                             >
-                              <Text style={[styles.stepName, { color: PINK_TEXT }]} numberOfLines={2}>{t('Escolher produto')}</Text>
+                              <Text style={[styles.stepName, { color: PINK_TEXT }]} numberOfLines={2}>{t('Ver sugestões')}</Text>
                             </TouchableOpacity>
                           ) : (
                             <Text
@@ -1451,14 +1480,14 @@ export default function Protocolo() {
                               activeOpacity={0.6}
                               onPress={() => abrirEscolher(s.i)}
                               hitSlop={{ top: 8, bottom: 8 }}
-                              accessibilityLabel={t('Escolher produto para {{passo}}', { passo: s.titulo })}
+                              accessibilityLabel={t('Ver sugestões para {{passo}}', { passo: s.titulo })}
                               style={{ alignSelf: 'flex-start' }}
                             >
-                              <Text style={{ fontSize: 15, fontWeight: '500', letterSpacing: -0.3, color: PINK_TEXT }}>{t('Escolher produto')}</Text>
+                              <Text style={{ fontSize: 15, fontWeight: '500', letterSpacing: -0.3, color: PINK_TEXT }}>{t('Ver sugestões')}</Text>
                             </TouchableOpacity>
                           )}
                           {/* Status do produto ("Quero comprar"): tag, como na estante. */}
-                          {s.hasProd && <TagStatusProduto status={s.chosen?.status} style={{ marginTop: 6 }} />}
+                          {s.hasProd && <TagStatusProduto status={s.chosen?.status} origem={s.chosen?.origem} catalogoId={s.chosen?.catalogoId} style={{ marginTop: 6 }} />}
                           {/* Frequência do passo não diário: selo rosa com calendário. */}
                           {!!s.dias && (
                             <View style={styles.seloDias}>
@@ -1487,7 +1516,7 @@ export default function Protocolo() {
                             style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}
                           >
                             <Text style={{ fontSize: 15, fontWeight: '500', letterSpacing: -0.3, color: PINK_TEXT }}>
-                              {s.hasProd ? t('Trocar produto') : t('Escolher produto')}
+                              {s.hasProd ? t('Trocar produto') : t('Ver sugestões')}
                             </Text>
                             <Svg width={14} height={14} viewBox="0 0 24 24">
                               <Path d="M9 6l6 6-6 6" fill="none" stroke={PINK_TEXT} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
@@ -1724,7 +1753,7 @@ export default function Protocolo() {
                   ) : (
                     <View style={{ alignItems: 'center', gap: 6 }}>
                       <StepIcon tipo={rs.tipo} size={36} />
-                      <Text style={{ color: PINK_TEXT, fontSize: 15, fontWeight: '500' }}>{t('Escolher produto')}</Text>
+                      <Text style={{ color: PINK_TEXT, fontSize: 15, fontWeight: '500' }}>{t('Ver sugestões')}</Text>
                     </View>
                   )}
                 </TouchableOpacity>
@@ -1862,6 +1891,12 @@ export default function Protocolo() {
       {cobrirRotina && <View style={[StyleSheet.absoluteFill, { backgroundColor: '#FBEEF3' }]} />}
       {tutorialVisivel && <RotinaTutorial onEscolha={escolherIntro} />}
       {montandoCasa && <MontandoComProdutos miniaturas={filaCasa.miniaturas} topo={insets.top} />}
+      {avisoSemFotosVisivel && (
+        <AvisoSemFotos
+          onEscanear={() => { trackFora('aviso_sem_fotos_tocado', {}); setSemFotos(false); void escolherIntro('escanear'); }}
+          onDispensar={() => { setSemFotos(false); void escolherIntro('depois'); }}
+        />
+      )}
       <RotinaIdealSheet
         aberta={idealAberta}
         periodoInicial={period}
@@ -1895,19 +1930,23 @@ export default function Protocolo() {
             imagemUrl: prod.img, recorteUrl: prod.cut ? prod.img : null, status: prod.ref.origem === 'catalogo' ? 'quero_comprar' : 'tenho',
             catalogoId: prod.ref.origem === 'catalogo' ? prod.ref.id : null,
           };
-          mudarMinha((m) => m && {
-            am: m.am.map((x) => (x.id === p.id ? { ...x, produto } : x)),
-            pm: m.pm.map((x) => (x.id === p.id ? { ...x, produto } : x)),
-          });
+          // 1.69: o mesmo produto sai do outro passo do mesmo período (lib/minhaRotina,
+          // `tirarDosOutrosPassos`); a recarga depois da gravação confirma.
+          const noPeriodo = (lista: typeof p[]) => lista.some((x) => x.id === p.id);
+          const trocar = (lista: typeof p[]) => lista.map((x) => (x.id === p.id
+            ? { ...x, produto }
+            : noPeriodo(lista) && x.produto?.id === prod.ref.id ? { ...x, produto: null } : x));
+          mudarMinha((m) => m && { am: trocar(m.am), pm: trocar(m.pm) });
         }}
         onFalhou={() => { void refreshMinha(); }}
         onEscolhido={() => {
           passoNovoSemNome.current = null;
           void refreshMinha();
-          // Desafio 3: a dica vai para o próximo passo vazio até completar o período (o passo
-          // recém-escolhido ainda conta como vazio aqui). Completou → pontos na hora.
+          // Dica antiga do desafio 3 (escolher produto em cada passo): vai para o próximo passo
+          // vazio. Desde 10/dez/2026 o card não abre mais esse caminho (o d3 é concluir a
+          // primeira rotina); sem passo vazio, a dica só termina.
           if (stepsAll.filter((x) => !x.hasProd).length > 1) avancarGuiaDe('d3-folha', 'd3-escolher', { periodo: period });
-          else avancarGuiaDe('d3-folha', 'd3-pronto', { periodo: period });
+          else avancarGuiaDe('d3-folha', 'd3-marcar', { periodo: period });
           void verificarDesafios();
         }}
       />

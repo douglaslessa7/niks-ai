@@ -129,6 +129,7 @@
       ],
       "./plugins/withNiksActionExtension",
       "./plugins/withFmtCxx17",
+      "./plugins/withSuperwallTextos",
       "./plugins/withFacebookAndroidSdk",
       [
         "expo-build-properties",

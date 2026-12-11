@@ -15,7 +15,8 @@ import {
 import { creditarBoasVindas } from './boasVindas';
 import { decidirGravacaoDaCompra, scanDaCompraPerdido } from './regraRotinaCompra';
 import { comTravaDaRotina } from './travaRotina';
-import { limparPosCompraV2 } from './posCompraV2';
+import { limparPosCompraV2, usePosCompraV2 } from './posCompraV2';
+import { marcarAvisoSemFotos } from './avisoSemFotos';
 import { ligarFilaAConta, tentarEnviarFila } from './filaProdutosCasa';
 import { comprovantesApple, dataDaCompraMaisRecente } from './comprovanteApple';
 import {
@@ -152,6 +153,9 @@ async function executar(): Promise<FimDaCompra> {
     scanSalvoMem = null;
     rotinaSalvaMem = false;
     falhasMem = 0;
+    // "Não tenho produtos agora" no pós-compra: a aba Rotina mostra, na 1ª abertura, o aviso de
+    // que a rotina saiu com sugestões do catálogo (lib/avisoSemFotos.ts, fluxo guiado 10/dez/2026).
+    if (usePosCompraV2.getState().semProdutos) await marcarAvisoSemFotos(uid);
     limparPosCompraV2();
     // Conta criada e compra concluída: o pós-compra acabou (retomada e lembrete saem).
     void import('./posCompraProgresso').then((m) => m.apagarProgresso()).catch(() => {});

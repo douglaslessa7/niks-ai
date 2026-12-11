@@ -22,3 +22,30 @@ index 42a8396..9ca3035 100644
          "paywallInfo": paywallInfo.toJson(),
        ]
      case .transactionAbandon(let product, let paywallInfo):
+diff --git a/node_modules/expo-superwall/ios/Bridges/SuperwallDelegateBridge.swift b/node_modules/expo-superwall/ios/Bridges/SuperwallDelegateBridge.swift
+index 9dcde39..815e3ae 100644
+--- a/node_modules/expo-superwall/ios/Bridges/SuperwallDelegateBridge.swift
++++ b/node_modules/expo-superwall/ios/Bridges/SuperwallDelegateBridge.swift
+@@ -59,13 +59,21 @@ final class SuperwallDelegateBridge: SuperwallDelegate {
+     info: [String: Any]?,
+     error: Error?
+   ) {
+-    let data: [String: Any] = [
++    var data: [String: Any] = [
+       "level": level,
+       "scope": scope,
+       "message": message,
+       "info": info,
+       "error": error?.localizedDescription,
+     ]
++    // NIKS (patch-package, 10/dez/2026): o erro original da loja (domínio e código do NSError,
++    // ex.: SKErrorDomain 2 / StoreKit.StoreKitError) — o TransactionError do evento só leva o texto.
++    if let error = error {
++      let ns = error as NSError
++      data["errorDomain"] = ns.domain
++      data["errorCode"] = ns.code
++      data["errorDescription"] = String(String(describing: error).prefix(300))
++    }
+     sendEvent(withName: "handleLog", body: data)
+   }
+ 

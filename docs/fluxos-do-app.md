@@ -22,6 +22,7 @@ abertura (vídeo) → nome → código de grupo (só com o modo convidada ligado
 - Perguntas: sol, tipo de pele (a tela antiga `skin-type.tsx`, sem mudança, aberta por `(scan)/pergunta?q=tipoPele`; grava `skin_type` → `users.tipo_pele` no cadastro; traduzida para o inglês só no que aparece, textos aprovados em 09/dez/2026), protetor, ácidos, maquiagem, gravidez, isotretinoína, alergia, orçamento.
 - O consentimento de IA fica dentro da câmera.
 - Antes da compra só roda `analise-rapida`. Análise completa e rotina vêm depois.
+- Análise rápida com a internet caindo (1.69, `lib/regraTentativaRede.ts`): erro de rede ("Network request failed") tenta até 4 vezes, esperando 2 s, 4 s e 8 s, com a barra andando; outro erro tenta 2 vezes. Só depois disso aparece "Confira a internet e tire a foto de novo".
 - São números fixos, não calculados: 40% e 30% das cartas, "200 mil" e os passos da rotina pronta.
 - O funil tem 30 passos (`OB_STEPS`). O 23 nunca é emitido.
 
@@ -40,6 +41,8 @@ pc-boas-vindas → pc-criar-rotina → (pc-camera) → pc-gerando → pc-rotina-
 - Produtos de casa: cada foto é identificada na hora; +20 pontos por produto reconhecido e único, até 7. A fila de envio vale 7 dias.
 - Retomada: volta à tela em que parou. A ex-convidada nunca retoma. Limite real em [em-aberto.md](em-aberto.md).
 - Lembrete local 10 minutos depois, só sem conta e com permissão já dada.
+- Primeira rotina = resultado do lote (branch `rotina-guiada`, 1.69): quem mandou fotos espera o lote na `loading-rotina` por até 45 s, com "Encaixando seus {{n}} produtos na sua rotina…", e cai no `lote-resultado` em modo primeira rotina (`?primeira=1`): título "Montei sua rotina com {{usados}} dos seus {{total}} produtos", sem "Usar a nova / Manter a atual", "Continuar" e o X levam à Home. Nenhum produto reconhecido: "Não consegui reconhecer seus produtos pelas fotos." e "Montei sua rotina com sugestões. Escaneie um produto quando quiser e eu troco." O servidor fecha esse lote como `erro` ("nenhum produto identificado"), e a espera trata esse erro como resultado (`loteSemProdutoReconhecido`, `lib/rotinaLotes.ts`): a tela mostra só o aviso e "Continuar". Produtos reconhecidos mas nenhum entrou na rotina (o motor recusou todos): "Nenhum dos seus produtos entrou na rotina agora" e "Veja abaixo o motivo de cada um. Eles continuam na sua estante.", com a lista "Ficaram de fora". Os passos da primeira rotina vêm da Minha rotina como ficou (a mesma fonte da aba Rotina), não da rotina gravada no lote: a espera também aguarda a recomendação refeita (até 30 s, `esperarRecomendacaoDoLote`), e o resultado lê `listarMinhaRotina`; "Ficaram de fora" vem do lote, sem o que estiver na Minha rotina. Sem Minha rotina legível, os passos do lote, como antes. Passou de 45 s ou o lote deu outro erro: Home como antes (aviso do topo e push). Lote pronto do pós-compra (aplicado ou igual): a recomendação de produtos é refeita uma vez com `regenerate` e o `lote_id` (`lib/loteDoPosCompra.ts`), porque a primeira foi feita com a estante vazia; com o `lote_id`, o que o lote deixou de fora não volta na rotina (`recomendar-produtos` v54).
+- "Não tenho produtos agora" (branch `rotina-guiada`): na 1ª abertura da Rotina, no lugar do tutorial, desce o aviso "Montei com sugestões do catálogo. / Tem produtos em casa? Escaneie e eu reorganizo sua rotina com eles." com "Escanear" (abre o lote e grava a intro como `escanear`); deslizar para cima dispensa e grava `depois`. Marca no aparelho, por conta (`lib/avisoSemFotos.ts`). Textos do pedido de 10/dez; o rótulo "Escanear" do botão: CONFIRMAR COM FELIPE.
 
 ## Convidada e grupos por código
 
@@ -56,8 +59,11 @@ Ligado no servidor (`grupos_config.convidada_ligada`). A convidada entra com o c
 **Home.** Herói do skincare, missões, pontos do dia, "Pra você" (espinha, scan, chat, progresso, produto, conquistas), grupo e produtos. O botão de skincare só acende na janela do horário dela.
 
 **Rotina.** A ideal (`protocolos`) é só leitura e nasce na compra, é refeita uma vez no primeiro scan dentro do app e quando a aba abre sem rotina. A Minha rotina (`minha_rotina_passos`) é a que ela edita. A sessão vai de `/skincare` a `/skincare-sessao`, check-in e carta ou pontos. Horários só se editam no Perfil. A leitura da rotina tem tempo-limite (20 s; Minha rotina 30 s; geração 90 s): estourou, a tela de erro de sempre, com "Tentar novamente". Sem usuária com a aba na tela: sem sessão vai ao login, senão à mesma tela de erro. Na lista, só o passo que vale hoje leva número (1…n, o mesmo n do contador "k/n"); o de outro dia, apagado, fica com o círculo vazio e não vira check na rotina concluída. O banco tira contraindicações antes de gravar (ver [servidor](servidor-e-funcoes.md#trava-de-contraindicação)).
+- Mesmo produto em dois passos do mesmo período (1.69, `lib/minhaRotina.ts`, `tirarDosOutrosPassos`): pôr um produto num passo o tira do outro passo da manhã (ou da noite) em que estava. Vale para toda escolha de produto (folha de escolher, scan de produto, estante, recomendação). O outro período não muda. A aba Rotina já mostra o passo antigo vazio na hora.
 
 **Lote.** Monta a rotina com até 7 produtos de casa, um lote por dia. Entradas: primeira opção do chat, tutorial da Rotina e atalho do guia. Só a frente do produto. Cada foto tenta subir até 3 vezes quando a rede cai ou o servidor responde 5xx/408/429 (espera de 0,8 s e 2 s, `lib/reenvioRede.ts`); só então aparece o erro. Vale para a aba Rotina e para a fila do pós-compra.
+
+Reenvio da fila do pós-compra (branch `rotina-guiada`, 1.69; `lib/envioFilaCasa.ts`): os caminhos das fotos no bucket ficam na fila antes de iniciar o lote. Se a resposta do servidor se perde, o reenvio procura em `rotina_lotes` um lote da conta com esses caminhos e trata como enviado; sem lote, reaproveita as mesmas fotos. No teto do dia, um lote de hoje criado depois da fila conta como o dela (`lote_enviado` com `retomado`), sem `lote_erro`. As fotos do bucket só saem quando o servidor responde com erro, nunca em falha de rede. Teste no simulador: arquivo `Documents/niks-dev-perder-resposta-lote` (só em desenvolvimento, vale uma vez) cria o lote e devolve erro de rede ao app.
 
 Com o gravador único ([servidor](servidor-e-funcoes.md#gravador-único-da-minha-rotina); no branch `feat/rotina-gravador-unico`, ainda não publicado):
 
@@ -74,6 +80,14 @@ Com o gravador único ([servidor](servidor-e-funcoes.md#gravador-único-da-minha
 - A fila do pós-compra manda a data das fotos. Se a rotina dela mudou depois disso, também vira proposta.
 - Sem rotina ainda, aplica direto.
 - A tela do lote lista só os produtos fotografados. Os da estante entram na Minha rotina sem aparecer ali.
+
+Fluxo guiado na Rotina (branch `rotina-guiada`, 1.69):
+
+- Produto do catálogo num passo sai como `quero_comprar` (antes `tenho`) e o card mostra a tag "Sugestão · você ainda não tem" (cor da "Quero comprar"). Vale também para o item da estante que veio do catálogo e está como "quero comprar": é assim que o motor grava as sugestões dele (o passo aponta para a estante). Item escaneado ou que ela marcou "Acabou" mostra o rótulo de sempre.
+- Folha de troca de produto: Da sua estante → Seus escaneados → recomendados do tipo do passo → Recomendados pra você.
+- Tutorial, tela 1: "Sua rotina está montada" / "Cada passo já tem um produto escolhido pra sua pele. Quer trocar algum? É só tocar."
+- Passo sem produto (card e guia passo a passo): "Ver sugestões", no lugar de "Escolher produto".
+- Sem o subtítulo "3 de 4 passos da manhã" no desafio 3: ninguém vê texto de "falta escolher".
 
 **Produtos.** Estante (tenho, quero, acabou), recomendados por passo, escaneados, faixa de preço por marca e aviso de troca de produto.
 
@@ -113,6 +127,7 @@ Valores de `cartas_config`, lidos em produção. Mudam sem deploy.
 | 4 desafios | 20, 20, 30, 30 |
 | Boas-vindas | 100 + 20 por produto, até 7 |
 
+- Desafios: 1 escanear um produto, 2 colocar na estante, 3 "Fazer sua primeira rotina", 4 fazer o skincare. No branch `rotina-guiada` o app considera o 3 feito quando ela conclui a rotina de um período (marcou todos os passos), o mesmo dado do 4 (`rotinas_concluidas`). O servidor ainda calcula e paga o 3 pela regra antiga (todos os passos de um período com produto) até a migration da regra nova ter OK. Guia do 3: aba Rotina → "Marque cada passo conforme for fazendo. Marcou todos, sua primeira rotina está feita." → "Pronto! Você fez sua primeira rotina."
 - Raridade multiplica por 3 (marcos de 7, 14 e 30 dias, campeã, dia 7 e 10% de sorte). Pontos em dobro multiplica por 2 por 2 dias.
 - No modo pontos (o app manda `regras: 3`) só existem cartas de poder: proteção de sequência e pontos em dobro.
 - O dia vira às 04:00 (Brasília).

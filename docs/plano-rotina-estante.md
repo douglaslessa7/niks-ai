@@ -154,3 +154,31 @@ Tudo certo: `gravador = 'todas'`. Os eventos `rotina_substituida` de menos de 1 
 - **Ficha sem INCI.** Regra conservadora: nunca entra como forte.
 - **Pisos de concentração e FPS** ainda propostos. Validar com dermatologista antes da etapa 3.
 - **Textos novos** dependem do OK do Felipe.
+
+## 1.70 — Plano se adapta ao produto dela
+
+Proposta, nada implementado. Hoje, produto dela com um ativo forte que o plano não tem fica de fora ("Tem [ativo], um ativo forte que não está na sua rotina agora…", `casa.ts`, corte `forte`, só para o que fica na pele). A ideia: quando o ativo for seguro para o perfil dela, o plano passa a incluir esse ativo em vez de recusar o produto.
+
+### O que os dados mostram (consulta só de leitura, 10/dez/2026, lotes prontos dos últimos 30 dias, sem contas de teste)
+
+- 1.115 lotes, 5.712 produtos reconhecidos, 2.293 recusas. O corte `forte` respondeu por 782 delas (34%), em 507 lotes (perto de 45%). A maioria dos lotes é de antes da v43 do `montar-rotina-com-produtos` (09/dez, 21:46 UTC).
+- Ativos mais recusados: ácido glicólico 257, retinol + retinal 171, ácido salicílico 105, ácido lático 98, vitamina C 90, ácido mandélico 44.
+- Lotes em que o corte `forte` recusou todos os produtos dela: 17 (14 com um produto só).
+- Amostra de 30 recusas (10 de glicólico, 10 de retinoide, 7 de salicílico, 3 de outros), cruzando perfil, último scan e passos do lote: 16 seriam seguras se o plano se adaptasse, 4 seriam seguras só trocando ou alternando com o ativo forte que o plano já tem, 9 com ressalva, 1 não. Retinol e retinal foram os mais claros (9 de 10 seguros, quase sempre sem outro ativo forte na rotina). A avaliação é do Claude, não de dermatologista. CONFIRMAR COM FELIPE.
+
+### Travas (as três valem juntas)
+
+1. **Pele sensível, barreira comprometida ou contraindicação no scan** (`barrier_status` diferente de íntegra, `contraindicacoes` com ácido esfoliante ou retinoide, ou pele sensível no perfil): não adapta. No máximo, entra com "2 a 3 vezes por semana", se o Felipe aprovar esse meio-termo.
+2. **Outro ativo forte já no plano:** alternar noites ou substituir o passo do plano pelo produto dela. Nunca somar. O limite de 2 fortes e os conflitos da conferência final continuam valendo.
+3. **Rótulo não lido** (`leu_rotulo` falso; 13 de 30 na amostra): cautela. Sem a lista, a concentração é desconhecida; adaptar só com frequência baixa, ou pedir a foto do verso.
+
+As regras de antes continuam na frente: gravidez, amamentação e tentante (perfil incompleto conta como gestante), isotretinoína, reações marcadas por ela.
+
+### Enxágue: esfoliante e máscara no corte `forte`
+
+Na amostra, um gel esfoliante e uma máscara de argila foram recusados pelo corte `forte`. Conferido no código e nos dados:
+
+- A lista de categorias que saem com água é `SAI_COM_AGUA` em `supabase/functions/_shared/motor/casa.ts` (`['limpeza', 'limpeza_oleosa']`). Ela vale no corte por produto (`corteDeSeguranca`, "Ativo forte fora do plano") e na conferência final do limite de 2 fortes (`enxague`). O `ficha.ts` tem outra lista, `enxagueDe` (limpeza e máscara), usada na ficha, não nesse corte.
+- Esfoliante e máscara não estão em `SAI_COM_AGUA`, mas desde a v43 do `montar-rotina-com-produtos` e a v49 do `recomendar-produtos` (09/dez/2026) eles têm caminho próprio: entram 1 noite por semana numa noite sem ativo forte, e o corte `forte` não vale nesse caminho (`casa.ts`, passo semanal). Os dois casos da amostra são de lotes anteriores a isso.
+- Recusas pelo corte `forte` por categoria, antes e depois da v43: esfoliante 34 → 1, máscara 3 → 0. O caso depois é um peeling forte (AHA 30% + BHA 2%) sem rótulo lido, que ficou fora pelo corte `forte` em vez de entrar no passo semanal ou sair com "Sem a lista de ingredientes…". Causa a conferir.
+- **Tamanho da correção:** pôr `esfoliante` e `mascara` em `SAI_COM_AGUA` seria errado, porque a categoria esfoliante inclui produtos que ficam na pele (discos, tônicos e esfoliantes líquidos de ácido). O que resta é investigar esse caso único: algumas linhas em `casa.ts`, testes em `estante_test.ts` e publicar `montar-rotina-com-produtos` e `recomendar-produtos` (as duas usam o `casa.ts`). Pequeno, sem migration.

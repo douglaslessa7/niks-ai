@@ -40,6 +40,7 @@ import { assinaturaDoAppleId, compraRecenteNoServidor, conferirPortao } from '..
 import { deveriaPerguntar } from '../../lib/regraCompra';
 import { marcarCompraNestaSessao } from '../../lib/sinalCompra';
 import { registrarAceiteNaCompra } from '../../lib/aceiteTermos';
+import { aoCompraAprovadaDepois } from '../../lib/compraFalhou';
 import PerguntaAssinatura, { PERGUNTA_ASSINATURA_LIGADA } from '../../components/assinatura/PerguntaAssinatura';
 import ConfirmandoPagamento from '../../components/assinatura/ConfirmandoPagamento';
 import { deveEsperarServidor, esperarConfirmacao, type Confirmando } from '../../lib/esperaCompra';
@@ -295,12 +296,30 @@ export default function PaywallSoft() {
     void present(placementBase(), 'confirmacao_voltou');
   };
 
+  // Compra "falhou" que a Apple aprovou depois (1.69, lib/compraFalhou.ts): libera como uma compra
+  // normal. Se o paywall ainda está na tela, fecha sem reapresentar (supressão de uso único).
+  const paywallAberto = useRef(false);
+  const confirmarRef = useRef(confirmarESeguir);
+  confirmarRef.current = confirmarESeguir;
+  useEffect(() => aoCompraAprovadaDepois(async (c) => {
+    if (!telaViva.current) return;
+    await pwDecisao(`compra aprovada depois do falhou (${c.origem})`, 'CONFIRMAR a compra', 'paywall',
+      `Fonte: ${c.fonte}, ${Math.round(c.msDesdeFalha / 1000)} s depois da falha.`);
+    if (paywallAberto.current) {
+      armSuppressReapresentar();
+      try { await Superwall.shared.dismiss(); } catch {}
+    }
+    await confirmarRef.current('purchased');
+  }), []);
+
   const { registerPlacement } = usePlacement({
     onPresent: () => {
+      paywallAberto.current = true;
       falhasRef.current = falhasAoApresentar(falhasRef.current, falhouAoCarregarRef.current);
       setSemPaywall(false);
     },
     onDismiss: async (info, result?: PaywallResult) => {
+      paywallAberto.current = false;
       // A decisão é pura (`decidirAoFechar`, lib/paywallFlow.ts — testada), nesta ordem:
       // 1. supressão (cupom / folha da Apple pedindo o downsell): ignora, uso único;
       // 2. compra ou restauração: pós-compra — nunca downsell, nem para a convidada;

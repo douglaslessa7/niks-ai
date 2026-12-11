@@ -152,6 +152,15 @@ const SUPERWALL_API_KEYS = {
   android: superwallKey(process.env.EXPO_PUBLIC_SUPERWALL_ANDROID_KEY),
 };
 
+// Alerta do Superwall quando "Restaurar compra" não acha assinatura (1.69, texto aprovado pelo
+// Felipe em 10/dez/2026). O SDK só tem esse texto em inglês ("No Subscription Found"). Em inglês
+// fica o do SDK. O alerta de compra pendente é traduzido em plugins/withSuperwallTextos.js.
+const RESTAURAR_SEM_ASSINATURA = {
+  title: 'Nenhuma assinatura encontrada',
+  message: 'Não encontramos uma assinatura ativa para a sua conta.',
+  closeButtonTitle: 'OK',
+};
+
 // Delega compras e restaurações do Superwall para o RevenueCat.
 // Sem este controller, o Superwall processa via StoreKit direto e o RevenueCat
 // não sabe da compra — getCustomerInfo() retorna "não assinante" e o paywall volta.
@@ -432,7 +441,7 @@ export default function RootLayout() {
           // para o celular em espanhol/francês também cair no "en" do Localization do Superwall.
           // passIdentifiersToPlayStore: no Android, o appUserId do Superwall vai para a Play Store na
           // compra (no iOS o SDK já manda o appUserId-UUID como appAccountToken sozinho).
-          options={{ manualPurchaseManagement: true, passIdentifiersToPlayStore: true, ...(emIngles ? { localeIdentifier: 'en_US' } : {}) }}
+          options={{ manualPurchaseManagement: true, passIdentifiersToPlayStore: true, ...(emIngles ? { localeIdentifier: 'en_US' } : { paywalls: { restoreFailed: RESTAURAR_SEM_ASSINATURA } }) }}
         >
           <CustomPurchaseControllerProvider controller={superwallPurchaseController}>
             <GestureHandlerRootView style={{ flex: 1 }}>

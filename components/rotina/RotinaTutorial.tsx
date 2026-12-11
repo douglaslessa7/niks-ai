@@ -3,7 +3,7 @@
 // (`NiksRoutineTutorial`, telas 54a/54b). Aparece UMA vez por conta
 // (`users.rotina_intro_status` null); quem grava a escolha é a Rotina (`escolherIntro`).
 //
-//   · Momento 1 — "Últimos detalhes da sua rotina ideal": passos GENÉRICOS (iguais para
+//   · Momento 1 — "Sua rotina está montada" (10/dez/2026): passos GENÉRICOS (iguais para
 //     todas, com produtos genéricos sem marca) em cards; a
 //     cada 3,2 s alternam sozinhos entre manhã e noite (como o 54a). "Continuar".
 //   · Momento 2 — os cards saem e os produtos se juntam numa moldura de scan:
@@ -312,8 +312,8 @@ export default function RotinaTutorial({ onEscolha }: Props) {
       <Reanimated.View style={[palcoBase, conteudoSt]} pointerEvents="box-none">
         {/* Textos dos dois momentos */}
         <Reanimated.View style={[st.textos, t1St]} pointerEvents="none">
-          <Text style={st.titulo}>{t('Últimos detalhes da\nsua rotina ideal')}</Text>
-          <Text style={st.sub}>{t('Falta só escolher os produtos de cada passo, de manhã e de noite.')}</Text>
+          <Text style={st.titulo}>{t('Sua rotina está montada')}</Text>
+          <Text style={st.sub}>{t('Cada passo já tem um produto escolhido pra sua pele. Quer trocar algum? É só tocar.')}</Text>
         </Reanimated.View>
         <Reanimated.View style={[st.textos, t2St]} pointerEvents="none">
           <Text style={st.titulo}>{t('Quer usar o que\njá tem em casa?')}</Text>

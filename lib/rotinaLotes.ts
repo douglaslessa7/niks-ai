@@ -19,6 +19,7 @@ import { idioma } from './i18n';
 import { getScanCutouts } from './scanCutouts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { trackFora } from './mixpanel/MixpanelProvider';
+import { refazerRecomendacaoDoLote } from './loteDoPosCompra';
 
 // Mixpanel: `lote_concluido` / `lote_erro` uma vez por lote, quando o app vê o fim (na tela
 // "Montando…" ou no aviso dentro do app). Ids já medidos ficam no aparelho. Só lotes que
@@ -98,6 +99,13 @@ export type Lote = {
   versao_id: string | null;
 };
 
+/** O servidor não reconheceu nenhum produto nas fotos: o lote termina em 'erro' com esta
+ *  mensagem (montar-rotina-com-produtos, `NenhumIdentificado`). A primeira rotina trata esse
+ *  caso como resultado (rotina com sugestões), não como falha. */
+export function loteSemProdutoReconhecido(l: Pick<Lote, 'status' | 'erro'> | null | undefined): boolean {
+  return !!l && l.status === 'erro' && /^nenhum produto identificado/i.test(l.erro ?? '');
+}
+
 const CAMPOS = 'id, status, caminhos, tem_rotulo, resultado, erro, criado_em, concluido_em, visto_em, aplicado_em, rotina_status, versao_id';
 
 /** 00:00 de hoje no fuso de Brasília (UTC−3, sem horário de verão), em ISO. */
@@ -118,6 +126,8 @@ export async function loteDeHoje(userId: string): Promise<Lote | null> {
 export async function buscarLote(id: string): Promise<Lote | null> {
   const { data } = await supabase.from('rotina_lotes').select(CAMPOS).eq('id', id).maybeSingle();
   void medirFimDoLote((data as Lote | null) ?? null);
+  // Lote do pós-compra que terminou: a recomendação é refeita com a estante (uma vez).
+  void refazerRecomendacaoDoLote((data as Lote | null) ?? null);
   return (data as Lote | null) ?? null;
 }
 
@@ -131,6 +141,7 @@ export async function lotePendente(userId: string): Promise<Lote | null> {
     .eq('user_id', userId).is('visto_em', null)
     .order('criado_em', { ascending: false }).limit(1).maybeSingle();
   void medirFimDoLote((data as Lote | null) ?? null);
+  void refazerRecomendacaoDoLote((data as Lote | null) ?? null);
   return (data as Lote | null) ?? null;
 }
 
@@ -153,7 +164,8 @@ export async function iniciarLote(caminhos: string[], temRotulo: boolean[], base
     if (status === 429) throw new TetoDoDiaError('teto');
     throw error;
   }
-  if (!data?.lote_id) throw new Error('sem lote_id');
+  // Respondeu sem o código: é resposta do servidor (não de rede) — lib/envioFilaCasa.ts.
+  if (!data?.lote_id) throw Object.assign(new Error('sem lote_id'), { servidor: true });
   return data.lote_id as string;
 }
 

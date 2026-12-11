@@ -2,7 +2,13 @@
 // Desafios do primeiro acesso (08/nov/2026) — o card "Suas missões" no topo da home.
 //   1. Escanear um produto;
 //   2. Colocar na estante;
-//   3. Colocar os produtos nos passos da rotina (todos de UM período);
+//   3. Fazer sua primeira rotina (10/dez/2026, fluxo guiado; antes "Colocar os produtos nos
+//      passos da rotina"): concluído ao marcar todos os passos de UM período. A rotina já sai
+//      montada com produtos, então "pôr produto em todos os passos" deixou de ser tarefa dela.
+//      ⚠️ Regra NO APP (`regraDoApp`): o servidor ainda calcula e paga o d3 pela regra antiga
+//      (todos os passos de um período com produto) até a migration da regra nova ter OK.
+//      Concluir a rotina de um período grava `rotinas_concluidas`, que é o d4 no servidor:
+//      por isso o d3 do app = o d4 do servidor;
 //   4. Fazer o skincare.
 // O progresso e os pontos vêm do SERVIDOR, calculados dos dados reais (Edge Function
 // `cartas`, ação `missoes`, migration 20261113120000): cada desafio paga uma vez, na hora; o
@@ -21,7 +27,6 @@ import { useCachedQuery, invalidateCache, peekCache, writeCache } from './cache'
 import { getUserId, useUserId } from './currentUser';
 import { chamarCartas, type CartaGanha } from './cartasServidor';
 import { supabase } from './supabase';
-import { t } from './i18n';
 import { encerrarGuia, iniciarGuia, pedirProximoDesafio } from './guia';
 import { ganhouPontos } from './pontosAnimacao';
 
@@ -51,11 +56,15 @@ export const chaveMissoes = (uid: string) => `missoes:${uid}`;
 
 type OpcoesPontos = { segurar?: boolean };
 
+/** Desafio 3 pela regra do app (10/dez/2026): feito = concluiu a rotina de um período (o `d4`
+ *  do servidor, `rotinas_concluidas`). Os pontos continuam como o servidor paga. */
+const regraDoApp = (r: EstadoMissoes): EstadoMissoes => (r ? { ...r, d3: !!r.d4 } : r);
+
 /** Lê o estado no servidor e mostra a barra de nível dos pontos pagos agora. */
 export async function estadoMissoes(body: Record<string, unknown> = {}, opts: OpcoesPontos = {}): Promise<EstadoMissoes> {
   const r = await chamarCartas<EstadoMissoes>({ acao: 'missoes', ...body });
   if (r?.ganhos?.length) ganhouPontos(r.ganhos, opts);
-  return r;
+  return regraDoApp(r);
 }
 
 export function useMissoes() {
@@ -237,13 +246,10 @@ export function periodoDaRotina(e: EstadoMissoes | null | undefined): { periodo:
   return op[0];
 }
 
-/** "3 de 4 passos da manhã". */
-export function textoProgressoRotina(e: EstadoMissoes | null | undefined): string | null {
-  const p = periodoDaRotina(e);
-  if (!p || e?.d3) return null;
-  return p.periodo === 'am'
-    ? t('{{feitos}} de {{total}} passos da manhã', { feitos: p.com, total: p.passos })
-    : t('{{feitos}} de {{total}} passos da noite', { feitos: p.com, total: p.passos });
+/** Subtítulo do desafio 3. Desde 10/dez/2026 (fluxo guiado) não mostra mais "3 de 4 passos
+ *  da manhã" (passos COM PRODUTO): ninguém vê texto de "falta escolher". */
+export function textoProgressoRotina(_e: EstadoMissoes | null | undefined): string | null {
+  return null;
 }
 
 /**

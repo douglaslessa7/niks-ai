@@ -112,7 +112,7 @@ Antes, **1.68 (2) enviada ao TestFlight em 10/dez/2026** (commit `eeb039f`: a 1.
 Não entrou no código da 1.68 (fica para a próxima):
 
 - Impedir o mesmo produto em dois passos da rotina (app).
-- Consertar loop 'Maximum update depth exceeded' na tela da rotina (aparece desde 27/11; conta exemplo 78bfe822, 10/12 00:55 UTC).
+- Consertar loop 'Maximum update depth exceeded' na tela da rotina: feito no branch `rotina-guiada` (1.69), causa e conserto em [licoes-tecnicas.md](licoes-tecnicas.md).
 
 1. **Juntar.** Com o OK, juntar `release/1.68` no `newdesign3` e atualizar `~/Developer/niks-ai` (a única pasta que gera build). Conferir que o `newdesign3` local é igual ao do GitHub.
 2. **Projeto iOS.** `npm install`, `npx expo prebuild -p ios` (sem `--clean`) e `pod install` de dentro de `ios/`. Conferir a versão nos arquivos nativos (seção "Versão" acima):
@@ -185,6 +185,7 @@ Não religar (terminam antes de 21:30 de Brasília de 10/dez/2026): o vigia do s
 | `RCTPackagerConnection` indefinido | RN pronto em vez de compilado: manter `buildReactNativeFromSource: true` |
 | `No member named 'thread'` | Falta `patches/react-native+0.83.4.patch` |
 | Erro no pod `fmt` | `plugins/withFmtCxx17.js` (fmt 11.0.2 em C++17) |
+| Alerta de compra pendente do Superwall em inglês ou com "responsável" | `plugins/withSuperwallTextos.js` (reescreve a tradução `pt*` do pod no `pod install`; conferir no `ios/Pods/SuperwallKit/.../pt_BR.lproj/Localizable.strings`) |
 | Parado em "Planning build" | Pasta no iCloud |
 | `hermesc: No such file` | Falta `HERMES_CLI_PATH` |
 | "Provisioning profile doesn't include the device" | `-allowProvisioningDeviceRegistration` |

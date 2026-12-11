@@ -9,6 +9,12 @@
 //     (o servidor não diz a posição);
 //   · "Ficaram de fora": motivo, selo "Não indicado pra você" / "Não identificado" e o
 //     aviso de precisão baixa de quem foi sem rótulo.
+// MODO "PRIMEIRA ROTINA" (`?primeira=1`, fluxo guiado de 10/dez/2026): vem da tela de espera do
+// pós-compra (`(onboarding)/loading-rotina`), que esperou o lote das fotos dela. Título "Montei sua
+// rotina com X dos seus Y produtos", sem "Usar a nova / Manter a atual", e o botão final (e o X)
+// levam para a Home. Nenhum produto reconhecido: "Não consegui reconhecer seus produtos pelas
+// fotos." + "Montei sua rotina com sugestões. Escaneie um produto quando quiser e eu troco."
+// Evento `primeira_rotina_lote_vista` { usados, total, esperou_s }.
 // "Ir para minha rotina" (e o X) levam para a Rotina. Nenhum produto serviu → a rotina
 // atual dela não muda (o servidor não aplica rotina vazia) e a tela diz isso. Abrir
 // marca o lote como visto (some o aviso).
@@ -25,10 +31,13 @@ import { invalidateCache } from '../../lib/cache';
 import { getUserId } from '../../lib/currentUser';
 import { diaCurto, diasDoPasso } from '../../lib/frequencia';
 import { ROTULO_TIPO, tipoPorTexto, type TipoPasso } from '../../lib/tipoPasso';
-import { buscarLote, fotosDoLote, marcarVisto, recusarProposta, usarProposta, type Lote, type ProdutoResultado } from '../../lib/rotinaLotes';
+import { buscarLote, fotosDoLote, loteSemProdutoReconhecido, marcarVisto, recusarProposta, usarProposta, type Lote, type ProdutoResultado } from '../../lib/rotinaLotes';
 import VoltarPelaBorda from '../../components/VoltarPelaBorda';
 import { getCutoutsByProductId } from '../../lib/productCutouts';
 import { t } from '../../lib/i18n';
+import { trackFora } from '../../lib/mixpanel/MixpanelProvider';
+import { esperarRecomendacaoDoLote } from '../../lib/loteDoPosCompra';
+import { listarMinhaRotina, type MinhaRotina, type PassoRotina } from '../../lib/minhaRotina';
 
 const INK = '#121212';
 const PINK = '#FF5EA8';
@@ -53,6 +62,8 @@ type Passo = {
   dias: string[] | null; low: boolean; indice: number | null; tipo: TipoPasso | null;
   /** Motor novo: produto do catálogo sugerido para o passo que falta (foto sem fundo). */
   sugeridoId?: string | null;
+  /** Primeira rotina (Minha rotina): foto do produto quando não há a do lote nem o recorte acima. */
+  imagem?: string | null;
 };
 
 function nomeProduto(p?: ProdutoResultado | null): string {
@@ -62,12 +73,17 @@ function nomeProduto(p?: ProdutoResultado | null): string {
 
 export default function LoteResultado() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, primeira: primeiraParam, esperou } = useLocalSearchParams<{ id: string; primeira?: string; esperou?: string }>();
+  const primeira = primeiraParam === '1';
   const [lote, setLote] = useState<Lote | null>(null);
   const [fotos, setFotos] = useState<Record<number, string>>({});
   // Recortes sem fundo dos produtos do catálogo sugeridos (só o recorte: regra do catálogo).
   const [recortes, setRecortes] = useState<Record<string, string>>({});
   const [per, setPer] = useState<'am' | 'pm'>('am');
+  // Primeira rotina: a Minha rotina como ficou de verdade (depois da recomendação refeita), a
+  // mesma que a aba Rotina mostra. Uma fonte só para os passos; sem ela, os passos do lote.
+  const [minha, setMinha] = useState<MinhaRotina | null>(null);
+  const [minhaLida, setMinhaLida] = useState(!primeira);
   const perV = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -75,12 +91,23 @@ export default function LoteResultado() {
     (async () => {
       const l = await buscarLote(id);
       setLote(l);
-      if (!l) return;
+      if (!l) { setMinhaLida(true); return; }
       if (l.resultado && !l.resultado.rotina.am.length && l.resultado.rotina.pm.length) setPer('pm');
       void marcarVisto(l.id);
       // A Minha rotina mudou no servidor: a Rotina precisa reler.
-      const uid = await getUserId();
+      const uid = await getUserId().catch(() => null);
       if (uid) { invalidateCache(`minharotina:${uid}`); invalidateCache(`lotehoje:${uid}`); }
+      if (primeira && l.resultado) {
+        // A tela de espera já esperou a recomendação refeita; se ela ainda estiver em curso
+        // (chegou por outro caminho ou passou do teto), espera aqui.
+        await esperarRecomendacaoDoLote(l.id, 30_000);
+        const m = uid ? await listarMinhaRotina(uid).catch(() => null) : null;
+        if (m && (m.am.length || m.pm.length)) {
+          setMinha(m);
+          if (!m.am.length) setPer('pm');
+        }
+      }
+      setMinhaLida(true);
       setFotos(await fotosDoLote(l).catch(() => ({})));
       const ids = (l.resultado?.faltam ?? []).map((f) => f.produto?.id).filter((x): x is string => !!x);
       if (ids.length) {
@@ -97,12 +124,20 @@ export default function LoteResultado() {
 
   const r = lote?.resultado ?? null;
   const porIndice = useMemo(() => new Map((r?.produtos ?? []).map((p) => [p.indice, p])), [r]);
-  const totalNaRotina = new Set([...(r?.rotina.am ?? []), ...(r?.rotina.pm ?? [])].map((s) => s.produto_indice)).size;
+  // Produtos do lote pelo item da estante (para achar a foto e a nota deles na Minha rotina).
+  const porColecao = useMemo(() => new Map((r?.produtos ?? []).filter((p) => p.colecao_item_id).map((p) => [p.colecao_item_id!, p])), [r]);
+  // Itens da estante que estão na Minha rotina como "tenho" (os produtos dela em uso).
+  const naMinha = useMemo(() => new Set([...(minha?.am ?? []), ...(minha?.pm ?? [])]
+    .filter((x) => x.produto?.origem === 'estante' && x.produto.status === 'tenho').map((x) => x.produto!.id)), [minha]);
+  const totalNaRotina = minha
+    ? (r?.produtos ?? []).filter((p) => p.colecao_item_id && naMinha.has(p.colecao_item_id)).length
+    : new Set([...(r?.rotina.am ?? []), ...(r?.rotina.pm ?? [])].map((s) => s.produto_indice)).size;
   const total = lote?.caminhos.length ?? 0;
 
   // Passos do período: os dela + os que faltam, cada um no lugar certo.
   const passos = useMemo<Passo[]>(() => {
     if (!r) return [];
+    if (minha) return minha[per].map((x) => passoDaMinha(x, porColecao));
     const lista: Passo[] = r.rotina[per].map((s) => {
       const p = porIndice.get(s.produto_indice);
       return {
@@ -131,7 +166,7 @@ export default function LoteResultado() {
       if (k < 0) lista.push(novo); else lista.splice(k, 0, novo);
     });
     return lista;
-  }, [r, per, porIndice]);
+  }, [r, per, porIndice, minha, porColecao]);
   const nh = passos.filter((s) => !s.miss).length;
   const nm = passos.length - nh;
 
@@ -142,6 +177,8 @@ export default function LoteResultado() {
     const out: { indice: number; brand: string; name: string; chip: string | null; chipBg: string; chipInk: string; why: string; low: boolean }[] = [];
     r.fora_da_rotina.forEach((f) => {
       const p = porIndice.get(f.produto_indice);
+      // Mesma fonte que os passos: o que está na Minha rotina não aparece como "de fora".
+      if (p?.colecao_item_id && naMinha.has(p.colecao_item_id)) return;
       vistos.add(f.produto_indice);
       const naoId = p && !p.identificado;
       out.push({
@@ -159,14 +196,26 @@ export default function LoteResultado() {
       out.push({ indice: p.indice, brand: '', name: t('Produto {{n}}', { n: p.indice }), chip: t('Não identificado'), chipBg: '#F1ECEF', chipInk: SOFT, why: NAO_IDENTIFICADO, low: false });
     });
     return out;
-  }, [r, porIndice]);
+  }, [r, porIndice, naMinha]);
 
-  const sair = () => router.replace('/(app)/protocolo' as any);
+  const sair = () => router.replace((primeira ? '/(app)/home' : '/(app)/protocolo') as any);
+  // Nenhum produto reconhecido pelas fotos (a rotina ficou com as sugestões do catálogo).
+  // Também quando o servidor não reconheceu nada: o lote termina em 'erro' sem resultado.
+  const semResultadoReconhecido = loteSemProdutoReconhecido(lote);
+  const nenhumReconhecido = semResultadoReconhecido || (!!r && !(r.produtos ?? []).some((p) => p.identificado));
+  const medido = useRef(false);
+  useEffect(() => {
+    if (!primeira || !(r || semResultadoReconhecido) || medido.current) return;
+    medido.current = true;
+    const s = Number(esperou);
+    trackFora('primeira_rotina_lote_vista', { usados: totalNaRotina, total, esperou_s: Number.isFinite(s) ? s : null });
+  }, [primeira, r, semResultadoReconhecido, totalNaRotina, total, esperou]);
 
   // A rotina mudou enquanto o lote montava (ou depois das fotos da compra): a montada ficou
   // guardada como proposta. Ela decide: "Usar a nova rotina" ou "Manter a atual" (registra a
   // recusa e fecha). Fechar pelo X não decide nada: a proposta continua guardada.
-  const proposta = lote?.rotina_status === 'proposta' && !!lote.versao_id;
+  // Primeira rotina: sem a decisão "Usar a nova / Manter a atual" (a proposta, se houver, fica guardada).
+  const proposta = !primeira && lote?.rotina_status === 'proposta' && !!lote.versao_id;
   const naoMudou = proposta || lote?.rotina_status === 'recusada';
   // Decidiu: relê o lote de hoje, senão o "Montar" reabriria a proposta já decidida.
   const esquecerProposta = async () => {
@@ -195,7 +244,25 @@ export default function LoteResultado() {
     }
   };
 
-  if (!lote || !r) {
+  // Primeira rotina sem nenhum produto reconhecido: não há rotina do lote para mostrar, só o
+  // aviso e o caminho para o app (a rotina dela é a das sugestões do catálogo).
+  if (primeira && semResultadoReconhecido) {
+    return (
+      <View style={{ flex: 1 }}>
+        <StatusBar style="dark" />
+        <LinearGradient colors={BG.am as any} locations={BG_STOPS as any} style={st.fill} />
+        <View style={{ paddingTop: 110, paddingHorizontal: 20, gap: 6 }}>
+          <Text style={st.titulo}>{t('Não consegui reconhecer seus produtos pelas fotos.')}</Text>
+          <Text style={st.sub}>{t('Montei sua rotina com sugestões. Escaneie um produto quando quiser e eu troco.')}</Text>
+        </View>
+        <TouchableOpacity onPress={() => { haptics.action(); sair(); }} activeOpacity={0.85} style={st.ir}>
+          <Text style={st.irTxt}>{t('Continuar')}</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  if (!lote || !r || !minhaLida) {
     return (
       <View style={{ flex: 1, backgroundColor: '#F9F3F6', alignItems: 'center', justifyContent: 'center' }}>
         {lote && !r
@@ -219,6 +286,21 @@ export default function LoteResultado() {
       <ScrollView contentContainerStyle={{ paddingTop: 54, paddingBottom: proposta ? 180 : 124 }} showsVerticalScrollIndicator={false}>
         <View style={{ height: 44 }} />
         <View style={{ marginTop: 12, paddingHorizontal: 20, gap: 6 }}>
+          {primeira ? (
+            // Primeira rotina: a rotina dela já existe (sugestões do catálogo), então nunca
+            // "continua como estava". Três casos: nada reconhecido, reconhecidos mas nenhum
+            // serviu (o motor recusou todos), ou parte usada.
+            <>
+              <Text style={st.titulo}>{nenhumReconhecido
+                ? t('Não consegui reconhecer seus produtos pelas fotos.')
+                : totalNaRotina > 0
+                ? t('Montei sua rotina com {{usados}} dos seus {{total}} produtos', { usados: totalNaRotina, total })
+                : t('Nenhum dos seus produtos entrou na rotina agora')}</Text>
+              {nenhumReconhecido && <Text style={st.sub}>{t('Montei sua rotina com sugestões. Escaneie um produto quando quiser e eu troco.')}</Text>}
+              {!nenhumReconhecido && totalNaRotina === 0 && <Text style={st.sub}>{t('Veja abaixo o motivo de cada um. Eles continuam na sua estante.')}</Text>}
+            </>
+          ) : (
+          <>
           <Text style={st.titulo}>{totalNaRotina ? (naoMudou ? t('Montamos uma nova rotina para você') : t('Sua rotina está pronta')) : t('Não deu para montar uma rotina')}</Text>
           <Text style={st.sub}>
             {totalNaRotina && naoMudou
@@ -227,6 +309,8 @@ export default function LoteResultado() {
               ? t('Montei com {{usados}} dos seus {{total}} produtos. Ela já é a sua rotina, e você pode mudar quando quiser.', { usados: totalNaRotina, total })
               : t('Nenhum dos produtos serviu para a sua pele agora, então sua rotina continua como estava. Veja o motivo de cada um abaixo.')}
           </Text>
+          </>
+          )}
         </View>
 
         {/* Manhã | Noite */}
@@ -274,8 +358,10 @@ export default function LoteResultado() {
                     {s.miss
                       ? (s.sugeridoId && recortes[s.sugeridoId]
                         ? <ExpoImage source={{ uri: recortes[s.sugeridoId] }} style={{ width: 42, height: 42 }} contentFit="contain" />
+                        : s.imagem
+                        ? <ExpoImage source={{ uri: s.imagem }} style={{ width: 42, height: 42 }} contentFit="contain" />
                         : <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M12 5v14M5 12h14" fill="none" stroke={PINK_TEXT} strokeWidth={2.2} strokeLinecap="round" /></Svg>)
-                      : !!fotos[s.indice!] && <ExpoImage source={{ uri: fotos[s.indice!] }} style={{ width: 42, height: 42 }} contentFit="contain" />}
+                      : !!(fotos[s.indice!] ?? s.imagem) && <ExpoImage source={{ uri: (fotos[s.indice!] ?? s.imagem)! }} style={{ width: 42, height: 42 }} contentFit="contain" />}
                   </View>
                   <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                     <Text style={[st.kicker, { color: s.miss ? PINK_TEXT : MUTED }]}>{s.kicker}</Text>
@@ -343,12 +429,37 @@ export default function LoteResultado() {
         </>
       ) : (
         <TouchableOpacity onPress={() => { haptics.action(); sair(); }} activeOpacity={0.85} style={st.ir}>
-          <Text style={st.irTxt}>{t('Ir para minha rotina')}</Text>
+          <Text style={st.irTxt}>{primeira ? t('Continuar') : t('Ir para minha rotina')}</Text>
         </TouchableOpacity>
       )}
     </View>
     </VoltarPelaBorda>
   );
+}
+
+// Passo da Minha rotina na forma da linha do tempo do resultado. Produto que ela tem ("tenho"):
+// card cheio, com a foto e a nota do lote quando veio dele. Sem produto dela: "Para completar",
+// com a sugestão do catálogo (só o recorte sem fundo, regra do catálogo).
+function passoDaMinha(x: PassoRotina, porColecao: Map<string, ProdutoResultado>): Passo {
+  const pr = x.produto;
+  const doLote = pr?.origem === 'estante' ? porColecao.get(pr.id) : undefined;
+  const tipo = tipoPorTexto(x.nome ?? x.ingrediente ?? '') ?? (doLote ? tipoPorTexto(doLote.categoria ?? '') : null);
+  const nomeDoProduto = pr ? [pr.marca, pr.nome].filter(Boolean).join(' · ') : '';
+  const nomeDoPasso = x.nome ?? (tipo ? t(ROTULO_TIPO[tipo]) : t('Passo'));
+  if (pr && pr.status === 'tenho') {
+    return {
+      miss: false, kicker: nomeDoPasso, title: nomeDoProduto || nomeProduto(doLote), text: x.instrucao ?? '',
+      note: doLote?.veredito === 'com_ressalva' && doLote.motivo ? doLote.motivo : null,
+      dias: diasDoPasso(x.dias), low: doLote?.precisao === 'baixa', indice: doLote?.indice ?? null, tipo,
+      imagem: pr.recorteUrl ?? pr.imagemUrl,
+    };
+  }
+  return {
+    miss: true, kicker: t('Para completar · {{tipo}}', { tipo: tipo ? t(ROTULO_TIPO[tipo]) : t('Passo') }),
+    title: nomeDoProduto || nomeDoPasso, text: nomeDoProduto ? nomeDoPasso : (x.instrucao ?? ''),
+    note: null, dias: diasDoPasso(x.dias), low: false, indice: null, tipo,
+    imagem: pr?.recorteUrl ?? null,
+  };
 }
 
 // "Sem a foto do rótulo, essa análise é menos exata." (precisão baixa).
