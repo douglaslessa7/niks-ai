@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { usePlacement } from 'expo-superwall';
+import Superwall from 'expo-superwall/compat';
 import { haptics } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { definirAbridorPaywall, fecharTrava, pularProximoPaywallDaMedalha, useTrava } from '../../lib/trava';
@@ -18,6 +19,7 @@ import { trackFora } from '../../lib/mixpanel/MixpanelProvider';
 import { enviarCompraConfirmada } from '../../lib/mixpanel/compraConfirmada';
 import { getUserId } from '../../lib/currentUser';
 import { registrarAceiteNaCompra } from '../../lib/aceiteTermos';
+import { aoCompraAprovadaDepois } from '../../lib/compraFalhou';
 
 const COR_CARTA = '#FFE3EF';
 
@@ -38,12 +40,17 @@ export default function AvisoCadeado() {
 
   // Cobre a tela entre a carta fechar e o paywall aparecer, para o grupo não surgir no meio.
   const [cobrindo, setCobrindo] = useState(false);
+  const paywallAberto = useRef(false);
+  const fechandoPorAprovacao = useRef(false);
   const { registerPlacement } = usePlacement({
-    onPresent: () => setCobrindo(false),
+    onPresent: () => { paywallAberto.current = true; setCobrindo(false); },
     onSkip: () => { setCobrindo(false); irParaCaminhada(); },
     onError: () => { setCobrindo(false); irParaCaminhada(); },
     onDismiss: async (_info, result) => {
+      paywallAberto.current = false;
       setCobrindo(false);
+      // Fechado pelo app porque a compra "falhou" foi aprovada depois: quem libera é o ouvinte abaixo.
+      if (fechandoPorAprovacao.current) { fechandoPorAprovacao.current = false; return; }
       if (result?.type !== 'purchased' && result?.type !== 'restored') {
         irParaCaminhada();
         trackFora('convidada_paywall_fechado', { origem: origem.current });
@@ -77,6 +84,19 @@ export default function AvisoCadeado() {
     router.replace('/(onboarding)/pc-boas-vindas' as any);
   };
 
+  // Entrada do app e cadeado (1.69, lib/compraFalhou.ts): a compra "falhou" que a Apple aprovou
+  // depois libera como uma compra normal (o mesmo `liberar`). Quem já é assinante não muda nada.
+  const liberarRef = useRef(liberar);
+  liberarRef.current = liberar;
+  useEffect(() => aoCompraAprovadaDepois(async (c) => {
+    if (!montado.current || useAcesso.getState().estado === 'assinante') return;
+    if (paywallAberto.current) {
+      fechandoPorAprovacao.current = true;
+      try { await Superwall.shared.dismiss(); } catch { fechandoPorAprovacao.current = false; }
+    }
+    useTrava.setState({ caminhadaDepois: false });
+    await liberarRef.current('compra', c.fonte);
+  }), []);
   // Comprou ou restaurou agora (dentro do paywall): só aqui a compra pode vir de outra conta.
   const confirmarCompra = async (tipo: 'purchased' | 'restored') => {
     const origemCompra = tipo === 'restored' ? 'restaurar' as const : 'compra' as const;

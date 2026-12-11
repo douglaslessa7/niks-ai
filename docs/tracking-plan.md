@@ -145,6 +145,7 @@ Todos os eventos desta tabela, exceto os de cupom e de pergunta, saem de `lib/mi
 | `trial_started` | Início de teste grátis (`freeTrialStart`, logo depois do `transactionComplete` da mesma compra) | paywall + produto |
 | `transaction_abandoned` | Desistiu na folha da Apple | paywall + produto |
 | `transaction_failed` | Compra falhou | `erro` (até 200 caracteres), `codigo` (`TransactionError` do SuperwallKit 4.14: 0 = pendente/aprovação, 1 = falha da StoreKit), `erro_detalhe` (motivo real, via `patches/expo-superwall+1.0.9.patch`; só na build com o patch) + paywall |
+| `compra_aprovada_depois_da_falha` | A compra deu "falhou" e a Apple aprovou depois, dentro de 10 min (1.69) | `origem` (`voltou_ao_app`, `depois_20s`, `depois_60s`), `fonte` (`portao` \| `servidor`), `ms_desde_falha`, `codigo` (o da falha) | `lib/compraFalhou.ts` |
 | `purchase_restored` | Restauração | `fonte: 'superwall'`, `restore_type` + paywall |
 | `coupon_viewed` | Tela do cupom aberta (`promo-cupom.tsx`, 1× por montagem) | — |
 | `assinatura_pergunta_vista` / `_usou` / `_recusou` | Pergunta "Você já tem uma assinatura" (`paywall-soft.tsx`). 1.68+: "Agora não" volta para a tela anterior ou, sem ela, abre o login | `vista`: `com_sessao`, `outra_conta`; `recusou` (1.68+): `destino`: `voltar` \| `login` |

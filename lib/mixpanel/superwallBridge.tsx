@@ -12,6 +12,7 @@ import { trackFora } from './MixpanelProvider';
 import { forcarPlano } from './perfil';
 import { reportarCompraAdapty } from '../adapty';
 import { guardarTransacaoDaCompra } from '../transacaoDaCompra';
+import { marcarCompraFalhou } from '../compraFalhou';
 
 function propsPaywall(info: PaywallInfo | null | undefined): Record<string, unknown> {
   return {
@@ -112,6 +113,8 @@ function aoEvento(e: SuperwallEventInfo) {
             codigo: m ? Number(m[1]) : null,
             erro_detalhe: typeof detalhe === 'string' ? detalhe.slice(0, 300) : null,
           });
+          // A Apple pode aprovar depois (pendente, banco): reconfere por 10 min (lib/compraFalhou.ts).
+          marcarCompraFalhou(m ? Number(m[1]) : null);
         }
         break;
       case 'transactionRestore':
