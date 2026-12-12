@@ -179,6 +179,33 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 - **Juliane: todos os cartões "Recusado" ao assinar.** Sem conta nem mensagem de suporte com o e-mail dela; provavelmente tentou no paywall do cadastro, ainda como id anônimo na Superwall. O "Recusado" ao lado do cartão é da tela de pagamento da Apple (o app não tem esse texto na compra). Sem aumento de falha do nosso lado: na loja do Brasil, "Não foi possível completar o pedido" caiu de 3,6% para 3,1% das tentativas na semana até 10/dez (sem contar a instabilidade da Apple em 08/dez). Resposta enviada pelo Felipe? CONFIRMAR COM FELIPE.
 - O Mixpanel não pôde ser consultado nos dois casos (JQL com 403, ver Técnico).
 
+## Caso de suporte (12/dez/2026, só leitura): scan com "Unauthorized" para pagante da 1.68
+
+- **O que aconteceu.** Pagante com conta criada em 12/dez às 10:48 UTC (login Apple), com uma sessão só, num aparelho só, sem logout, sem troca de aparelho e sem pedido de exclusão. Das 12:09 às 13:32 UTC, tudo que exige login voltou 401 para ela:
+  - leituras do banco;
+  - as funções `analisar-produto`, `cartas`, `grupos`, `sos-espinha`, `assinatura` e `comprovar-assinatura`.
+  O app não pediu renovação do token nenhuma vez: no banco, a sessão nunca foi renovada e o único `refresh_token` nunca foi usado.
+- **Causa.** O relógio do iPhone dela está cerca de 2 h atrasado (no Superwall, `meta.requestCurrentTime` contra `meta.receivedAt`). Ver a armadilha "Relógio do aparelho atrasado" em `docs/licoes-tecnicas.md`.
+- **Não é da v69 do `analisar-produto` nem da 1.68.**
+  - Os 401 começaram 9 h depois da publicação da v69, e desde então ela foi o único IP com 401 no scan (de 64 IPs).
+  - A 1.67 usa a mesma biblioteca e tem o mesmo comportamento.
+- **Contorno para ela:** ligar Ajustes > Geral > Data e Hora > "Ajustar Automaticamente" e reabrir o app. Sair e entrar de novo só resolve por 1 hora. Texto de suporte entregue ao Felipe; enviado? CONFIRMAR COM FELIPE.
+- **Quantas contas têm relógio errado** (Superwall, últimos 30 dias, sem sandbox, mediana por conta com 3 eventos ou mais):
+
+  | Grupo | Diferença maior que 5 min | Atrasados | Adiantados | Mais de 1 h |
+  |---|---|---|---|---|
+  | Todos os ids | 203 de 60.034 | 54 | 149 | 67 |
+  | Com conta | 14 de 4.064 | 5 | 9 | — |
+
+  - Atrasos das 5 contas com conta e relógio atrasado: cerca de 120, 62, 25, 12 e 6 min.
+  - Só relógio atrasado causa 401; o adiantado apenas renova mais cedo. Uma conta adiantada 59 min não teve nenhum 401.
+  - Só a conta deste caso tem 401 confirmado. Para as outras 4, os logs do Supabase (guardam cerca de 7 dias) não mostram pedidos vindos dos IPs registrados no Superwall, então não dá para afirmar nem descartar.
+  - A tabela `erros_app` não registra 401.
+- **Correção proposta para a 1.69 (não aplicada, decisão do Felipe):** em `lib/supabase.ts`, quando o banco ou uma função devolver 401, renovar a sessão uma vez (`refreshSession()`, que vai à rede mesmo com o vencimento no futuro) e repetir o pedido.
+  - Aplicar também nas chamadas por `fetch` com `getAccessToken()` (`lib/sessionToken.ts`), como o scan.
+  - Tamanho: 40 a 60 linhas, mais o teste num iPhone com o relógio atrasado de propósito.
+  - Alternativa mais frágil: alterar 1 linha da biblioteca (`@supabase/auth-js`) para calcular o vencimento por `expires_in`, pelo relógio do aparelho.
+
 ## Segurança (prioridade alta)
 
 - **LGPD: quem tem conta sem assinatura não consegue se apagar sozinha.** Sem assinatura, o app abre no paywall (`paywall-soft`), que não tem "Apagar minha conta"; a convidada sem grupo cai em `sem-grupo`, que só tem "Sair da conta". "Apagar minha conta" existe só em Perfil (`app/(app)/(abas)/perfil.tsx`), que exige assinatura (ou convidada com grupo). Essas contas nascem pelo cadastro da convidada ou pelo "Já tenho conta" com Apple/Google, que cria a conta se ela não existir (29/nov a 04/dez/2026: 280 contas sem registro de assinatura). Hoje o pedido delas é atendido à mão, pela exclusão por id. Proposta, a decidir com o Felipe: "Apagar minha conta" no paywall e no `sem-grupo` (pede build e texto aprovado).

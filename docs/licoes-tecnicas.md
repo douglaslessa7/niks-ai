@@ -67,6 +67,13 @@ Armadilhas já pagas. Cada uma custou um bug.
 - `generate-protocol` responde `text/plain`.
 - Tipo de pele por `peleParaAviso`, não `users.tipo_pele` cru.
 - `signOut` com `scope: 'local'`.
+- Relógio do aparelho atrasado deixa a usuária com 401 em tudo que exige login (`@supabase/auth-js` 2.99).
+  - **Causa:** a biblioteca guarda o `expires_at` que o servidor manda, na hora do servidor, e compara com `Date.now()` do aparelho. Com o relógio atrasado mais que a margem de 90 s, o aparelho acha que o token ainda vale: não renova e manda o token vencido.
+  - **Efeito:** a cada renovação o problema volta. O token dura 1 h e, com o relógio 2 h atrasado, ela passa 2 de cada 3 h com 401.
+  - O `getAccessToken()` (`lib/sessionToken.ts`) erra pelo mesmo motivo.
+  - **Como identificar:** nenhum pedido de renovação vindo dela e a sessão sem `refreshed_at`. No Superwall, a diferença entre `meta.requestCurrentTime` (aparelho) e `meta.receivedAt` (servidor) mostra o atraso.
+  - **Correção:** renovar a sessão com `refreshSession()` e repetir o pedido quando vier 401; não confiar só no `expires_at`.
+  - Caso de 12/dez/2026, em `docs/em-aberto.md`.
 - `lib/productMatch.ts` é cópia de `_shared/scanCutout.ts`; `lib/pageImageScript.ts` acompanha o `preprocessorInjectJS` do `app.json`.
 - Tutorial: aplicar "já viu" do servidor e liberar o palco no mesmo efeito.
 - "salicyl" no texto não é ácido salicílico: ethylhexyl salicylate, homosalate e octisalate são filtros solares. Tire-os antes de procurar o ativo (`semSalicilatoDeFiltro` no motor, `texto_contraindicado` no banco). Betaine salicylate conta como BHA.
