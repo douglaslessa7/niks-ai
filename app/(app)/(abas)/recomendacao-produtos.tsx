@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
-import { supabase } from '../../../lib/supabase';
+import { fetchComSessao, supabase } from '../../../lib/supabase';
 import { useAppStore } from '../../../store/onboarding';
 import { concernLabel } from '../../../lib/concernLabels';
 import { normStepKey, type SavedProduct } from '../../../lib/savedProducts';
@@ -405,7 +405,7 @@ export default function RecomendacaoProdutos() {
       // A função exige a sessão e usa a conta do token (08/nov/2026).
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) return 'falhou';
-      const res = await fetch(
+      const res = await fetchComSessao(
         'https://utpljvwmeyeqwrfulbfr.supabase.co/functions/v1/recomendar-produtos',
         {
           method: 'POST',

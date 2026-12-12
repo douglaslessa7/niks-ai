@@ -20,7 +20,7 @@
 import { definirContaTeste } from './contaTeste';
 import { useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { supabase } from './supabase';
+import { fetchComSessao, supabase } from './supabase';
 import { getRoutineHistory, type RoutinePeriod } from './routineProgress';
 import { useCachedQuery, invalidateCache, writeCache, peekCache } from './cache';
 import { getUserId, useUserId } from './currentUser';
@@ -202,7 +202,7 @@ export async function chamarCartas<T>(body: Record<string, unknown>): Promise<T>
 async function chamar<T>(body: Record<string, unknown>): Promise<T> {
   const t = await token();
   if (!t) throw new Error('sem sessão');
-  const resp = await fetch(FN_URL, {
+  const resp = await fetchComSessao(FN_URL, {
     method: 'POST',
     headers: { Authorization: `Bearer ${t}`, apikey: ANON_KEY, 'Content-Type': 'application/json' },
     // `regras: 2` em toda chamada: a conta fica nas regras novas (mesmo que a marca do cadastro tenha falhado).

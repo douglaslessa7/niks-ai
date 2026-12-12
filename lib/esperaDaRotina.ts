@@ -19,11 +19,16 @@ export function comTeto<T>(p: Promise<T>, ms: number, motivo = 'teto'): Promise<
 }
 
 /** `fetch` com limite de tempo: passou de `ms`, a requisição é cancelada (AbortError). */
-export async function fetchComTeto(url: string, init: RequestInit = {}, ms: number): Promise<Response> {
+export async function fetchComTeto(
+  url: string,
+  init: RequestInit = {},
+  ms: number,
+  fazerFetch: (url: string, init: RequestInit) => Promise<Response> = fetch,
+): Promise<Response> {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
   try {
-    return await fetch(url, { ...init, signal: ctrl.signal });
+    return await fazerFetch(url, { ...init, signal: ctrl.signal });
   } finally {
     clearTimeout(t);
   }

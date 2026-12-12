@@ -1,7 +1,7 @@
 import { avisarSeSemAssinatura, autorizacaoIA } from '../../lib/respostaIA';
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'expo-router';
-import { supabase } from '../../lib/supabase';
+import { fetchComSessao, supabase } from '../../lib/supabase';
 import { useMixpanel } from '../../lib/mixpanel/MixpanelProvider';
 import { useAppStore } from '../../store/onboarding';
 import { invalidateCache, peekCache } from '../../lib/cache';
@@ -81,7 +81,7 @@ export default function LoadingDentroApp() {
           }
         }
 
-        const response = await fetch(
+        const response = await fetchComSessao(
           // Função SEPARADA da do onboarding (`analyze-skin`): esta é a multi-foto,
           // que pode aprofundar a análise sem tocar no funil do onboarding.
           `${SUPABASE_URL}/functions/v1/analyze-skin-app`,

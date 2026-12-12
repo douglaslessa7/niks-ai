@@ -1,5 +1,5 @@
 import { avisarSeSemAssinatura, autorizacaoIA } from './respostaIA';
-import { supabase } from './supabase';
+import { fetchComSessao, supabase } from './supabase';
 import { idioma } from './i18n';
 import { ScanResult, ProtocolResult, OnboardingData, useAppStore } from '../store/onboarding';
 import { escolherProblema } from './analiseRapida';
@@ -44,6 +44,7 @@ export async function fetchProtocol(
           }),
         },
         90_000,
+        fetchComSessao,
       );
 
       if (!response.ok) {
@@ -146,6 +147,7 @@ export async function saveProtocol({
         body: JSON.stringify({ user_id: userId, scan_id: skinScanId ?? null, regenerate: regenerate ?? false, idioma }),
       },
       90_000,
+      fetchComSessao,
     );
     // Continua NÃO bloqueante (regra mantida) — só deixa de ser invisível. O `catch`
     // abaixo só pega erro de rede: um 409 ("protocolo ainda não disponível") ou um 500

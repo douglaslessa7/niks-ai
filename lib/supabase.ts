@@ -1,10 +1,31 @@
 import { createClient } from '@supabase/supabase-js'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { criarRenovacao } from './renovarSessao401'
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL!
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!
 
+// 401 com usuária logada → renova a sessão uma vez e repete o pedido (relógio
+// atrasado ou app parado faz o token vencer no servidor antes de vencer aqui).
+// Vale para banco, rpc, storage e functions.invoke; os fetch manuais usam o mesmo
+// `fetchComSessao`, e o chat (XHR) usa `tokenNovoApos401`.
+const renovacao = criarRenovacao({
+  fetch: (input, init) => fetch(input, init),
+  anonKey: SUPABASE_ANON_KEY,
+  tokenAtual: async () => (await supabase.auth.getSession()).data.session?.access_token ?? null,
+  renovar: async () => {
+    const { data, error } = await supabase.auth.refreshSession()
+    return error ? null : data.session?.access_token ?? null
+  },
+  aoRenovar: ({ url, ok }) => {
+    if (__DEV__) console.log(`[sessao] 401 em ${url.replace(SUPABASE_URL, '')}: ${ok ? 'renovou e repetiu' : 'não renovou'}`)
+  },
+})
+export const fetchComSessao = renovacao.fetch
+export const tokenNovoApos401 = renovacao.tokenNovoApos401
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  global: { fetch: fetchComSessao },
   auth: {
     storage: AsyncStorage, // persiste sessão no disco — obrigatório em React Native
     autoRefreshToken: true,

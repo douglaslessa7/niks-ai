@@ -72,7 +72,7 @@ Armadilhas já pagas. Cada uma custou um bug.
   - **Efeito:** a cada renovação o problema volta. O token dura 1 h e, com o relógio 2 h atrasado, ela passa 2 de cada 3 h com 401.
   - O `getAccessToken()` (`lib/sessionToken.ts`) erra pelo mesmo motivo.
   - **Como identificar:** nenhum pedido de renovação vindo dela e a sessão sem `refreshed_at`. No Superwall, a diferença entre `meta.requestCurrentTime` (aparelho) e `meta.receivedAt` (servidor) mostra o atraso.
-  - **Correção:** renovar a sessão com `refreshSession()` e repetir o pedido quando vier 401; não confiar só no `expires_at`.
+  - **Correção:** renovar a sessão com `refreshSession()` e repetir o pedido quando vier 401; não confiar só no `expires_at`. Feito em `lib/renovarSessao401.ts` (ver `docs/fluxos-do-app.md`, Abertura e portão). `fetch` novo que mande o token dela usa `fetchComSessao`, não o `fetch` puro.
   - Caso de 12/dez/2026, em `docs/em-aberto.md`.
 - `lib/productMatch.ts` é cópia de `_shared/scanCutout.ts`; `lib/pageImageScript.ts` acompanha o `preprocessorInjectJS` do `app.json`.
 - Tutorial: aplicar "já viu" do servidor e liberar o palco no mesmo efeito.

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../store/onboarding';
 import { useMixpanel } from '../lib/mixpanel/MixpanelProvider';
-import { getAccessToken } from '../lib/sessionToken';
+import { fetchComSessao, getAccessToken } from '../lib/sessionToken';
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
@@ -109,7 +109,7 @@ export function useProductAnalysis({
         if (!accessToken) throw new Error('Sem sessão válida');
 
         const name = productNameRef.current?.trim();
-        const response = await fetch(`${SUPABASE_URL}/functions/v1/analisar-produto`, {
+        const response = await fetchComSessao(`${SUPABASE_URL}/functions/v1/analisar-produto`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

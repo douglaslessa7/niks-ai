@@ -15,6 +15,8 @@ Links externos passam por `app/+native-intent.tsx`. Telas de câmera, scan, shar
 
 Login por Apple, Google e e-mail. Apagar conta usa a função `delete-account`.
 
+Token recusado (401) com usuária logada: o app renova a sessão uma vez (`refreshSession()`) e repete o pedido (`lib/renovarSessao401.ts`, ligado em `lib/supabase.ts`). Vale para o banco, `rpc`, Storage e `functions.invoke` (pelo `global.fetch` do cliente), para os `fetch` manuais que mandam o token dela (`fetchComSessao`: scan de produto, link compartilhado, SOS espinha, cartas, grupos, assinatura, recomendação, protocolo, análise de pele e de comida, aprovação de troca no chat) e para o chat, que usa XHR (`tokenNovoApos401`, reenvia a mesma mensagem). Repete só uma vez. Pedidos só com a chave pública e os do próprio login (`/auth/v1/`) não passam por isso. Vários 401 juntos fazem uma renovação só; se ela não responder em 10 s, o 401 original volta para a tela. Motivo: relógio do aparelho atrasado (ver `docs/licoes-tecnicas.md`).
+
 ## Onboarding (antes da compra)
 
 abertura (vídeo) → nome → código de grupo (só com o modo convidada ligado) → objetivo → transformação → evolução → nascimento → queixas (até 3) → mapa do rosto → preparação → câmera → analisando → carta (2) → solução → seu caminho (pode pedir avaliação da App Store, só Brasil) → perguntas → demo de scan → horário → notificações → comunidade → rotina pronta → paywall.

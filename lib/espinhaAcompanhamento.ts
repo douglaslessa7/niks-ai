@@ -2,7 +2,7 @@
 // Quem decide se há convite é o servidor (12 h / 24 h, ver a migration
 // 20261117120000_espinha_acompanhamento.sql); aqui só perguntamos ao abrir o app.
 import { create } from 'zustand';
-import { getAccessToken } from './sessionToken';
+import { fetchComSessao, getAccessToken } from './sessionToken';
 import { idioma, t } from './i18n';
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL!;
@@ -27,7 +27,7 @@ async function chamar(corpo: object): Promise<any | null> {
   try {
     const token = await getAccessToken();
     if (!token) return null;
-    const r = await fetch(URL_SOS_ESPINHA, {
+    const r = await fetchComSessao(URL_SOS_ESPINHA, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY },
       body: JSON.stringify({ ...corpo, idioma }),

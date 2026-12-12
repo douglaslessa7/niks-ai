@@ -7,7 +7,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { trackFora } from './mixpanel/MixpanelProvider';
 import { useCallback } from 'react';
-import { supabase } from './supabase';
+import { fetchComSessao, supabase } from './supabase';
 import { useCachedQuery, invalidateCache } from './cache';
 import { getUserId, useUserId } from './currentUser';
 import type { PontosGanhos } from './cartasServidor';
@@ -131,7 +131,7 @@ export type Recusa = { ok: false; motivo: string };
 async function chamar<T>(body: Record<string, unknown>): Promise<T> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.access_token) throw new Error('sem sessão');
-  const resp = await fetch(FN_URL, {
+  const resp = await fetchComSessao(FN_URL, {
     method: 'POST',
     headers: { Authorization: `Bearer ${session.access_token}`, apikey: ANON_KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -235,7 +235,7 @@ async function semLogin<T>(body: Record<string, unknown>, tetoMs: number, token?
   const controle = new AbortController();
   const relogio = setTimeout(() => controle.abort(), tetoMs);
   try {
-    const resp = await fetch(FN_URL, {
+    const resp = await fetchComSessao(FN_URL, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token ?? ANON_KEY}`, apikey: ANON_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

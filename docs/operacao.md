@@ -286,6 +286,11 @@ Este Mac não tem `timeout`: prefixar com ele faz o comando não rodar e parecer
 - Recarregar: `DevSettings.reload()`. `POST /reload` não funciona. Rota nova só aparece reabrindo o app.
 - Depurador: `curl localhost:8081/json/list`, alvo "React Native Bridgeless", `Runtime.evaluate`. Hermes recusa `async/await` e `class`; guarde promessas em `globalThis`. Não conecta pelo túnel.
 - Hora falsa: deslocar mais de 50 min desloga.
+- Relógio atrasado (teste do 401): o simulador usa o relógio do Mac, que pede senha de administrador. No depurador, troque `Date.now` por `Date.now() - 2 h` antes de entrar na conta: a biblioteca de login só lê `Date.now`. Depois espere 1 h (o token vence no servidor, e o app acha que faltam 3 h).
+  - Teste do branch `renovar-sessao-401` em 12/dez/2026, com conta de teste nova, debug no simulador:
+    - Antes da correção, o banco e o scan de produto davam 401 com o token que o app tinha.
+    - Com a correção, banco 200, scan 400 (corpo vazio de propósito, sem IA) e `functions.invoke` 400, com uma renovação só para os três pedidos simultâneos.
+    - Chat por XHR: 401 com o token velho; reenviado com o token renovado, 400.
 - Mocks: só no simulador. Reinicie o app antes de devolver. O Supabase guarda um `fetch` próprio: troque `supabase.rest.fetch` e `supabase.storage.fetch`.
 - O Mixpanel envia em dev: silencie no cliente, nunca use `optOutTracking()`.
 - Não existe haptic no simulador. Emoji "?" no chat é defeito do simulador iOS 26.3.

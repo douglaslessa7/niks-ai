@@ -201,10 +201,8 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
   - Só relógio atrasado causa 401; o adiantado apenas renova mais cedo. Uma conta adiantada 59 min não teve nenhum 401.
   - Só a conta deste caso tem 401 confirmado. Para as outras 4, os logs do Supabase (guardam cerca de 7 dias) não mostram pedidos vindos dos IPs registrados no Superwall, então não dá para afirmar nem descartar.
   - A tabela `erros_app` não registra 401.
-- **Correção proposta para a 1.69 (não aplicada, decisão do Felipe):** em `lib/supabase.ts`, quando o banco ou uma função devolver 401, renovar a sessão uma vez (`refreshSession()`, que vai à rede mesmo com o vencimento no futuro) e repetir o pedido.
-  - Aplicar também nas chamadas por `fetch` com `getAccessToken()` (`lib/sessionToken.ts`), como o scan.
-  - Tamanho: 40 a 60 linhas, mais o teste num iPhone com o relógio atrasado de propósito.
-  - Alternativa mais frágil: alterar 1 linha da biblioteca (`@supabase/auth-js`) para calcular o vencimento por `expires_in`, pelo relógio do aparelho.
+- **Correção (opção A), no branch `renovar-sessao-401` (12/dez/2026), para a versão depois da 1.69; não junto no `newdesign3`.** Com 401 e usuária logada, o app renova a sessão uma vez e repete o pedido: banco, funções, os `fetch` manuais (o scan inclusive) e o chat. Detalhes em `docs/fluxos-do-app.md` (Abertura e portão). Teste no simulador: ver `docs/operacao.md`.
+  - A outra opção (alterar 1 linha do `@supabase/auth-js` para calcular o vencimento pelo relógio do aparelho) não foi feita.
 
 ## Segurança (prioridade alta)
 
