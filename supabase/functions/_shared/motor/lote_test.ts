@@ -47,5 +47,11 @@ Deno.test('nota da régua: aceito leva a nota; corte de segurança fica em 25 ou
     [fs[6], { tipo: 'gravidez', texto: 'Evite na gravidez.' }],
   )
   const out = resultadoDoLote(r, fs, 7).produtos.map((p: any) => [p.veredito, p.compatibilidade])
-  assertEquals(out, [['evitaria', 25], ['evitaria', 10], ['com_ressalva', null], ['pode_usar', 62], ['pode_usar', null], ['pode_usar', 80], ['evitaria', 25]])
+  assertEquals(out, [['evitaria', 25], ['evitaria', 10], ['com_ressalva', null], ['com_ressalva', 62], ['pode_usar', null], ['pode_usar', 80], ['evitaria', 25]])
+})
+
+Deno.test('nota da régua: o veredito do aceito segue a faixa da régua (como no recálculo da estante)', () => {
+  const fs = [5, 39, 40, 74, 75, 90].map((n, i) => { const f = ficha(i + 1); f.nota = n; return f })
+  const out = resultadoDoLote(fora(), fs, 6).produtos.map((p: any) => p.veredito)
+  assertEquals(out, ['evitaria', 'evitaria', 'com_ressalva', 'com_ressalva', 'pode_usar', 'pode_usar'])
 })
