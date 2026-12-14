@@ -45,12 +45,16 @@ const nomeProduto = (p: ProdutoCatalogo | undefined, id: string) => (p ? `${p.ma
  * Mantém o principal de antes onde ele ainda serve; devolve o que mudou e por quê.
  * `elegiveis(e)` = lista do catálogo que serve para o passo HOJE (mesma função da escolha).
  * Mexe em `escolhas` no lugar (principal/alternativas).
+ * `naoVolta` (modo da rotina, 14/dez/2026): produtos do catálogo que estão na estante dela e que
+ * o modo `zero` ou `misto` deixou fora do passo. Não voltam como principal pela estabilidade
+ * (voltariam como se fossem a escolha da NIKS) e a troca não é registrada: quem tirou foi o modo.
  */
 export function manterEstaveis(
   escolhas: Escolha[],
   anterior: PassoRecomendado[] | null | undefined,
   elegiveis: (e: Escolha) => ProdutoCatalogo[],
   catalogoPorId: Map<string, ProdutoCatalogo>,
+  naoVolta: ReadonlySet<string> = new Set(),
 ): Mudanca[] {
   const ant = (Array.isArray(anterior) ? anterior : []).filter((p) => p && typeof p.passo === 'string')
   if (!ant.length) return []
@@ -111,7 +115,7 @@ export function manterEstaveis(
       if (prevId && prevId !== e.casa.produtoId) {
         mudancas.push({ passo: e.passo.name, motivo: 'produto_de_casa', antes: antesInfo, depois: depoisAgora })
       }
-    } else if (prevId && e.principal?.id !== prevId && !ocupado(e, chave, prevId)) {
+    } else if (prevId && e.principal?.id !== prevId && !ocupado(e, chave, prevId) && !naoVolta.has(prevId)) {
       const deAntes = elegiveis(e).find((p) => p.id === prevId)
       if (deAntes) {
         // Ainda serve: volta a ser o principal; o escolhido agora vira alternativa.

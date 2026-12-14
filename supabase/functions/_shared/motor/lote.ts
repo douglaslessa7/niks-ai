@@ -91,9 +91,13 @@ export function resultadoDoLote(r: ResultadoCasa, fichas: FichaCasa[], total: nu
       // Remédio de receita nunca sai "pode usar" (sem selo verde): com ressalva e a orientação
       // do dermatologista. Se o perfil contraindica, o corte de segurança vem antes (evitaria).
       veredito: seg ? 'evitaria' : remedio || ressalva ? 'com_ressalva' : 'pode_usar',
-      // Nota real (régua, 14/dez/2026) quando calculada: com lista, a nota; sem lista, nenhuma.
-      // Sem a régua (`nota` ausente): como antes, 80 ou 25.
-      compatibilidade: f.nota !== undefined ? f.nota : remedio || ressalva ? null : seg ? 25 : 80,
+      // Nota real (régua, 14/dez/2026) só para o que o motor aceitou: com lista, a nota; sem
+      // lista, nenhuma. Remédio e reação leve seguem sem %; corte de segurança fica em 25 ou menos
+      // (a régua não conta perfil incompleto como gestante nem vê o corte do motor e daria nota
+      // alta ao lado de "evitaria"). Sem a régua (`nota` ausente): como antes, 80 ou 25.
+      compatibilidade: remedio || ressalva ? null
+        : seg ? (typeof f.nota === 'number' ? Math.min(f.nota, 25) : 25)
+        : f.nota !== undefined ? f.nota : 80,
       nivel_aviso: seg ? (FORTE_AVISO.includes(m!.tipo) || m!.forte ? 'forte' : 'leve') : remedio || ressalva ? 'leve' : 'nenhum',
       motivo: m?.texto ?? ressalva,
       motivo_tipo: m?.tipo ?? (ressalva ? 'reacao_familia' : null),

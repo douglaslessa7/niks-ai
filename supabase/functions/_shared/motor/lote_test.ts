@@ -1,7 +1,7 @@
 // foraDaColecao: o que o motor deixou de fora por segurança, por item da estante (09/dez/2026).
 import { assertEquals } from 'jsr:@std/assert@1'
 import { montarFicha, type Motivo, type ResultadoCasa } from './casa.ts'
-import { FORTE_SEM_LISTA, foraDaColecao } from './lote.ts'
+import { FORTE_SEM_LISTA, foraDaColecao, resultadoDoLote } from './lote.ts'
 
 const ficha = (indice: number, colecaoId: string | null = null) => montarFicha({ indice, colecaoId, nome: `Produto ${indice}`, marca: 'Marca' })
 const fora = (...x: [ReturnType<typeof ficha>, Motivo][]) => ({ passos: [], fora: x.map(([f, m]) => ({ ficha: f, motivo: m })) }) as unknown as ResultadoCasa
@@ -34,4 +34,18 @@ Deno.test('inglês: motivo traduzido e texto em inglês', () => {
   const r = fora([ficha(1001, 'a'), { tipo: 'gravidez', texto: 'Evite.' }])
   const out = foraDaColecao(r, () => null, ['b'], (t) => (t === 'Evite.' ? 'Avoid.' : null))
   assertEquals(out.map((x) => x.texto), ['Avoid.', FORTE_SEM_LISTA.en])
+})
+
+// Nota real no lote (14/dez/2026): só para o que o motor aceitou.
+Deno.test('nota da régua: aceito leva a nota; corte de segurança fica em 25 ou menos; remédio sem %', () => {
+  const comNota = (indice: number, nota?: number | null) => { const f = ficha(indice); if (nota !== undefined) f.nota = nota; return f }
+  const fs = [comNota(1, 85), comNota(2, 10), comNota(3, 70), comNota(4, 62), comNota(5, null), comNota(6), comNota(7)]
+  const r = fora(
+    [fs[0], { tipo: 'gravidez', texto: 'Evite na gravidez.' }],
+    [fs[1], { tipo: 'gravidez', texto: 'Evite na gravidez.' }],
+    [fs[2], { tipo: 'medicamento', texto: 'É um medicamento de receita.' }],
+    [fs[6], { tipo: 'gravidez', texto: 'Evite na gravidez.' }],
+  )
+  const out = resultadoDoLote(r, fs, 7).produtos.map((p: any) => [p.veredito, p.compatibilidade])
+  assertEquals(out, [['evitaria', 25], ['evitaria', 10], ['com_ressalva', null], ['pode_usar', 62], ['pode_usar', null], ['pode_usar', 80], ['evitaria', 25]])
 })

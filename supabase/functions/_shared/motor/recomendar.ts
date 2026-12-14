@@ -320,6 +320,8 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
   let decisaoEstante: ReturnType<typeof montarDaEstante> | null = null
   let foraDaIdeal = new Set<Escolha>()
   let fichasEstante: Awaited<ReturnType<typeof carregarEstante>> = []
+  // Modo `zero`/`misto`: os produtos da estante que o modo deixou fora não voltam pela estabilidade.
+  const naoVolta = new Set<string>()
   let r: ResultadoProdutos
   if (comEstante) {
     const produtoDe = new Map<string, string | null>()
@@ -337,6 +339,9 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
       modo: ehModoRotina(u?.modo_rotina) ? u.modo_rotina : null,
     }
     log('MODO_ROTINA', { modo: ctxCasa.modo ?? null })
+    if (ctxCasa.modo === 'zero' || ctxCasa.modo === 'misto') {
+      for (const f of fichas) { const id = f.colecaoId ? produtoDe.get(f.colecaoId) : null; if (id) naoVolta.add(id) }
+    }
     decisaoEstante = montarDaEstante(passos, fichas, catalogo, filtros, { ...ctxCasa, acneInflamada: acneInflamada(scan) })
     const x = escolhasDaEstante(decisaoEstante, produtoDe, forteSemLista)
     foraDaIdeal = x.extras
@@ -354,7 +359,7 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
   // ele ainda servir para o perfil de agora; o que mudar fica registrado com o motivo (o app mostra).
   const porId = new Map(catalogo.map((p) => [p.id, p]))
   const mudancas = manterEstaveis(r.escolhas, existente?.recomendacao as PassoRecomendado[] | undefined,
-    (e) => listaDoCatalogo(e.passo, e.ativo, catalogo, filtros), porId)
+    (e) => listaDoCatalogo(e.passo, e.ativo, catalogo, filtros), porId, naoVolta)
   const troca = existente ? registroDaTroca(mudancas, (scanRow?.id ?? null) !== (existente.scan_id ?? null) ? 'novo_scan' : 'perfil') : null
   if (troca) log('PRODUTOS_TROCADOS', { gatilho: troca.gatilho, mudancas: troca.mudancas.map((m) => [m.passo, m.motivo]) })
 

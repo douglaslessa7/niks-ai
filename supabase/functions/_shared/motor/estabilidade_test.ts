@@ -98,3 +98,24 @@ Deno.test('produto de antes que não serve mais para o perfil troca, com motivo 
   assertEquals(h?.motivo, 'nao_serve_mais', JSON.stringify(mud))
   assertEquals(h?.depois?.id, hidrB.id)
 })
+
+// Modo da rotina (14/dez/2026): o produto dela que o modo `zero`/`misto` tirou do passo não volta
+// pela estabilidade (voltaria como se fosse a escolha da NIKS), e a troca não é registrada.
+Deno.test('modo zero/misto: o produto da estante dela, principal da última vez, não volta pela estabilidade', () => {
+  const dela = prod('hidratante', ['ceramidas'], { id: 'dela', nome: 'Creme dela' })
+  const niks = prod('hidratante', ['ceramidas'], { id: 'niks', nome: 'Creme NIKS' })
+  const porId = new Map([[dela.id, dela], [niks.id, niks]])
+  const anterior: PassoRecomendado[] = [{ passo: 'Hidratante', periodo: 'am+pm', produtos: [{ produto_id: 'dela', principal: true }] }]
+  const escolha = () => [
+    { passo: passo('Hidratante', 'Hidratante'), periodo: 'am' as const, ativo: null, casa: null, principal: niks, alternativas: [dela], foraDoOrcamento: false },
+    { passo: passo('Hidratante', 'Hidratante'), periodo: 'pm' as const, ativo: null, casa: null, principal: niks, alternativas: [dela], foraDoOrcamento: false },
+  ]
+  // Sem modo (ou `casa`): como antes, o de antes volta.
+  const antes = escolha()
+  assertEquals(manterEstaveis(antes as any, anterior, () => [niks, dela], porId), [])
+  assertEquals(antes.map((e) => e.principal.id), ['dela', 'dela'])
+  // `zero`/`misto`: fica a escolha de agora, sem registro de troca.
+  const agora = escolha()
+  assertEquals(manterEstaveis(agora as any, anterior, () => [niks, dela], porId, new Set(['dela'])), [])
+  assertEquals(agora.map((e) => e.principal.id), ['niks', 'niks'])
+})
