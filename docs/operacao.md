@@ -96,6 +96,15 @@ xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Releas
 
 `CoreDeviceError 1002` é inofensivo. `console.log` de Release aparece no Console do Mac (subsistema `com.facebook.react.log`).
 
+## Build 1.70 (1), enviada ao TestFlight em 14/dez/2026
+
+- **Enviada ao TestFlight em 14/dez/2026, 21:35 UTC** (archive do commit `846613a`, Xcode 26.4), só para testadores internos, com OK do Felipe. **Não enviada para revisão da Apple.** A 1.69 já está na loja, por isso a versão subiu para 1.70 (a Apple não aceita build nova de versão aprovada).
+- Entraram: respostas do onboarding no aparelho e `saveToSupabase` sem resposta vazia (`8e2cf22`), proposta de nova rotina (`b04e80b`), portão "Completar perfil" (`daf35f9`), telas órfãs removidas (`7562db0`), modo da rotina no pós-compra (`5e3453a`), ficha do produto (`742de53`), além dos commits do `newdesign3` desde a 1.69 (1).
+- Sem mudança nativa desde a 1.69 (1): sem `npm install`, prebuild nem `pod install`. `tsc`, testes do `lib/` e i18n limpos.
+- No archive: 1.70 (1) no app e nas duas extensões, `NSPrivacyTracking` em `false`; no bundle, token do Mixpanel, chave da Adapty, chave do Paywallo e Supabase de produção, sem `PAYWALL_REAL`; textos e eventos do "Completar perfil", da proposta, do modo da rotina e da ficha presentes. A demonstração do "Completar perfil" (`?demo=1`) só existe com `__DEV__`. Metro em modo normal.
+- Testes de compra nesta build (compra nova, restaurar compra, login com Apple ID que já assina): pendentes, ver [em-aberto.md](em-aberto.md).
+- Envio para revisão da Apple: só com OK do Felipe.
+
 ## Build 1.69 (1), enviada ao TestFlight em 11/dez/2026
 
 - **Enviada ao TestFlight em 11/dez/2026** (archive do commit `eb68a6c`, Xcode 26.4), só para testadores internos, com OK do Felipe. **Não enviada para revisão da Apple.** No archive: 1.69 (1) no app e nas duas extensões, `NSPrivacyTracking` em `false`; no bundle, token do Mixpanel, chave `public_live` da Adapty, Supabase de produção, os alertas em português e os eventos `compra_aprovada_depois_da_falha` e `tipo_falha`, sem `PAYWALL_REAL`; o patch do `expo-superwall` compilado (conferido nos objetos `SuperwallDelegateBridge.o` e `SuperwallPlacementInfo+Json.o`). As chaves iOS do RevenueCat e do Superwall vêm do código (o `.env` tem `placeholder` no RevenueCat iOS, ignorado por não começar com `appl_`). Avisos do envio: símbolos do Hermes (inofensivo) e "a partir de abril de 2027, só com o SDK do iOS 27".
