@@ -3,6 +3,7 @@ import { validateProposal, applyProposal, logRefusal, semCamposInternos } from '
 import { verifyJWT } from '../_shared/jwt.ts'
 import { temMinhaRotina, lerMinhaRotina, lerRevisao, gravarMudanca, gravarMudancaDireta, usaGravadorUnico, type ResultadoGravacao } from '../_shared/minha-rotina.ts'
 import { motivoSimples } from '../niks-chat/proposta.ts'
+import { confirmacaoAplicada } from './confirmacao.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -164,6 +165,7 @@ const tratar = async (req: Request): Promise<Response> => {
         success: true, action: 'applied', rotina: 'minha_rotina',
         passos_pedidos: gravacao.pedidos, passos_gravados: gravacao.gravados,
         passos_barrados: gravacao.barrados, passos_sem_produto: gravacao.semProduto,
+        nada_aplicado: gravacao.nadaMudou === true,
       }, 200)
     }
 
@@ -246,16 +248,14 @@ Deno.serve(async (req) => {
     if (!sug) return res
     const pc = (sug.proposed_changes ?? {}) as Record<string, unknown>
     const periodo: 'am' | 'pm' = pc.period === 'am' ? 'am' : 'pm'
-    const quando = periodo === 'am' ? 'da manhã' : 'da noite'
     const en = corpo.idioma === 'en' // etapa 3 da tradução: a confirmação no idioma dela
     let texto: string | null = null
     if (en) {
-      const when = periodo === 'am' ? 'morning' : 'evening'
-      if (dados.action === 'applied') texto = `Done, your ${when} routine has been updated ✓`
+      if (dados.action === 'applied') texto = confirmacaoAplicada(periodo, dados, true)
       else if (dados.action === 'not_applied') texto = `I couldn't apply this change: ${motivoSimples(String(dados.reason ?? ''), periodo, true)}. If you'd like, tell me again what you want to change.`
       else if (dados.action === 'expired') texto = "This suggestion has expired. Tell me again what you'd like to change and I'll prepare a new one."
     }
-    else if (dados.action === 'applied') texto = `Pronto, sua rotina ${quando} foi atualizada ✓`
+    else if (dados.action === 'applied') texto = confirmacaoAplicada(periodo, dados)
     else if (dados.action === 'not_applied') texto = `Não consegui aplicar essa mudança: ${motivoSimples(String(dados.reason ?? ''), periodo)}. Se quiser, me conta de novo o que você quer mudar.`
     else if (dados.action === 'expired') texto = 'Essa sugestão expirou. Me conta de novo o que você quer mudar que eu preparo outra.'
     if (!texto) return res

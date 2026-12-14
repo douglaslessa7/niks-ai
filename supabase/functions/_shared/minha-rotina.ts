@@ -111,6 +111,8 @@ export type ResultadoGravacao = {
   barrados: { nome: string }[]
   /** Entraram, mas sem o produto (o gatilho tirou o produto contraindicado). */
   semProduto: { nome: string }[]
+  /** A rotina ficou como estava: todo passo novo foi barrado e nada saiu (a confirmação diz que não aplicou). */
+  nadaMudou?: boolean
 }
 
 /**
@@ -171,8 +173,11 @@ export async function gravarMudanca(
   if (r.status === 'conflito') return { status: 'conflito', pedidos, gravados: [], barrados: [], semProduto: [] }
   const barrados = (r.barrados ?? []).map((b) => ({ nome: String(b.nome ?? '') }))
   const fora = new Set(barrados.map((b) => b.nome))
+  const novosNomes = novos.filter((s) => !s._rowId).map((s) => String(s.name ?? ''))
+  const saiu = velhos.some((v) => v._rowId && !novos.some((s) => s._rowId === v._rowId))
   return {
     status: r.status === 'igual' ? 'igual' : 'aplicada',
+    nadaMudou: r.status === 'igual' || (!saiu && novosNomes.length > 0 && novosNomes.every((n) => fora.has(n))),
     pedidos,
     gravados: pedidos.filter((p) => !fora.has(p.nome)),
     barrados,
