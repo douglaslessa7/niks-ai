@@ -85,6 +85,8 @@ Armadilhas já pagas. Cada uma custou um bug.
 
 - Falha de rede depois de chamar uma função que responde na hora (202) não quer dizer que nada foi criado: o servidor pode ter gravado e a resposta se perdido. Não apague o que foi enviado; antes de reenviar, procure o que o servidor criou (caso do lote do pós-compra, `lib/envioFilaCasa.ts`).
 
+- Busca por ingrediente no catálogo (`produtos_ingredientes.inci`): parte das listas está em português, com acento e às vezes com um ingrediente quebrado em dois itens ("CAPRILOIL | ÁCIDO SALICÍLICO" = Capryloyl Salicylic Acid). Procure em português e em inglês, sem acento (`translate`), e no texto da lista inteira, não item por item. Exclua os filtros solares de salicilato (Ethylhexyl Salicylate, Homosalate, Octisalate), que não são BHA. A varredura de 14/dez/2026 só em inglês deixou dois produtos de fora.
+
 ## Haptics
 
 Todo clicável chama `haptics.*` de `lib/haptics.ts` na primeira linha. Nunca `expo-haptics` direto. Não em teclado, fundo, rolagem nem `Alert`, e não em função que também roda em `useEffect`.
