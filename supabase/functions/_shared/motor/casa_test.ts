@@ -284,7 +284,7 @@ Deno.test('creme reparador que veio como "tratamento" (sem ativo) faz o papel de
 // 09/dez/2026: remédio era conferido antes da gravidez/isotretinoína e o lote mostrava "pode usar".
 const loteDe = (f: ReturnType<typeof casa>, c: ContextoCasa) => resultadoDoLote(rodar([f], c), [f], f.indice).produtos.find((x) => x.indice === f.indice)!
 const perfilDe = (status: string | null, iso = false) => perfilMotor(null, { pregnancy_status: status, concerns: ['acne'], isotretinoina: iso })
-for (const [rotulo, status, iso] of [['gestante', 'pregnant', false], ['tentante', 'trying', false], ['amamentando', 'breastfeeding', false], ['isotretinoína', null, true]] as const) {
+for (const [rotulo, status, iso] of [['gestante', 'pregnant', false], ['tentante', 'trying', false], ['amamentando', 'breastfeeding', false], ['isotretinoína', 'none', true]] as const) {
   Deno.test(`tretinoína no lote de ${rotulo}: evitaria, aviso forte, nunca pode usar`, () => {
     const pm = perfilDe(status, iso)
     const c = ctx({ perfil: { ...perfil(), gravida: pm.gravida, isotretinoina: pm.isotretinoina } })

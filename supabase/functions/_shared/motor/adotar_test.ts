@@ -13,7 +13,7 @@ const ficha = (indice: number, nome: string, categoria: string, inci: string[] |
   montarFicha({ indice, nome, marca: 'Teste', categoria, inci })
 
 function rodar(concerns: string[], fichas: ReturnType<typeof ficha>[], extra: Record<string, unknown> = {}) {
-  const onboarding = { concerns, ...extra }
+  const onboarding = { concerns, pregnancy_status: 'none', ...extra } // sem resposta = gestante (14/dez/2026)
   const perfil = perfilMotor(null, onboarding, [])
   const filtros = filtrosDaPele(perfil, onboarding, null, montarPlano(perfil, op))
   return planoComCasa(perfil, op, fichas, { perfil, filtros, alergiaDescricao: null, memorias: [] })
@@ -23,7 +23,7 @@ const ativos = (r: ReturnType<typeof rodar>) => r.plano.ativos.map((e) => e.ativ
 Deno.test('sem produto de casa: o plano de sempre', () => {
   const r = rodar(['Acne/espinhas', 'Manchas', 'Cravos'], [])
   assertEquals(r.adotados, [])
-  assertEquals(ativos(r), ativos({ plano: montarPlano(perfilMotor(null, { concerns: ['Acne/espinhas', 'Manchas', 'Cravos'] }, []), op) } as any))
+  assertEquals(ativos(r), ativos({ plano: montarPlano(perfilMotor(null, { concerns: ['Acne/espinhas', 'Manchas', 'Cravos'], pregnancy_status: 'none' }, []), op) } as any))
 })
 
 Deno.test('sérum de ácido mandélico 10% entra no lugar do azelaico (acne, manchas, cravos)', () => {
@@ -59,7 +59,7 @@ Deno.test('o ativo de casa que já está no plano fica protegido', () => {
 
 Deno.test('nenhuma dor que era coberta fica descoberta', () => {
   const concerns = ['Manchas', 'Olheiras', 'Textura irregular']
-  const base = montarPlano(perfilMotor(null, { concerns }, []), op)
+  const base = montarPlano(perfilMotor(null, { concerns, pregnancy_status: 'none' }, []), op)
   const r = rodar(concerns, [ficha(1, 'Sérum Retinol 0,5%', 'serum')])
   const antes = new Set(base.ativos.flatMap((e) => e.dores))
   const depois = new Set(r.plano.ativos.flatMap((e) => e.dores))

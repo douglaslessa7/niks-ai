@@ -124,10 +124,10 @@ Deno.test('dores do scan não geram aviso e não passam do teto', () => {
 Deno.test("isotretinoína: aceita 'sim' do app e true da linha users", () => {
   const scan = { barrier_status: 'integra' }
   for (const v of ['sim', true]) {
-    const pl = montarPlano(perfilMotor(scan, { concerns: ['Cravos'], isotretinoina: v }), { temProduto: tudo })
+    const pl = montarPlano(perfilMotor(scan, { concerns: ['Cravos'], pregnancy_status: 'none', isotretinoina: v }), { temProduto: tudo })
     assertEquals(pl.avisos.map((a) => a.motivo), ['isotretinoina'])
   }
-  assertEquals(ativos(montarPlano(perfilMotor(scan, { concerns: ['Cravos'], isotretinoina: 'nao' }), { temProduto: tudo })), ['salicilico'])
+  assertEquals(ativos(montarPlano(perfilMotor(scan, { concerns: ['Cravos'], pregnancy_status: 'none', isotretinoina: 'nao' }), { temProduto: tudo })), ['salicilico'])
 })
 
 import { textosDosAvisos, AVISO_ISOTRETINOINA_AMAMENTACAO } from './plano.ts'

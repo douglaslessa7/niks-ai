@@ -49,6 +49,8 @@ export interface ItemEstante {
   marcado_em: string | null
   product_scan_id: string | null
   produto_id?: string | null
+  /** % gravado no item (o que o app mostra; régua do scan/lote). Modo 'misto' (14/dez/2026). */
+  compatibilidade?: number | null
 }
 
 /**
@@ -84,6 +86,8 @@ export function fichaDaEstante(
     inci: lista?.inci ?? null, concentracoes: lista?.concentracoes ?? [],
   })
   if (!f.temLista && f.seguranca.some((x) => ATIVOS[x].forte)) return null
+  // Nota dela (modo 'misto'): o % gravado no item, o mesmo que o app mostra. Sem número = sem nota.
+  f.nota = typeof c.compatibilidade === 'number' && Number.isFinite(c.compatibilidade) ? Math.round(c.compatibilidade) : null
   f.prioridade = prioridade
   f.soBasico = prioridade === PRIORIDADE.scan_dela && !f.temLista
   return f
@@ -116,11 +120,13 @@ export async function carregarEstante(
   supabase: any, userId: string, doLote: FichaCasa[], log: Log, forteSemLista: string[] = [],
   produtoDe: Map<string, string | null> = new Map(),
   mesmo: (c: ItemEstante, f: FichaCasa) => boolean = () => false,
+  /** Item vindo do catálogo sem % gravado: a nota do catálogo (a mesma que o app mostra). */
+  notaDoCatalogo: (produtoId: string) => number | null = () => null,
 ): Promise<FichaCasa[]> {
   const [{ data: dela, error: eDela }, { data: itens, error }] = await Promise.all([
     supabase.from('minha_rotina_passos').select('colecao_item_id, origem, nome, ingrediente')
       .eq('user_id', userId).not('colecao_item_id', 'is', null),
-    supabase.from('colecao_produtos').select('id, nome, marca, categoria, origem, marcado_em, product_scan_id, produto_id')
+    supabase.from('colecao_produtos').select('id, nome, marca, categoria, origem, marcado_em, product_scan_id, produto_id, compatibilidade')
       .eq('user_id', userId).eq('status', 'tenho').order('created_at', { ascending: false }),
   ])
   if (eDela) log('ESTANTE_PASSOS_DELA_ERRO', { erro: eDela.message })
@@ -154,6 +160,7 @@ export async function carregarEstante(
     produtoDe.set(c.id, c.produto_id ?? null)
     const l = await listaDaTabela(supabase, c.marca, c.nome).catch(() => null)
     const f = fichaDaEstante(c, prioridade, INDICE_ESTANTE + k + 1, l)
+    if (f && f.nota == null && c.produto_id) f.nota = notaDoCatalogo(c.produto_id)
     if (!f) { semForte++; forteSemLista.push(c.id) } else if (emUso.has(c.id)) f.emUso = emUso.get(c.id)
     return f
   }))

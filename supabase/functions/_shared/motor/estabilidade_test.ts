@@ -41,7 +41,9 @@ const rec = (escolhas: ReturnType<typeof escolherProdutos>['escolhas']): PassoRe
 Deno.test('perfil incompleto (sem gravidez e sem queixas) conta como gestante', () => {
   assert(perfilIncompleto({ pregnancy_status: null, concerns: [] }))
   assert(!perfilIncompleto({ pregnancy_status: 'none', concerns: [] }))
-  assert(!perfilIncompleto({ pregnancy_status: null, concerns: ['Acne/espinhas'] }))
+  // 14/dez/2026: com queixas e sem gravidez também é incompleto (regra do banco, migration 20261231310000).
+  assert(perfilIncompleto({ pregnancy_status: null, concerns: ['Acne/espinhas'] }))
+  assert(perfilIncompleto({ pregnancy_status: '', concerns: ['Rugas'] }))
   assert(perfilMotor({}, { pregnancy_status: null, concerns: [] }).gravida)
 })
 

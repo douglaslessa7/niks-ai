@@ -49,6 +49,8 @@ const dor = (s: string) => DOR[s.trim()] ?? s.trim()
 const pct = (s: string) => s.replace(',', '.')
 
 const MODELOS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // Modo 'misto' (14/dez/2026): o produto dela com nota abaixo de 40 dá lugar ao da NIKS.
+  [/^Nota baixa para a sua pele\.$/, () => 'Low score for your skin.'],
   [/^É um medicamento de receita, então não entra na rotina\. Use como seu dermatologista orientou\.$/, () => 'This is a prescription medication, so it isn\'t part of the routine. Use it as your dermatologist advised.'],
   [/^Você marcou reação a (.+)\. Fale com seu dermatologista para escolher um que sirva para você\.$/, (m) => `You said you've reacted to ${nome(m[1])}. Talk to your dermatologist to pick one that works for you.`],
   [/^Você marcou reação a (.+), então ele fica fora\.$/, (m) => `You said you've reacted to ${nome(m[1])}, so it stays out.`],

@@ -38,13 +38,13 @@ export function tomaIsotretinoina(onboarding: any, memorias: { type?: string; va
 /**
  * 01/dez/2026 (caso de suporte de 30/nov/2026): a rotina foi gerada com a linha `users` ainda SEM as respostas do
  * onboarding (a conclusão da compra tinha ficado para depois) e saiu retinol para quem estava
- * "tentando engravidar". Sem status de gravidez E sem nenhuma queixa marcada = perfil incompleto:
- * vale a opção mais segura (conta como gestante). A mesma regra mora no banco (perfil_seguranca).
+ * "tentando engravidar". Perfil incompleto = vale a opção mais segura (conta como gestante).
+ * 14/dez/2026: incompleto = SEM RESPOSTA DE GRAVIDEZ (null ou vazio), mesmo com queixas — a mesma
+ * regra do banco desde a migration 20261231310000 (`perfil_seguranca`) e do app
+ * (`lib/perfilSeguranca.ts`). Antes: sem gravidez E sem queixas.
  */
 export function perfilIncompleto(onboarding: any): boolean {
-  const semGravidez = onboarding?.pregnancy_status == null || onboarding?.pregnancy_status === ''
-  const semQueixas = !Array.isArray(onboarding?.concerns) || onboarding.concerns.length === 0
-  return semGravidez && semQueixas
+  return String(onboarding?.pregnancy_status ?? '').trim() === ''
 }
 
 export function perfilMotor(scan: any, onboarding: any, memorias: { type?: string; value?: string }[] = []): PerfilMotor {

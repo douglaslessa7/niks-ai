@@ -444,7 +444,10 @@ Deno.serve(async (req) => {
     const isSensitive = user.allergy_type === 'sensitive'
     // "Tentando engravidar" entra no MESMO filtro de gestação e amamentação (04/nov/2026) — como
     // na generate-protocol, na Minha rotina e nos avisos de produto. ⚠️ Só vale depois do deploy.
+    // 14/dez/2026: sem resposta de gravidez conta como gestante (perfil incompleto; a regra do banco,
+    // migration 20261231310000, e do motor, `_shared/motor/perfil.ts`).
     const isPregnant = ['pregnant', 'breastfeeding', 'trying'].includes(String(user.pregnancy_status ?? ''))
+      || String(user.pregnancy_status ?? '').trim() === ''
 
     // ── Passos únicos do protocolo (AM+PM), dedupe por nome ───────────────────
     type Step = { name: string; ingredient: string; categoria: string; label: string; periodos: Set<string> }

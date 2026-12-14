@@ -69,6 +69,11 @@ export interface FichaCasa {
   salicilicoFraco: boolean
   fps: number | null
   corpo: boolean
+  /**
+   * Modo da rotina (14/dez/2026): a nota real dela pra pele dela (régua, 0–100), para o 'misto'.
+   * null = sem nota (sem lista de ingredientes): o produto dela fica. Sem o campo = não calculada.
+   */
+  nota?: number | null
   fragrancia: boolean
   alcool: boolean
   medicamento: boolean
@@ -290,6 +295,22 @@ export const PISO_RETINOL = 0.1
 export const PISO_RETINAL = 0.05
 export const PISO_FPS = 30
 
+/**
+ * Modo de montar a rotina (`users.modo_rotina`, 14/dez/2026; decisão do produto):
+ *  · null  — como antes de existir o modo (o produto "claramente pior" é trocado: FPS baixo e
+ *            tratamento com pouco ativo).
+ *  · casa  — o produto dela ganha sem comparar nota; só o protetor abaixo do FPS mínimo é trocado.
+ *  · misto — o dela fica, a não ser que a nota seja < 40 (o vermelho do app); o FPS mínimo vale
+ *            igual. Nunca "pega o maior". Sem opção do catálogo para o passo, o dela fica.
+ *  · zero  — o motor ignora a estante (os passos que ela escolheu à mão ficam, pelo SQL).
+ * A segurança (`corteDeSeguranca`) vem antes de tudo, em todos os modos.
+ */
+export type ModoRotina = 'casa' | 'misto' | 'zero'
+export const ehModoRotina = (v: unknown): v is ModoRotina => v === 'casa' || v === 'misto' || v === 'zero'
+/** Abaixo disto, a nota é vermelha no app (a mesma cor da porcentagem). */
+export const NOTA_BAIXA = 40
+export const TEXTO_NOTA_BAIXA = 'Nota baixa para a sua pele.'
+
 const fmtPct = (v: number) => String(v).replace('.', ',')
 
 // ── Contexto e motivos ───────────────────────────────────────────────────────────────
@@ -314,6 +335,8 @@ export interface ContextoCasa {
   opcionais?: Set<Passo>
   /** Estante: acne inflamada no scan (`acneInflamada` em `estante.ts`): esfoliante fica fora. */
   acneInflamada?: boolean
+  /** Modo da rotina (`ModoRotina`); null/ausente = como antes. */
+  modo?: ModoRotina | null
 }
 
 export type TipoMotivo =
@@ -687,7 +710,8 @@ export function decidirCasa(
   const unicas = fichas.filter((x) => !copiaDe.has(x.indice))
   const cortes = new Map<number, Motivo>()
   for (const x of unicas) { const m = corteDeSeguranca(x, ctx); if (m) cortes.set(x.indice, m) }
-  const aptas = unicas.filter((x) => !cortes.has(x.indice))
+  // 'zero': nenhum produto dela entra pelo motor (os cortes de segurança seguem calculados).
+  const aptas = ctx.modo === 'zero' ? [] : unicas.filter((x) => !cortes.has(x.indice))
   const tentativos = new Map<number, Motivo[]>()
   const anota = (x: FichaCasa, m: Motivo) => tentativos.set(x.indice, [...(tentativos.get(x.indice) ?? []), m])
   const finais = new Map<number, Motivo>()     // tirados pela conferência (não voltam)
@@ -714,6 +738,15 @@ export function decidirCasa(
     return mesmoNome || (REUSO_BASICO.includes(tipo) && usos.every((y) => tipoDoPasso(y.passo) === tipo && y.periodo !== d.periodo && !y.extra))
   }
 
+  // "Claramente pior" conforme o modo da rotina (ver `ModoRotina`).
+  const piorNoModo = (x: FichaCasa, d: { passo: Passo; ativo: AtivoId | null }): Motivo | null => {
+    const m = claramentePior(x, d.passo, d.ativo, ctx)
+    if (ctx.modo !== 'casa' && ctx.modo !== 'misto') return m
+    if (m && tipoDoPasso(d.passo) === 'protetor') return m // FPS abaixo do mínimo: troca em todo modo
+    if (ctx.modo === 'misto' && x.nota != null && x.nota < NOTA_BAIXA) return { tipo: 'pior', texto: TEXTO_NOTA_BAIXA }
+    return null
+  }
+
   // Produtos de casa que servem no passo, os bons em ordem e os "claramente piores".
   const opcoesDeCasa = (d: { passo: Passo; periodo: 'am' | 'pm'; ativo: AtivoId | null }, ignorar?: DecisaoPasso) => {
     // "Tenho" sem marcação e sem lista (estante): só passos básicos, nunca tratamento.
@@ -722,7 +755,7 @@ export function decidirCasa(
       (fortesDe(x).length > 0 || !x.papel.every((a) => ATIVOS[a].periodos.includes(d.periodo)))
     const cands = aptas.filter((x) => !finais.has(x.indice) && !soBasicoNao(x) && !opcionalNao(x) && livre(x, d, ignorar) && fazOPapel(x, d.passo, ativoExigido(d), ctx))
     const piores = new Map<number, Motivo>()
-    for (const x of cands) { const m = claramentePior(x, d.passo, d.ativo, ctx); if (m) piores.set(x.indice, m) }
+    for (const x of cands) { const m = piorNoModo(x, d); if (m) piores.set(x.indice, m) }
     // Dois hidratantes em casa: usa os dois (um de manhã, outro à noite) antes de repetir o mesmo
     // (depois da estabilidade e da prioridade: `escolherEntreDela`).
     const usado = tipoDoPasso(d.passo) === 'hidratante'
@@ -751,8 +784,12 @@ export function decidirCasa(
     const { boas, cands, piores } = opcoesDeCasa(d)
     d.casa = boas[0] ?? null
     for (const x of boas.slice(1)) anota(x, { tipo: 'repetido', texto: textoRepetido(d.casa!, ctx.plano, x, ctx.estante) })
-    if (!d.casa) for (const x of cands) anota(x, piores.get(x.indice)!)
     const lista = catalogoDoPasso(d)
+    // 'misto': sem opção do catálogo para o passo, o dela de nota baixa fica (nunca passo vazio por nota).
+    if (!d.casa && !lista.length && ctx.modo === 'misto') {
+      d.casa = cands.filter((x) => piores.get(x.indice)?.texto === TEXTO_NOTA_BAIXA).sort((a, b) => escolherEntreDela(a, b, ctx.plano, d))[0] ?? null
+    }
+    if (!d.casa) for (const x of cands) anota(x, piores.get(x.indice)!)
     d.principal = d.casa ? null : lista[0] ?? null
     d.alternativas = lista.filter((p) => p.id !== d.principal?.id).slice(0, 2)
     decisoes.push(d)

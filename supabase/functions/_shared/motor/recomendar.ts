@@ -19,7 +19,7 @@ import {
   ativosDoScan, escolherProdutos, fortesDaRotina, listaDoCatalogo, notaSalva, passosVazios, tipoDoPasso,
   type Escolha, type ItemCasa, type ProdutoCatalogo, type ResultadoProdutos, type TipoPasso, produtosQueNaoBatem, produtoBateComPasso,
 } from './produtos.ts'
-import type { ContextoCasa, ResultadoCasa } from './casa.ts'
+import { ehModoRotina, type ContextoCasa, type ResultadoCasa } from './casa.ts'
 import { acneInflamada, carregarEstante, marcarPassosDela, montarDaEstante } from './estante.ts'
 import { foraDaColecao, FORTE_SEM_LISTA } from './lote.ts'
 
@@ -323,7 +323,8 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
   let r: ResultadoProdutos
   if (comEstante) {
     const produtoDe = new Map<string, string | null>()
-    const tudo = await carregarEstante(db, uid!, [], log, forteSemLista, produtoDe)
+    // Item do catálogo sem % gravado: a nota do catálogo, a mesma que o app mostra (modo 'misto').
+    const tudo = await carregarEstante(db, uid!, [], log, forteSemLista, produtoDe, undefined, (id) => notasRegua?.get(id)?.nota ?? null)
     // O que o lote do pós-compra deixou de fora não volta (nem como "forte sem lista", que
     // regravaria o motivo do lote por cima).
     const doLote = op.loteId ? await foraDoLote(db, uid!, op.loteId, log) : new Set<string>()
@@ -332,7 +333,10 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
     const ctxCasa: ContextoCasa = {
       perfil, plano, filtros, alergiaDescricao: onboarding.allergy_description ?? null, memorias,
       fortesPermitidos: filtros.fortesPermitidos as AtivoId[], ativosDoPlano: [...efetivo] as AtivoId[],
+      // Modo da rotina (14/dez/2026, `users.modo_rotina`): sem valor = como antes.
+      modo: ehModoRotina(u?.modo_rotina) ? u.modo_rotina : null,
     }
+    log('MODO_ROTINA', { modo: ctxCasa.modo ?? null })
     decisaoEstante = montarDaEstante(passos, fichas, catalogo, filtros, { ...ctxCasa, acneInflamada: acneInflamada(scan) })
     const x = escolhasDaEstante(decisaoEstante, produtoDe, forteSemLista)
     foraDaIdeal = x.extras

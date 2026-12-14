@@ -32,7 +32,10 @@ import { memoriasAtivas } from '../_shared/motor/gerar.ts'
 import { perfilMotor } from '../_shared/motor/perfil.ts'
 import { montarPlano } from '../_shared/motor/plano.ts'
 import { garantirRotinaV2, onboardingDaLinha, passosComAtivo } from '../_shared/motor/recomendar.ts'
-import { decidirCasa, montarFicha, type ContextoCasa, type FichaCasa } from '../_shared/motor/casa.ts'
+import { decidirCasa, ehModoRotina, montarFicha, type ContextoCasa, type FichaCasa } from '../_shared/motor/casa.ts'
+import { fichaDaLista } from '../_shared/motor/ficha.ts'
+import { notaRegua } from '../_shared/motor/regua.ts'
+import { usaRegua } from '../_shared/motor/regua-config.ts'
 import { foraDaColecao, FORTE_SEM_LISTA, passosDaMinhaRotina, resultadoDoLote } from '../_shared/motor/lote.ts'
 import { acneInflamada, carregarEstante, INDICE_ESTANTE, marcarPassosDela, montarDaEstante } from '../_shared/motor/estante.ts'
 import {
@@ -192,10 +195,31 @@ export async function decidirLoteV2(
   const filtros = filtrosDaPele(perfil, onboarding, scan, plano)
   filtros.fortesPermitidos = [...efetivo].filter((a) => ATIVOS[a].forte)
   filtros.ativosDoPlano = [...efetivo]
+  // Nota real de cada foto (14/dez/2026): a régua do scan (`analisar-produto`), pela lista de
+  // ingredientes (5+ itens, como no scan); sem lista, sem nota. Vai para o % do scan e do item da
+  // estante (antes: 80 ou 25 fixos) e para o modo 'misto'. Sem a régua ligada: como antes.
+  if (await usaRegua(userId).catch(() => false)) {
+    for (const x of idents) {
+      const f = x && fichas.find((y) => y.indice === x.entrada.indice)
+      if (!x || !f) continue
+      const inci = Array.isArray(x.entrada.inci) ? x.entrada.inci : []
+      try {
+        f.nota = inci.length >= 5
+          ? notaRegua(fichaDaLista(inci, x.entrada.nome, null), { onboarding: u, scan, memorias }).nota
+          : null
+      } catch (e) {
+        op.log('NOTA_FALHOU', { indice: f.indice, erro: String((e as Error)?.message ?? e) })
+      }
+    }
+    op.log('NOTAS', { notas: fichas.map((f) => `${f.indice}:${f.nota ?? '-'}`) })
+  }
   const ctx: ContextoCasa = {
     perfil, plano, filtros, alergiaDescricao: onboarding.allergy_description ?? null, memorias,
     fortesPermitidos: filtros.fortesPermitidos, ativosDoPlano: [...efetivo] as AtivoId[],
+    // Modo da rotina (14/dez/2026, `users.modo_rotina`): sem valor = como antes.
+    modo: ehModoRotina(u.modo_rotina) ? u.modo_rotina : null,
   }
+  op.log('MODO_ROTINA', { modo: ctx.modo ?? null })
   // Etapa 4 (09/dez/2026): contas da chave do gravador único montam a rotina a partir da
   // estante inteira (`estante.ts`: regra A + B + C, esqueleto, tônico e olhos). As outras: só as
   // fotos do lote, como antes (no teste, só as fotos).

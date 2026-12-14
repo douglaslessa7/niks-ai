@@ -141,6 +141,9 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
 ## Decisões de produto em aberto
 
+- **Modo `zero` (servidor no ar desde 14/dez/2026): as fotos do lote vão para a estante, mas não aparecem nem na rotina nem em "ficaram de fora".** O motor não põe produto da estante nesse modo e não grava motivo para elas. Falta decidir se mostra alguma coisa e com que texto (texto só com aprovação). Deixado para depois.
+- **Modo da rotina × produtos estáveis (`manterEstaveis`, só no `recomendar-produtos`; conferido em 14/dez/2026).** Quando o modo põe o produto dela (`casa`, ou `misto` com nota de 40 ou mais), a estabilidade não troca, só registra `produto_de_casa`. Quando o passo fica com o catálogo, ela devolve o principal da recomendação anterior se ele ainda serve, e esse principal pode ser o produto dela (do catálogo) escolhido numa geração anterior. Casos: conta que já tinha recomendação e passa a `zero` (o produto dela volta como se fosse a escolha da NIKS); `misto` em que a % salva no item é menor que 40, mas a nota do catálogo do mesmo produto é 75 ou mais. Hoje o modo só é escolhido no pós-compra, quando quase sempre ainda não há recomendação com produto dela. Sem conserto até decidir.
+
 - **"Esqueceu sua senha?"** não tem ação no login.
 - **Aviso de versão nova** nunca apareceu porque a loja publica "1.0.67". Resolve-se quando a loja publicar "1.67", igual ao binário.
 - **Retomada do pós-compra**: o progresso vale 7 dias, mas o sinal de compra vale 24 h. Sem conta, pela leitura do código, o limite real é 24 h. Não testado.

@@ -39,10 +39,9 @@ const RETINOID_RE = /(retinol|retinal|retinaldeido|tretinoina|isotretinoina|reti
 
 const RETINOID_BLOCKED_STATUS = ['pregnant', 'breastfeeding', 'trying']
 function isPregnant(onboardingData: any): boolean {
-  // 01/dez/2026: perfil incompleto (sem gravidez e sem queixas) = opção mais segura. Ver perfilIncompleto.
-  const semGravidez = onboardingData?.pregnancy_status == null || onboardingData?.pregnancy_status === ''
-  const semQueixas = !Array.isArray(onboardingData?.concerns) || onboardingData.concerns.length === 0
-  if (semGravidez && semQueixas) return true
+  // Perfil incompleto = opção mais segura (01/dez/2026). Desde 14/dez/2026, incompleto = sem resposta de
+  // gravidez, mesmo com queixas (a regra do banco, migration 20261231310000; `_shared/motor/perfil.ts`).
+  if (String(onboardingData?.pregnancy_status ?? '').trim() === '') return true
   return RETINOID_BLOCKED_STATUS.includes(String(onboardingData?.pregnancy_status ?? ''))
 }
 
