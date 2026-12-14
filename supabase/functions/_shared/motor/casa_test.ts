@@ -144,7 +144,7 @@ Deno.test('conferência: sabonete com salicílico sai da noite do retinoide, mas
 
 Deno.test('produto sem passo na rotina fica na estante com o motivo', () => {
   const vc = casa('Sérum Vitamina C', { categoria: 'serum' })
-  assertEquals(motivo(rodar([vc], ctx({ fortesPermitidos: ['salicilico', 'vitc_pura'] })), vc.indice)?.texto, 'Não tem um passo para ele na sua rotina agora.')
+  assertEquals(motivo(rodar([vc], ctx({ fortesPermitidos: ['salicilico', 'vitc_pura'] })), vc.indice)?.texto, 'Sua rotina ainda não tem um passo para esse tipo de produto. Se quiser usar, toque em "Colocar na rotina".')
 })
 
 Deno.test('ativo forte fora do plano (já com 2 fortes) fica fora com o texto aprovado', () => {

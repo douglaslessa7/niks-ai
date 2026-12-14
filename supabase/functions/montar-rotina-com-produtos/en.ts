@@ -73,7 +73,7 @@ const MODELOS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Você já usa o (.+) para isso\.$/, (m) => `You already use ${m[1]} for this.`],
   [/^Sua rotina já tem uma limpeza desse tipo neste horário\.$/, () => 'Your routine already has this kind of cleanser at this time of day.'],
   [/^Ainda não temos um produto no catálogo para este passo\.$/, () => "We don't have a product in our catalog for this step yet."],
-  [/^Não tem um passo para ele na sua rotina agora\.$/, () => "There's no step for it in your routine right now."],
+  [/^Sua rotina ainda não tem um passo para esse tipo de produto\. Se quiser usar, toque em "Colocar na rotina"\.$/, () => 'Your routine doesn\'t have a step for this type of product yet. If you\'d like to use it, tap "Add to routine".'],
   [/^Sugestão: (.+)\.$/, (m) => `Suggestion: ${m[1]}.`],
   [/^Entrou na sua rotina em "(.+)"\.$/, (m) => `Added to your routine in "${m[1]}".`],
   [/^Ficou fora da rotina\.$/, () => 'It stayed out of the routine.'],

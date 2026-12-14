@@ -1028,7 +1028,7 @@ export function decidirCasa(
     const m = cortes.get(x.indice) ?? finais.get(x.indice)
       ?? t.find((y) => y.tipo === 'repetido') ?? t[0]
       ?? (mesmoTipo ? { tipo: 'repetido' as const, texto: jaUsa(mesmoTipo) } : null)
-      ?? { tipo: 'sem_passo' as const, texto: 'Não tem um passo para ele na sua rotina agora.' }
+      ?? { tipo: 'sem_passo' as const, texto: 'Sua rotina ainda não tem um passo para esse tipo de produto. Se quiser usar, toque em "Colocar na rotina".' }
     fora.push({ ficha: x, motivo: m })
   }
   for (const x of fichas) {
