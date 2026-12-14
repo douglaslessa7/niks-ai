@@ -149,6 +149,7 @@ Migration `20261231140000`, no ar. Vale para qualquer caminho que grave.
 - Rotina mais antiga (`protocolos.gerado_em`) nunca vira a atual.
 - `aplicar_lote_rotina` (lote antigo): o período que o lote deixa vazio é completado com a rotina ideal. Aplicado à mão em 08/dez/2026; a migration `20261231160000` reproduz a função do banco e ainda falta registrá-la como aplicada.
 - O veredito exibido pelo scan de produto não passa pelos gatilhos.
+- Perfil só incompleto (sem gravidez declarada e sem queixas, sem isotretinoína e sem alergia): quando o sistema esvazia um passo da Minha rotina, o aviso é leve, "Por segurança para o seu momento, este passo ficou sem produto recomendado.", e não o "Converse com o seu médico". Migration `20261231300000`, aplicada e registrada em 14/dez/2026 18:59 UTC. Volta: `supabase/rollback/20261231300000_trava_incompleto_texto_neutro_volta.sql`. Teste: `supabase/tests/trava_incompleto_test.mjs` (PGlite).
 
 ## Gravador único da Minha rotina
 
@@ -255,7 +256,7 @@ Os antigos `morning-routine` e `night-routine` não existem mais; os lembretes s
 
 ## Banco e Storage
 
-- 117 migrations aplicadas, até a `20261231290000` (alerta de IA sem crédito, 10/dez/2026; a `20261231280000` é a da exclusão de conta; a `20261231270000` é a da régua da nota e a `20261231260000` a da etapa 4, `rotina_regenerar_estante`; as de 180000 a 240000 vieram de outros branches). Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) foi aplicada à mão em 08/dez e registrada com `migration repair` em 09/dez.
+- 118 migrations aplicadas, até a `20261231300000` (texto neutro da trava para perfil incompleto, 14/dez/2026; a `20261231290000` é a do alerta de IA sem crédito; a `20261231280000` é a da exclusão de conta; a `20261231270000` é a da régua da nota e a `20261231260000` a da etapa 4, `rotina_regenerar_estante`; as de 180000 a 240000 vieram de outros branches). Todas em dia entre repo e ar, menos `20261025120000` (`create_suporte`), que só existe no banco. A `20261231150000` foi renumerada e marcada como aplicada. A `20261231160000` (lote antigo) foi aplicada à mão em 08/dez e registrada com `migration repair` em 09/dez.
 - `20261231180000` (salicilato de filtro solar não conta como salicílico em `texto_contraindicado`) e `20261231190000` (origem `seguranca` em `rotina_versoes`): aplicadas e registradas em 09/dez/2026 (PR #12).
 - `20261231230000` (fila e reserva da busca: `reservar_busca` com a regra de 1 h, `liberar_busca`, `reserva_busca_liberada`, `teto_reserva_usd_dia`, linha `ingredientes-busca` e 282 linhas presas de volta à fila): aplicada e registrada em 09/dez/2026.
 - `20261231210000` (colunas `produto_chave`, `perfil_hash`, `cache_de` e índice `product_scans_cache_idx` em `product_scans`) e `20261231220000` (linha `analisar-produto-identificar` em `ia_modelos_config`): aplicadas e registradas em 09/dez/2026.
