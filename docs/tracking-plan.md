@@ -92,10 +92,13 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 | `conta_sem_onboarding_vista` / `_comecou` | Tela rosa de conta sem onboarding | `conta` | `app/(onboarding)/conta-sem-onboarding.tsx` |
 | `login_sem_onboarding` | Login em conta sem onboarding | `conta`, `origem` | `lib/onboardingObrigatorio.ts` |
 | `respostas_aparelho_conta` | Respostas do onboarding do aparelho conferidas para a conta (portão ou login) | `resultado` (`gravar`, `gravar_compra`, `vencidas`, `conta_ja_tem`, `sem_gravidez_no_aparelho`, `conta_mais_antiga`) | `lib/respostasDoAparelho.ts` |
+| `completar_perfil_visto` | Abertura do "Completar perfil" | `perguntas` (quantas), `lista` | `app/(completar)/completar-perfil.tsx` |
+| `completar_perfil_pergunta` | Cada pergunta do "Completar perfil" | `pergunta` | `app/(completar)/completar-pergunta.tsx` |
 | `trava_reaplicada` | Trava reaplicada na conta depois do "Completar perfil" | `ok`, `minha_rotina_mudou` / `erro` | `lib/propostaRotina.ts` |
 | `proposta_rotina_preparada` | Rotina nova gerada como proposta | `resultado` (`pronta`, `sem_scan`, `igual`, `falhou`), `entram`, `saem` | `lib/propostaRotina.ts` |
 | `proposta_rotina_usada` / `proposta_rotina_mantida` | "Usar a nova rotina" / "Manter a atual" | `entram`, `saem` | `lib/propostaRotina.ts` |
 | `proposta_rotina_descartada` | Proposta descartada sem ela escolher | `motivo` (`vencida`, `rotina_mais_nova`, `outra_conta`) | `lib/propostaRotina.ts` |
+| `completar_perfil_concluido` / `completar_perfil_erro` | Perfil gravado e conferido / gravação falhou | `perguntas`, `lista` / `erro` | `app/(completar)/completar-salvando.tsx` |
 | `onboarding_refeito_concluido` | Fim das boas-vindas já logada | — | `lib/onboardingObrigatorio.ts` |
 | `rotina_tentou_de_novo` / `rotina_seguiu_para_o_app` | Tela de espera da rotina | `tentativa`, `motivo(s)`, `tentativas` | `app/(onboarding)/loading-rotina.tsx` |
 | `compra_sem_scan` | O scan da compra se perdeu antes do cadastro e a conta não tem scan: ela é levada ao scan do rosto | — | `lib/concluirCompra.ts` |

@@ -22,8 +22,6 @@ export default function PerguntaPersonalizacao() {
   const router = useRouter();
   const { q: param } = useLocalSearchParams<{ q?: string }>();
   const q: PerguntaId = ehPergunta(param) ? param : PRIMEIRA;
-  const onboarding = useAppStore((s) => s.onboarding);
-  const setOnboardingField = useAppStore((s) => s.setOnboardingField);
   const primeira = q === PRIMEIRA;
   // Funil v2: 17 + posição em ORDEM_FUNIL (17 a 23); a condicional ("Qual ativo…") e as
   // perguntas novas da 1.63 (isotretinoína, orçamento) ficam fora da numeração.
@@ -56,32 +54,44 @@ export default function PerguntaPersonalizacao() {
     );
   }
 
-  const p = PERGUNTAS[q];
-  const atual = onboarding[p.campo];
   return (
     <>
       <Stack.Screen options={{ gestureEnabled: false }} />{/* onboarding: só a setinha volta (12/nov/2026) */}
-      <ObChoiceScreen<string>
-        title={p.titulo}
-        subtitle={p.subtitulo}
-        options={p.opcoes}
-        initial={typeof atual === 'string' && p.opcoes.some((o) => o.value === atual) ? atual : null}
-        centerOptions
-        onBack={voltar}
-        onSelect={() => {}}
-        onContinue={(v) => {
-          setOnboardingField(p.campo, v as never);
-          if (q === 'alergia' && v !== 'reaction') setOnboardingField('allergy_description', null);
-          seguir(v);
-        }}
-      />
+      <PerguntaEscolhaTela q={q} onBack={voltar} onContinue={seguir} />
     </>
+  );
+}
+
+/** Uma pergunta de escolha da personalização (texto e opções em `PERGUNTAS`). Grava a resposta no
+ *  "Continuar". Usada também pelo "Completar perfil" (`(completar)/completar-pergunta`, 14/dez/2026). */
+export function PerguntaEscolhaTela({ q, onContinue, onBack }: {
+  q: Exclude<PerguntaId, 'alergiaQual' | 'tipoPele'>; onContinue: (v: string) => void; onBack?: () => void;
+}) {
+  const onboarding = useAppStore((s) => s.onboarding);
+  const setOnboardingField = useAppStore((s) => s.setOnboardingField);
+  const p = PERGUNTAS[q];
+  const atual = onboarding[p.campo];
+  return (
+    <ObChoiceScreen<string>
+      title={p.titulo}
+      subtitle={p.subtitulo}
+      options={p.opcoes}
+      initial={typeof atual === 'string' && p.opcoes.some((o) => o.value === atual) ? atual : null}
+      centerOptions
+      onBack={onBack}
+      onSelect={() => {}}
+      onContinue={(v) => {
+        setOnboardingField(p.campo, v as never);
+        if (q === 'alergia' && v !== 'reaction') setOnboardingField('allergy_description', null);
+        onContinue(v);
+      }}
+    />
   );
 }
 
 /** "Qual ativo ou produto causou?" — só para quem já teve reação. Mesmo layout da tela antiga
  *  `allergies-detail.tsx`: bloco centrado acima do teclado (título → 21 → campo → 39 → botão). */
-function AlergiaQual({ onContinue, onBack }: { onContinue: (v: string) => void; onBack: () => void }) {
+export function AlergiaQual({ onContinue, onBack }: { onContinue: (v: string) => void; onBack: () => void }) {
   const { y } = useObFrame();
   const inicial = useAppStore((s) => s.onboarding.allergy_description);
   const setOnboardingField = useAppStore((s) => s.setOnboardingField);

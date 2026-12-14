@@ -464,6 +464,8 @@ export default function RootLayout() {
                         quando está por cima do onboarding (scan-prep, carta, personalização, demo). */}
                     <Stack.Screen name="(scan)" options={({ route, navigation }) => ({ gestureEnabled: !TELAS_SEM_GESTO.has(telaAberta(route) ?? '') && !sobreOnboarding(navigation) })} />
                     <Stack.Screen name="(onboarding)" options={{ gestureEnabled: false }} />
+                    {/* "Completar perfil" (14/dez/2026, lib/completarPerfil.ts): também sem gesto. */}
+                    <Stack.Screen name="(completar)" options={{ gestureEnabled: false }} />
                     {/* Carta de raspar: abre POR CIMA do app (o app desfocado fica atrás) */}
                     <Stack.Screen
                       name="(carta)"

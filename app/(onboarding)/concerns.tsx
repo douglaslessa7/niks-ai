@@ -79,6 +79,23 @@ function ZoomCard({ label, selected, width, onPress, disabled }: {
 export default function Concerns() {
   const router = useRouter();
   const { track } = useMixpanel();
+  useOnMount(() => track('onboarding_step_viewed', obStep(STEP, STEP_NAME)));
+  return (
+    <QueixasTela
+      onBack={() => router.back()}
+      onContinue={() => {
+        track('onboarding_step_completed', obStep(STEP, STEP_NAME));
+        // Vem logo depois da idade e segue para o mapa do rosto (03/nov/2026); antes
+        // ficava depois das alergias e seguia para o "Seu potencial".
+        router.push('/(onboarding)/mapa-rosto');
+      }}
+    />
+  );
+}
+
+// A tela em si, sem mudança visual. Usada também pelo "Completar perfil" (`(completar)/completar-pergunta`,
+// 14/dez/2026), que decide para onde ir no "Continuar".
+export function QueixasTela({ onContinue, onBack }: { onContinue: () => void; onBack: () => void }) {
   const setOnboardingField = useAppStore((s) => s.setOnboardingField);
   const stored = useAppStore((s) => s.onboarding.concerns);
   const name = useObName();
@@ -86,8 +103,6 @@ export default function Concerns() {
   const { y, buttonBottom } = useObFrame();
   // Volta com o que já tinha marcado (ex.: voltou da tela seguinte).
   const [selected, setSelected] = useState<string[]>(stored);
-
-  useOnMount(() => track('onboarding_step_viewed', obStep(STEP, STEP_NAME)));
 
   const toggle = (label: string) => {
     if (!selected.includes(label) && selected.length >= MAX_SELECT) return;
@@ -97,11 +112,9 @@ export default function Concerns() {
   };
 
   const handleContinue = () => {
+    if (selected.length === 0) return;
     haptics.action();
-    track('onboarding_step_completed', obStep(STEP, STEP_NAME));
-    // Vem logo depois da idade e segue para o mapa do rosto (03/nov/2026); antes
-    // ficava depois das alergias e seguia para o "Seu potencial".
-    router.push('/(onboarding)/mapa-rosto');
+    onContinue();
   };
 
   const cardW = (width - SIDE * 2 - GAP) / 2;
@@ -145,7 +158,7 @@ export default function Concerns() {
         style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 150 }}
       />
 
-      <ObHeader onBack={() => router.back()} />
+      <ObHeader onBack={onBack} />
       <ObPillButton onPress={handleContinue} disabled={selected.length === 0} bottom={buttonBottom} />
       <RostoPreload />
     </ObScreen>

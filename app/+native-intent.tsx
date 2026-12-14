@@ -30,6 +30,10 @@ const SEM_LINK = /^\/?(?:\((?:scan|share|foto)\)\/)?(?:analisando-foto|camera|ca
 // SÓ __DEV__: niks-ai://dev-zerar-aparelho deixa o aparelho "virgem" para teste (lib/devReset.ts).
 const DEV_ZERAR = /^\/?dev-zerar-aparelho(?:[/?#]|$)/i;
 
+// "Completar perfil" (14/dez/2026): só o portão do app abre (lib/completarPerfil.ts). Por link, só
+// no Metro (demonstração com `?demo=1`); na loja, o link cai na abertura normal.
+const COMPLETAR = /^\/?(?:\(completar\)\/)?completar-(?:perfil|pergunta|salvando)(?:[/?#]|$)/i;
+
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }) {
   if (__DEV__ && DEV_ZERAR.test(pathSemScheme(path))) {
     setTimeout(() => { void zerarAparelhoDev(); }, initial ? 4000 : 0);
@@ -46,6 +50,9 @@ export function redirectSystemPath({ path, initial }: { path: string; initial: b
   const convite = pathSemScheme(path).match(CONVITE);
   if (convite) {
     guardarConvite(convite[1]);
+    return initial ? '/' : null;
+  }
+  if (!__DEV__ && COMPLETAR.test(pathSemScheme(path))) {
     return initial ? '/' : null;
   }
   if (SEM_LINK.test(pathSemScheme(path))) {

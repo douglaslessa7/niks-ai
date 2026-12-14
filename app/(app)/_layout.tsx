@@ -27,6 +27,7 @@ import { Lock } from 'lucide-react-native';
 import { vincularAssinatura } from '../../lib/assinaturaServidor';
 import { PULAR_PAYWALL } from '../../lib/devPaywall';
 import { decidirSemAssinatura } from '../../lib/onboardingObrigatorio';
+import { conferirPerfilDaAssinante } from '../../lib/completarPerfil';
 import { useAppStore } from '../../store/onboarding';
 import NameCapture from '../../components/onboarding/NameCapture';
 import { useMixpanel } from '../../lib/mixpanel/MixpanelProvider';
@@ -353,6 +354,16 @@ export default function AppLayout() {
   const setSubscriptionVerified = useAppStore((s) => s.setSubscriptionVerified);
   const tabBarTheme = useAppStore((s) => s.tabBarTheme);
 
+  // "Completar perfil" (14/dez/2026, lib/completarPerfil.ts): assinante sem resposta de gravidez
+  // não chega à Home. Vale nos dois caminhos do guard (assinatura confirmada agora ou já nesta
+  // sessão — o login e o "Restaurar compra" marcam a sessão e antes pulavam tudo). true = abriu.
+  const abrirCompletarPerfil = async (user: { id: string; created_at?: string }) => {
+    const faltam = await conferirPerfilDaAssinante(user);
+    if (!faltam) return false;
+    router.replace({ pathname: '/(completar)/completar-perfil', params: { faltam: faltam.join(',') } } as any);
+    return true;
+  };
+
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (!session) {
@@ -394,6 +405,7 @@ export default function AppLayout() {
       if (PULAR_PAYWALL || subscriptionVerified) {
         // Servidor: liga as compras anônimas do RevenueCat à conta (uma vez; não bloqueia).
         void vincularAssinatura(session.user.id);
+        if (await abrirCompletarPerfil(session.user)) return;
         setReady(true);
         return;
       }
@@ -432,6 +444,7 @@ export default function AppLayout() {
       setSubscriptionVerified(true);
       // Servidor: liga as compras à conta (não bloqueia).
       void vincularAssinatura(session.user.id);
+      if (await abrirCompletarPerfil(session.user)) return;
       setReady(true);
     }).catch((e) => {
       console.error('[app] guard falhou:', e);
