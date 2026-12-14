@@ -103,7 +103,7 @@ export default function PcBoasVindas() {
       </View>
 
       <Animated.View style={[{ position: 'absolute', left: 20, right: 20, bottom }, botao]}>
-        <PcBotao label={t('Bora lá')} onPress={() => router.push('/(onboarding)/pc-criar-rotina' as any)} />
+        <PcBotao label={t('Bora lá')} onPress={() => router.push('/(onboarding)/pc-modo-rotina' as any)} />
       </Animated.View>
     </BvScreen>
   );

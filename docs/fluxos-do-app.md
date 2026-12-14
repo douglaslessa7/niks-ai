@@ -46,8 +46,9 @@ Ver [monetizacao.md](monetizacao.md).
 
 Um só fluxo para todas, sem flag (`INICIO_DO_POS_COMPRA` em `lib/paywallFlow.ts`):
 
-pc-boas-vindas → pc-criar-rotina → (pc-camera) → pc-gerando → pc-rotina-pronta → pc-foto → pc-projecao → bv-pacto → pc-recompensa → pc-sequencia → pc-tudo-pronto → pc-exclusivos.
+pc-boas-vindas → pc-modo-rotina → pc-criar-rotina → (pc-camera) → pc-gerando → pc-rotina-pronta → pc-foto → pc-projecao → bv-pacto → pc-recompensa → pc-sequencia → pc-tudo-pronto → pc-exclusivos.
 
+- Modo da rotina (`pc-modo-rotina`, build 1.70 (1)): "Como você quer que a NIKS monte sua rotina?", com a etiqueta "ÚLTIMO AJUSTE" e o layout das perguntas do onboarding. "Com o que eu já tenho" ('casa') e "Meus produtos + melhorias" ('misto') seguem para "Vamos ver o que você já tem"; "Do zero" ('zero') pula o scan dos produtos e vai direto a `pc-gerando`, como "Não tenho produtos agora". Quem escolheu 'casa' ou 'misto' e depois toca "Não tenho produtos agora" passa a 'zero'. A escolha vai para `users.modo_rotina` (`lib/modoRotina.ts`): com conta, na hora; sem conta, com as respostas do aparelho, gravada à parte no cadastro (coluna ausente não quebra o cadastro). A retomada do pós-compra conhece a tela.
 - Saída: sem conta vai ao cadastro e depois a `loading-rotina`; já logada vai direto a `loading-rotina`; ex-convidada vai à Home e abre um scan novo.
 - Scan perdido entre a compra e o cadastro (sem foto nem relatório no aparelho e nenhum scan na conta): a compra grava o resto, mas não termina como "ok". Da `loading-rotina` ela vai à Home e o scan do rosto abre; em segundo plano, a aba Rotina mostra "Escanear minha pele".
 - Produtos de casa: cada foto é identificada na hora; +20 pontos por produto reconhecido e único, até 7. A fila de envio vale 7 dias.

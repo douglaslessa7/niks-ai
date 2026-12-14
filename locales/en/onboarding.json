@@ -1975,5 +1975,13 @@
   "Entra": "Added",
   "Sai": "Removed",
   "Não conseguimos trocar agora. Tente de novo.": "We couldn't switch it right now. Try again.",
+  "ÚLTIMO AJUSTE": "ONE LAST THING",
+  "Como você quer que a NIKS monte sua rotina?": "How do you want NIKS to build your routine?",
+  "Com o que eu já tenho": "With what I already have",
+  "A NIKS monta sua rotina com os produtos da sua casa. Só sugere algo novo se faltar um passo.": "NIKS builds your routine with the products you have at home. It only suggests something new if a step is missing.",
+  "Meus produtos + melhorias": "My products + upgrades",
+  "Uso o que tenho, e a NIKS troca o que não combinar com a minha pele por opções melhores.": "I use what I have, and NIKS swaps anything that doesn't suit my skin for better options.",
+  "Do zero": "From scratch",
+  "Não tenho produtos ou quero recomeçar. A NIKS escolhe tudo pensando na minha pele.": "I don't have products or I want to start over. NIKS picks everything for my skin.",
   "Entre os produtos que temos para este passo, este é o que mais combina com a sua pele. Se quiser, toque em \"Trocar produto\" para ver outras opções.": "Of the products we have for this step, this is the one that best matches your skin. If you'd like, tap \"Change product\" to see other options."
 }

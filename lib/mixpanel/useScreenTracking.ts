@@ -53,6 +53,7 @@ const SCREEN_NAMES: Record<string, string> = {
   // Pós-compra v2 (26/nov/2026; números do `bv_tela_vista`, components/boasVindas/kit.tsx).
   // Câmera e "gerando" não usam a BvScreen: só aparecem aqui, no `Screen Viewed`.
   '/pc-boas-vindas': 'Pós-compra 101 · Boas-vindas',
+  '/pc-modo-rotina': 'Pós-compra 113 · Modo da rotina',
   '/pc-criar-rotina': 'Pós-compra 102 · Criar rotina',
   '/pc-camera': 'Pós-compra 103 · Câmera dos produtos',
   '/pc-gerando': 'Pós-compra 104 · Gerando',

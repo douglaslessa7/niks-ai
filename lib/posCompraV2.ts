@@ -3,7 +3,7 @@
 // depois da ex-convidada assinar (components/trava/AvisoCadeado). Design: design-handoff/pos-compra-v2/. Ela monta a rotina com os produtos
 // que já tem em casa e ganha NIKS Points por cada ação real.
 //
-//   pc-boas-vindas → pc-criar-rotina → (scan)/pc-camera → pc-gerando → pc-rotina-pronta →
+//   pc-boas-vindas → pc-modo-rotina → pc-criar-rotina → (scan)/pc-camera → pc-gerando → pc-rotina-pronta →
 //   pc-foto → pc-projecao → bv-pacto (a de sempre) → pc-recompensa → pc-sequencia →
 //   pc-tudo-pronto → pc-exclusivos → cadastro
 //   ("Não tenho produtos agora" pula a câmera; as telas de rotina mostram a rotina BASE.)

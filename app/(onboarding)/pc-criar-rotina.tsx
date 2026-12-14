@@ -11,6 +11,8 @@ import { haptics } from '../../lib/haptics';
 import { useLote } from '../../lib/loteProdutos';
 import { escolherSemProdutos, usePosCompraV2, PONTOS_POR_PRODUTO } from '../../lib/posCompraV2';
 import { BvScreen } from '../../components/boasVindas/kit';
+import { useAppStore } from '../../store/onboarding';
+import { escolherModoRotina } from '../../lib/modoRotina';
 import { PC, PcBotao, usePcFrame } from '../../components/posCompra/pcKit';
 
 // Pós-compra v2 · tela 2 "Vamos ver o que você já tem"
@@ -198,6 +200,10 @@ export default function PcCriarRotina() {
 
   const semProdutos = () => {
     haptics.tap();
+    // Escolheu "Com o que eu já tenho" ou "Meus produtos + melhorias" e não tem produtos: vale
+    // "Do zero" (pc-modo-rotina, 14/dez/2026).
+    const modo = useAppStore.getState().onboarding.modo_rotina;
+    if (modo === 'casa' || modo === 'misto') escolherModoRotina('zero', 'sem_produtos');
     escolherSemProdutos();
     router.push('/(onboarding)/pc-gerando' as any);
   };

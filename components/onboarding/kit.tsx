@@ -653,9 +653,11 @@ export function ObWheel({
 export type ObChoice<V extends string> = { label: string; value: V; reveal?: string; sub?: string; strong?: boolean };
 
 export function ObChoiceScreen<V extends string>({
-  title, subtitle, options, initial = null, onSelect, onContinue, onBack, centerOptions = false, optionsTop,
+  title, subtitle, options, initial = null, onSelect, onContinue, onBack, centerOptions = false, optionsTop, etiqueta,
 }: {
   title: string;
+  /** Etiqueta curta acima do título (ex.: "ÚLTIMO AJUSTE", modo da rotina no pós-compra). */
+  etiqueta?: string;
   subtitle?: string;
   options: ObChoice<V>[];
   initial?: V | null;
@@ -694,6 +696,11 @@ export function ObChoiceScreen<V extends string>({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: y(118), paddingBottom: buttonBottom + OB_BOTAO_H + 24, flexGrow: centerOptions ? 1 : undefined }}
       >
+        {!!etiqueta && (
+          <Text style={{ marginBottom: 8, textAlign: 'center', fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 1.4, color: OB.pink }}>
+            {etiqueta}
+          </Text>
+        )}
         <ObTitle>{title}</ObTitle>
         {!!subtitle && <ObSubtitle style={{ marginTop: 9, marginHorizontal: 30 }}>{subtitle}</ObSubtitle>}
         {centerOptions ? (

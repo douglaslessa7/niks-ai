@@ -237,6 +237,9 @@ export type OnboardingData = {
   // do catálogo → users.orcamento_faixa; preferência, nunca filtro).
   isotretinoina?: string | null
   orcamento?: string | null
+  // Pós-compra (14/dez/2026, `pc-modo-rotina`): como a NIKS monta a rotina ('casa' | 'misto' | 'zero')
+  // → users.modo_rotina, gravado à parte (`lib/modoRotina.ts`), nunca no upsert de baixo.
+  modo_rotina?: 'casa' | 'misto' | 'zero' | null
   // A dor principal que ela VIU (carta de alerta / "DOR PRINCIPAL" das boas-vindas,
   // `escolherProblema`). Preenchida na hora de gerar a rotina; → users.dor_principal.
   dor_principal?: string | null
@@ -506,6 +509,7 @@ const initialOnboarding: OnboardingData = {
   makeup: null,
   isotretinoina: null,
   orcamento: null,
+  modo_rotina: null,
   dor_principal: null,
   rotina_manha_horario: null,
   rotina_noite_horario: null,
@@ -733,6 +737,11 @@ export const useAppStore = create<AppStore>()(persist((set, get) => ({
         ;({ error: userError } = await gravarConta({}))
       }
       if (userError) throw userError
+      // Modo da rotina (14/dez/2026): à parte, para coluna ausente nunca quebrar o cadastro.
+      if (onboarding.modo_rotina) {
+        const { error: modoErro } = await supabase.from('users').update({ modo_rotina: onboarding.modo_rotina }).eq('id', userId)
+        if (modoErro) console.warn('[modoRotina] não gravou na conta:', modoErro.message)
+      }
       // Respostas na conta: o disco esquece (a memória fica para o resto deste fluxo).
       set({ respostasPendentesEm: null })
 

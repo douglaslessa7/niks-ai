@@ -24,6 +24,7 @@
 /** Telas do pós-compra v2 (pathname do Expo Router, sem os grupos), na ordem do fluxo. */
 export const TELAS_POS_COMPRA = [
   '/pc-boas-vindas',
+  '/pc-modo-rotina',
   '/pc-criar-rotina',
   '/pc-camera',
   '/pc-gerando',
@@ -42,6 +43,7 @@ export type TelaPosCompra = (typeof TELAS_POS_COMPRA)[number];
 /** Rota completa de cada tela (para o `router.replace`). */
 const ROTA: Record<TelaPosCompra, string> = {
   '/pc-boas-vindas': '/(onboarding)/pc-boas-vindas',
+  '/pc-modo-rotina': '/(onboarding)/pc-modo-rotina',
   '/pc-criar-rotina': '/(onboarding)/pc-criar-rotina',
   '/pc-camera': '/(onboarding)/pc-criar-rotina', // câmera → a tela de antes
   '/pc-gerando': '/(onboarding)/pc-gerando',

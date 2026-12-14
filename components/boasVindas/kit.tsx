@@ -97,6 +97,7 @@ const BV_TELAS: Record<string, [number, string, boolean]> = {
   // Pós-compra v2 (lib/posCompraV2.ts): números próprios, fora da sequência de cima.
   'pc-boas-vindas': [101, 'v2_boas_vindas', false],
   'pc-criar-rotina': [102, 'v2_criar_rotina', false],
+  'pc-modo-rotina': [113, 'v2_modo_rotina', false],
   'pc-rotina-pronta': [105, 'v2_rotina_pronta', true],
   'pc-foto': [106, 'v2_foto', false],
   'pc-projecao': [107, 'v2_projecao', true],
@@ -111,6 +112,21 @@ const BV_TELAS: Record<string, [number, string, boolean]> = {
 export function BvScreen({ children, fundo, statusBar = 'dark' }: {
   children: React.ReactNode; fundo?: React.ReactNode; statusBar?: 'dark' | 'light';
 }) {
+  useTelaPosCompra();
+  return (
+    <View style={{ flex: 1, backgroundColor: fundo ? '#FFFFFF' : BV.bg[0] }}>
+      <Stack.Screen options={{ gestureEnabled: false }} />
+      <StatusBar style={statusBar} />
+      {fundo ?? <LinearGradient colors={[...BV.bg]} locations={[...BV.bgStops]} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />}
+      {children}
+    </View>
+  );
+}
+
+/** O que toda tela das boas-vindas e do pós-compra faz, com ou sem a `BvScreen` (a do modo da
+ *  rotina usa a tela de pergunta do onboarding, 14/dez/2026): trava de pagamento, `bv_tela_vista`
+ *  e o voltar do Android desligado. */
+export function useTelaPosCompra() {
   useTravaPagamento();
   // Depois do pagamento: fora do funil numerado (Paywallo), só no Mixpanel.
   // ÚNICO evento de visualização das boas-vindas (o `boas_vindas_tela` de cada `bv-*` saiu em
@@ -136,14 +152,6 @@ export function BvScreen({ children, fundo, statusBar = 'dark' }: {
     const s = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => s.remove();
   }, []);
-  return (
-    <View style={{ flex: 1, backgroundColor: fundo ? '#FFFFFF' : BV.bg[0] }}>
-      <Stack.Screen options={{ gestureEnabled: false }} />
-      <StatusBar style={statusBar} />
-      {fundo ?? <LinearGradient colors={[...BV.bg]} locations={[...BV.bgStops]} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />}
-      {children}
-    </View>
-  );
 }
 
 /** Bolha branca chapada (`rgba(255,255,255,.42)`), em coordenadas do frame. */
