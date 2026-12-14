@@ -16,7 +16,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `analyze-skin` | 64 | não | difere | Análise completa do onboarding, depois da compra |
 | `analyze-skin-app` | 31 | não | difere | Análise do scan dentro do app |
 | `apple-notificacoes` | 6 (API; antes 4) | não | igual | Notificações da Apple: repassa ao Superwall e à Adapty (`adapty.ts`, em segundo plano) e responde reembolso. Publicada em 10/dez/2026, 00:17 UTC, com OK: v3 do ar + só o diff da Adapty, checagem de login desligada como antes. Pasta, backup do ar e diff: `~/Developer/niks-ai-backups/2026-12-09_adapty/` (`publicar`, `ar`) |
-| `approve-coach-protocol-change` | 38 | não | difere | Aprova ou recusa a mudança proposta no chat |
+| `approve-coach-protocol-change` | 41 | não | difere | Aprova ou recusa a mudança proposta no chat |
 | `assinatura` | 14 | não | difere | Vincula e confere a assinatura da conta |
 | `atribuir-cupom` | 22 | não | igual | Completa o cupom com a conta real (cupom aposentado) |
 | `cartas` | 19 | não | igual | Cartas, pontos, missões, boas-vindas |
@@ -31,10 +31,10 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `generate-skin-preview` | 31 | sim | igual | Preview de pele; o app atual não chama (builds antigas) |
 | `grupos` | 26 | não | igual | Tudo dos grupos, moderação e `convidada_status` |
 | `identificar-produto-casa` | 4 | sim | igual | Identifica produto de casa no pós-compra |
-| `montar-rotina-com-produtos` | 48 | não | difere | Monta a rotina com os produtos dela |
+| `montar-rotina-com-produtos` | 49 | não | difere | Monta a rotina com os produtos dela |
 | `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
 | `niks-chat` | 83 | não | difere | Chat |
-| `recomendar-produtos` | 55 | não | difere | Produtos por passo da rotina |
+| `recomendar-produtos` | 57 | não | difere | Produtos por passo da rotina |
 | `recortar-catalogo` | 21 | não | igual | Recorta fotos do catálogo |
 | `recortar-produto` | 33 | não | difere | Recorta foto de produto sob demanda |
 | `revenuecat-webhook` | 30 | não | igual | Webhook do RevenueCat (reserva legada) |
@@ -51,10 +51,12 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 São 16 com diferença, contando a `motor-teste`. Conferido arquivo por arquivo em 09/dez/2026, contra todo o histórico do git: **nada no ar está à frente do repo**.
 
-Em 14/dez/2026 o código no ar do `analisar-produto` (v69) e do `recomendar-produtos` (v55) entrou no repo: `analisar-produto/index.ts` e `regua.ts`, `recomendar-produtos/index.ts`, `_shared/motor/regua.ts` e `ficha.ts` ficaram iguais aos do ar; `_shared/motor/detectar.ts` é o da v55 (o da v69 com os termos em inglês) e `_shared/motor/recomendar.ts` é o da v55 com uma reorganização só do repo (`garantirRotinaV2`, `passosComAtivo`). Os testes da régua dos backups também entraram. No repo, ainda sem publicar (pedem OK):
-- `recomendar-produtos`: cada produto salvo leva `compatibilidade` (a nota da régua, com o teto de 90) e `reserva: true` quando entrou abaixo de 75 (`notaSalva` em `_shared/motor/produtos.ts`), nos dois caminhos (motor v2 e antigo). Sem a régua, nada muda.
-- `approve-coach-protocol-change`: confirmação com os passos barrados ou sem produto (`confirmacao.ts`) e `nada_aplicado` na resposta (`_shared/minha-rotina.ts`, `nadaMudou`).
+Em 14/dez/2026 o código no ar do `analisar-produto` (v69) e do `recomendar-produtos` (v55) entrou no repo: `analisar-produto/index.ts` e `regua.ts`, `recomendar-produtos/index.ts`, `_shared/motor/regua.ts` e `ficha.ts` ficaram iguais aos do ar; `_shared/motor/detectar.ts` é o da v55 (o da v69 com os termos em inglês) e `_shared/motor/recomendar.ts` é o da v55 com uma reorganização só do repo (`garantirRotinaV2`, `passosComAtivo`). Os testes da régua dos backups também entraram.
+- Nota nos recomendados (14/dez/2026, 17:02 UTC): `recomendar-produtos` v56 (v55 + só `notaSalva` em `_shared/motor/produtos.ts`, `recomendar.ts` e `index.ts`). Cada produto salvo leva `compatibilidade` (a nota da régua, com o teto de 90) e `reserva: true` quando entrou abaixo de 75, nos dois caminhos (motor v2 e antigo); sem a régua, nada muda. Checagem de login desligada, como na v55. Conferido: OPTIONS 200, sem login 401, pacote no ar igual ao publicado, sem erro novo no log. Backup da v55 em `~/Developer/niks-ai-backups/2026-12-14_c1c2_i1/`. As recomendações já salvas ganharam a nota por um recálculo único no mesmo dia (ver [operação](operacao.md#banco-e-migrations)).
+- Confirmação do chat com passos barrados (14/dez/2026, 17:04 UTC): `approve-coach-protocol-change` v41 (v40 + só `confirmacao.ts`, `index.ts` e `nadaMudou` em `_shared/minha-rotina.ts`). A resposta ganha `nada_aplicado`. Checagem de login desligada, como na v40. Conferido como a v56 acima. Backup da v40 na mesma pasta.
 - Publicar o `analisar-produto` a partir do repo leva os termos em inglês do `detectar.ts` para o scan: simule antes. Os três consertos que só existiam no ar (conferência de segurança do `analisar-produto`, recorte sem reuso, lote antigo que completa o período vazio) entraram pelo `fix/consolidar-ar`. Toda diferença que sobra é código do repo ainda não publicado. As principais:
+- Motivos da estante (14/dez/2026, 17:30 a 17:32 UTC): `montar-rotina-com-produtos` v49 (v48 + só os dois textos em `_shared/motor/casa.ts` e `montar-rotina-com-produtos/en.ts`) e `recomendar-produtos` v57 (v56 + só `casa.ts`). "Sem passo": "Sua rotina ainda não tem um passo para esse tipo de produto. Se quiser usar, toque em \"Colocar na rotina\"." (inglês com "Add to routine"). Remédio de receita: "É um medicamento de receita, então não entra na rotina. Use como seu dermatologista orientou." O texto do scan de produto para remédio não mudou. Checagem de login desligada nas duas; conferidas como a v56. Backups em `~/Developer/niks-ai-backups/2026-12-14_textos_casa/`. Os motivos já gravados ficam com o texto antigo até a rotina ser refeita.
+- `recomendar-produtos`: o motivo que vem da estante (`escolhasDaEstante`, `casa.ts`) é gravado em português também para quem usa o app em inglês (o `montar-rotina-com-produtos` traduz com `motivoEn`). Fica assim por decisão de 09/dez/2026 ([em-aberto.md](em-aberto.md)).
 
 - Lote não volta na recomendação refeita (10/dez/2026, 21:04 UTC): `recomendar-produtos` v54 (v53 + só `_shared/motor/recomendar.ts` e `recomendar-produtos/index.ts`). Com `lote_id` no corpo (app 1.69, recomendação refeita depois do lote do pós-compra), os itens do `fora_da_rotina` desse lote (só lote da própria conta) não entram e o motivo gravado pelo lote fica; sem o campo, nada muda. Checagem de login desligada, como na v53. Conferido no ar com a conta de teste: o creme que o lote recusou saiu do passo de salicílico. Backup da v53 e pacote publicado em `~/Developer/niks-ai-backups/2026-12-10_rotina_guiada/`.
 - Régua da nota na recomendação (09/dez/2026, ~21:56 UTC): `recomendar-produtos` v50 (v49 da etapa 4 + só a régua com a reserva; checagem de login igual à da v49).

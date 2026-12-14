@@ -6,6 +6,10 @@ Só a decisão que vale hoje, com a data e o motivo. Quando uma for revertida, t
 
 | Data | Decisão | Motivo |
 |---|---|---|
+| 14/dez/2026 | Recálculo único da nota nas recomendações já salvas: grava só a nota, sem o selo de reserva (que fica só para recomendações novas); só nota 40 ou mais; o produto abaixo de 40 sai da lista e, se era o principal, entra a alternativa de maior nota com 75 ou mais | Decisão do Felipe. 284 produtos recomendados tinham nota de "evitaria" (gravidez 134, reação 77, isotretinoína 69, barreira 4) |
+| 14/dez/2026 | Refazer as recomendações das 1.852 contas com produto abaixo de 75 fica para o R10 (chega como proposta); sem refazer em lote | Decisão do Felipe. Refazer pelo caminho de hoje reescreve a Minha rotina |
+| 14/dez/2026 | Anua Azelaic Acid 10 Hyaluron marcado como não seguro na gestação | Decisão do Felipe. A lista de ingredientes tem Betaine Salicylate; o catálogo marcava seguro |
+| 14/dez/2026 | Motivos da estante: "sem passo" aponta para "Colocar na rotina"; remédio de receita diz que é medicamento de receita e por isso não entra na rotina | Textos do Felipe |
 | 14/dez/2026 | Recomendado abaixo de 75 (reserva) leva o selo "Melhor opção disponível" e um texto que aponta para "Trocar produto"; a nota da régua fica guardada em cada recomendado para a tela mostrar a porcentagem | Decisão do Felipe (textos aprovados em 14/dez). A reserva aparecia sem explicação, e o recomendado não mostrava a nota |
 | 14/dez/2026 | Confirmação do chat diz quando a trava de segurança barrou um passo ou tirou o produto, com o período vindo da sugestão | Decisão do Felipe (textos aprovados em 14/dez). Antes saía "Pronto, sua rotina foi atualizada" mesmo com o passo barrado |
 | 14/dez/2026 | Telas de erro com "Falar com o suporte" (e-mail com versão, ID da conta e tela); erro no portão mostra tela de erro com "Tentar de novo" e nunca libera o acesso. "Restaurar compra" fica fora do Perfil por ora | Decisão do Felipe. A tela ficava em branco quando a leitura da sessão falhava, e o e-mail de suporte chegava sem dados para achar a conta |

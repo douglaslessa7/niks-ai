@@ -233,6 +233,8 @@ supabase migration repair --status applied <timestamp>
 1. Teste antes em PGlite: `cd supabase/tests/pglite && npm install && node produtos_casa_ex_convidada.mjs`. A da trava: ver o cabeçalho de `supabase/tests/rotina_trava_test.mjs`. Aplique 2 vezes para provar que é idempotente.
 2. Backup das definições e arquivo de volta em `~/Developer/niks-ai-backups/<data>_<tema>/`.
 3. DDL que pode falhar vai em `begin … commit`.
+
+**Recálculo em lote fora de uma função (caso de 14/dez/2026, nota nos recomendados).** Script local em Deno que importa o código do pacote **publicado** (a pasta do deploy, não o repo), com a chave de serviço só no ambiente (`supabase projects api-keys`, nunca impressa). Três passos: backup da tabela inteira em arquivo JSON; simulação que grava o resultado num arquivo, sem escrever no banco; gravação em lotes de 100 que relê cada linha e só grava se ela ainda for igual à do backup (se a usuária regerou no meio, pula). IA não entra nesse caminho: IA só por Edge Function. O gatilho `trava_recomendacoes` roda em cada gravação e tira o que é contraindicado para ela. Arquivos do caso em `~/Developer/niks-ai-backups/2026-12-14_c1c2_i1/`.
 4. Confira se o número da migration já não é de outro branch (aconteceu com `20261231120000`).
 5. Registre aqui ou em `servidor-e-funcoes.md` a data da aplicação.
 

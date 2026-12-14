@@ -93,9 +93,10 @@ No newdesign3, ainda sem build: o balão da espinha não aparece na aba Rotina, 
 
 **Produtos.** Estante (tenho, quero, acabou), recomendados por passo, escaneados, faixa de preço por marca e aviso de troca de produto.
 
-No newdesign3, ainda sem build e dependendo da `recomendar-produtos` nova (não publicada):
-- Cada recomendado guarda a nota da régua (`compatibilidade`), e o card e o detalhe mostram "{{compat}}% compatível". Recomendação feita antes não tem a nota e fica sem a porcentagem até ser refeita.
+Nota e reserva gravadas pela `recomendar-produtos` desde a v56 (14/dez/2026); a tela que mostra o selo está no newdesign3, ainda sem build:
+- Cada recomendado guarda a nota da régua (`compatibilidade`), e o card e o detalhe mostram "{{compat}}% compatível" (o card já mostra nas builds da loja). As recomendações de antes ganharam a nota por um recálculo único em 14/dez.
 - Recomendado que entrou abaixo de 75 (a reserva, o melhor que o catálogo tem para o passo) vem com `reserva: true`. O detalhe mostra o selo "Melhor opção disponível" no lugar da porcentagem e o texto "Entre os produtos que temos para este passo, este é o que mais combina com a sua pele. Se quiser, toque em "Trocar produto" para ver outras opções." (em inglês, "Best available option" e o botão "Change product").
+- Motivos gravados pelo motor desde 14/dez/2026 (`montar-rotina-com-produtos` v49, `recomendar-produtos` v57): sem passo para o tipo do produto, "Sua rotina ainda não tem um passo para esse tipo de produto. Se quiser usar, toque em "Colocar na rotina"."; remédio de receita, "É um medicamento de receita, então não entra na rotina. Use como seu dermatologista orientou."
 - Folha do produto da estante: produto "tenho" que ficou fora da rotina mostra "Ficou fora da sua rotina" e o motivo gravado pelo motor (`colecao_produtos.motivo_fora_rotina`). Não aparece se o produto está num passo.
 - Escaneou de novo um produto que já estava na estante: a foto e o recorte da estante passam a ser os do scan novo (`atualizarFotoDaEstante`).
 
@@ -105,7 +106,7 @@ No newdesign3, ainda sem build e dependendo da `recomendar-produtos` nova (não 
 
 **SOS espinha.** Foto, orientação com os produtos dela, conversa de acompanhamento. 5 por dia. Aviso de dermatologista desligado.
 
-**Chat.** Texto, até 5 fotos, proposta de mudança de rotina em cartão que ela aprova. A NIKS nunca diz que alterou a rotina; quem confirma é o servidor. Quando a trava de segurança barra um passo ou tira o produto dele, a confirmação diz isso, com o período da sugestão (no repo, `approve-coach-protocol-change/confirmacao.ts`, ainda não publicado): "Atualizei sua rotina da noite, mas o passo "X" não entrou: por segurança para o seu momento, ele não pode entrar agora."; "O passo "X" entrou sem produto: … Toque em "Ver sugestões" no passo para ver outras opções."; e, se nada mudou, "Não consegui aplicar essa mudança: por segurança para o seu momento, o passo "X" não pode entrar na sua rotina agora." Com mais de um passo, o plural.
+**Chat.** Texto, até 5 fotos, proposta de mudança de rotina em cartão que ela aprova. A NIKS nunca diz que alterou a rotina; quem confirma é o servidor. Quando a trava de segurança barra um passo ou tira o produto dele, a confirmação diz isso, com o período da sugestão (`approve-coach-protocol-change` v41, desde 14/dez/2026; `confirmacao.ts`): "Atualizei sua rotina da noite, mas o passo "X" não entrou: por segurança para o seu momento, ele não pode entrar agora."; "O passo "X" entrou sem produto: … Toque em "Ver sugestões" no passo para ver outras opções."; e, se nada mudou, "Não consegui aplicar essa mudança: por segurança para o seu momento, o passo "X" não pode entrar na sua rotina agora." Com mais de um passo, o plural.
 
 **Check-in.** Assinante faz pelo fim do skincare; convidada, pelo botão do grupo. Foto moderada antes de publicar.
 
