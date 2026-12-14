@@ -1968,5 +1968,10 @@
   "Tela": "Screen",
   "Ficou fora da sua rotina": "Left out of your routine",
   "Melhor opção disponível": "Best available option",
+  "Sua nova rotina está pronta": "Your new routine is ready",
+  "Com as suas respostas, ajustamos a sua rotina. Você escolhe se quer usar.": "We adjusted your routine with your answers. You choose whether to use it.",
+  "Entra": "Added",
+  "Sai": "Removed",
+  "Não conseguimos trocar agora. Tente de novo.": "We couldn't switch it right now. Try again.",
   "Entre os produtos que temos para este passo, este é o que mais combina com a sua pele. Se quiser, toque em \"Trocar produto\" para ver outras opções.": "Of the products we have for this step, this is the one that best matches your skin. If you'd like, tap \"Change product\" to see other options."
 }

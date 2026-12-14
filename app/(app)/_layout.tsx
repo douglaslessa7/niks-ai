@@ -39,6 +39,7 @@ import HomeCoachMarks from '../../components/coach/HomeCoachMarks';
 import ProdutosCoachMarks from '../../components/coach/ProdutosCoachMarks';
 import { finishProdutosTutorial, marcarProdutosTutorialVisto, useProdutosTutorialPending } from '../../lib/produtosTutorial';
 import AvisoLote from '../../components/rotina/AvisoLote';
+import PropostaRotina from '../../components/rotina/PropostaRotina';
 import AvisoCortesia from '../../components/AvisoCortesia';
 import { carregarFila, tentarEnviarFila } from '../../lib/filaProdutosCasa';
 import ConvitePendente from '../../components/grupos/ConvitePendente';
@@ -722,6 +723,10 @@ export default function AppLayout() {
       {navbarVisivel && !showCoachMarks && !showProdutosCoachMarks && !guiaAtiva && !tutorialGruposAtivo && !convidadaNoApp && <BalaoEspinha />}
       {/* Pop-up "Nova versão do NIKS" (13/nov/2026): só na Home carregada, assinante (a convidada
           fica de fora), sem tutorial nem desafio na tela. */}
+      {/* Rotina nova como proposta depois do "Completar perfil" (14/dez/2026, lib/propostaRotina.ts):
+          mesmas condições do aviso de versão nova. */}
+      <PropostaRotina liberado={splashDone && ready && !needsName && !pendingShare && pathname === '/home' && coachStageReady
+        && !convidadaNoApp && !(homeTutorialPending && !homeTutorialSeen) && !guiaAtiva && !tutorialGruposAtivo} />
       <AvisoAtualizacao liberado={splashDone && ready && !needsName && !pendingShare && pathname === '/home' && coachStageReady
         && !convidadaNoApp && !(homeTutorialPending && !homeTutorialSeen) && !guiaAtiva && !tutorialGruposAtivo} />
       {/* ⚠️ DEPOIS da navbar e IRMÃO dela, de propósito: o tutorial precisa
