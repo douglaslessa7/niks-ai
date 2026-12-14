@@ -9,7 +9,7 @@ import { clearShareResume } from '../../lib/shareResume';
 import { useColecaoToggle } from '../../hooks/useColecaoToggle';
 import { supabase } from '../../lib/supabase';
 import { getUserId } from '../../lib/currentUser';
-import { addToColecao } from '../../lib/colecao';
+import { addToColecao, atualizarFotoDaEstante } from '../../lib/colecao';
 import { avaliarProduto } from '../../lib/avisoProduto';
 import { definirProdutoDoPasso, garantirMinhaRotina } from '../../lib/minhaRotina';
 import { adicionarDoScan, desfazerAdicao, type Desfazer } from '../../lib/adicionarDoScan';
@@ -66,6 +66,21 @@ export default function ProductResult() {
     categoria: r.produto?.categoria ?? null, compat: r.compatibilidade ?? null,
   } : null), [r]);
   const col = useColecaoToggle(colecaoSrc);
+
+  // S3 (14/dez/2026): o mesmo produto já na estante passa a usar a foto e o recorte deste scan.
+  const fotoNovaRef = useRef(false);
+  useEffect(() => {
+    if (fotoNovaRef.current || !colecaoSrc?.productScanId) return;
+    fotoNovaRef.current = true;
+    void (async () => {
+      const uid = await getUserId();
+      if (!uid) return;
+      const id = await atualizarFotoDaEstante(uid, {
+        scanId: colecaoSrc.productScanId!, nome: colecaoSrc.nome, marca: colecaoSrc.marca, compat: colecaoSrc.compat,
+      }).catch((e) => { console.warn('[estante] foto nova', e); return null; });
+      if (id) col.recheck();
+    })();
+  }, [colecaoSrc]);
 
   // Desafios do primeiro acesso: o scan salvo conclui o 1; "Adicionar à estante", o 2.
   const passoGuia = useGuia()?.passo;

@@ -507,6 +507,15 @@ export default function ProdutoEstanteOverlay({ item, origem, onVisivel, onFecho
                 )}
               </View>
 
+              {/* R2 (14/dez/2026): por que o motor deixou o produto dela fora da rotina. Só com
+                  "Tenho" e fora de todos os passos: se ela mesma pôs num passo, o motivo é velho. */}
+              {naRotina === false && status === 'tenho' && !!item.motivoFora && (
+                <View style={s.fora}>
+                  <Text style={s.foraTit}>{t('Ficou fora da sua rotina')}</Text>
+                  <Text style={s.foraTxt}>{item.motivoFora}</Text>
+                </View>
+              )}
+
               <TouchableOpacity
                 activeOpacity={0.85}
                 disabled={!principal.pronto || ocupado}
@@ -614,5 +623,8 @@ const s = StyleSheet.create({
     paddingVertical: 13, paddingHorizontal: 16, borderRadius: 16, backgroundColor: '#1F1A1C',
   },
   avisoTxt: { flex: 1, fontSize: 15, lineHeight: 20, color: '#FFFFFF' },
+  fora: { alignSelf: 'stretch', marginTop: 4, marginBottom: 16, padding: 14, borderRadius: 16, backgroundColor: 'rgba(232,70,143,0.08)', gap: 4 },
+  foraTit: { fontSize: 14, fontWeight: '700', letterSpacing: -0.2, color: '#121212' },
+  foraTxt: { fontSize: 14, lineHeight: 19, letterSpacing: -0.2, color: '#5C5458' },
   avisoAcao: { fontSize: 15, fontWeight: '700', color: '#FF8AC0' },
 });

@@ -43,6 +43,9 @@ export type ColecaoItem = {
   cutoutH: number | null;
   estante: ShelfPos | null;
   createdAt: string;
+  /** Por que o motor deixou o produto fora da rotina (lote ou geração), em texto para ela. Pode
+   *  estar velho: só vale se o produto não está em nenhum passo (quem mostra confere). */
+  motivoFora: string | null;
 };
 
 const SIGN_TTL = 3600;
@@ -87,7 +90,7 @@ async function compatFallback(userId: string, prodIds: string[], scanIds: string
 // Coleção da usuária, mais antiga primeiro (quem ainda não tem posição ganha a vaga livre
 // nessa ordem — ver `firstFree` em components/product/Shelf.tsx).
 export async function listColecao(userId: string): Promise<ColecaoItem[]> {
-  const colunas = 'id, origem, product_scan_id, produto_id, nome, marca, categoria, compatibilidade, imagem_url, recorte_path, recorte_status, recorte_w, recorte_h, estante, created_at';
+  const colunas = 'id, origem, product_scan_id, produto_id, nome, marca, categoria, compatibilidade, imagem_url, recorte_path, recorte_status, recorte_w, recorte_h, estante, created_at, motivo_fora_rotina';
   const ler = (cols: string) => supabase.from('colecao_produtos').select(cols).eq('user_id', userId).order('created_at', { ascending: true });
   let { data: rows, error } = await ler(`${colunas}, status`);
   // Coluna `status` ainda não existe no banco (42703, migration não aplicada): lê sem ela e
@@ -139,6 +142,7 @@ export async function listColecao(userId: string): Promise<ColecaoItem[]> {
       cutoutH: r.recorte_h,
       estante: e && typeof e.s === 'number' && typeof e.x === 'number' ? { s: e.s, x: e.x } : null,
       createdAt: r.created_at,
+      motivoFora: typeof r.motivo_fora_rotina === 'string' && r.motivo_fora_rotina.trim() ? r.motivo_fora_rotina.trim() : null,
     };
   });
 }
@@ -247,6 +251,36 @@ export async function findInColecao(userId: string, by: {
   const { data: rows } = await supabase.from('colecao_produtos').select('id, nome, marca').eq('user_id', userId);
   const hit = (rows ?? []).find((r: any) => sameProduct({ marca: r.marca, nome: r.nome }, { marca: by.marca, nome: by.nome }));
   return hit?.id ?? null;
+}
+
+// Escaneou de novo um produto que JÁ está na estante (S3, 14/dez/2026): o item passa a apontar
+// para o scan novo — foto, recorte e nota. Antes o item ficava preso ao 1º scan e a estante
+// continuava com a foto antiga (com a mão). Só item que veio de scan: o do catálogo usa a foto
+// do catálogo. O mesmo produto = mesma marca + nome (`sameProduct`, o critério dos Escaneados).
+// O recorte próprio do item é zerado e pedido de novo; até ele chegar, vale o do scan novo
+// (o `analisar-produto` já recorta a foto nova). Devolve o id do item atualizado, ou null.
+export async function atualizarFotoDaEstante(userId: string, scan: {
+  scanId: string; nome: string | null; marca: string | null; compat?: number | null;
+}): Promise<string | null> {
+  if (!scan.nome || !scan.marca) return null;
+  const { data: rows, error } = await supabase.from('colecao_produtos')
+    .select('id, nome, marca, origem, product_scan_id').eq('user_id', userId).eq('origem', 'scan');
+  if (error || !rows?.length) return null;
+  const hit = rows.find((r: any) => r.product_scan_id !== scan.scanId
+    && sameProduct({ marca: r.marca, nome: r.nome }, { marca: scan.marca, nome: scan.nome }));
+  if (!hit) return null;
+  const { data: sc } = await supabase.from('product_scans').select('image_path').eq('id', scan.scanId).maybeSingle();
+  if (!sc?.image_path) return null;
+  const { error: e2 } = await supabase.from('colecao_produtos').update({
+    product_scan_id: scan.scanId,
+    imagem_url: sc.image_path,
+    recorte_path: null,
+    recorte_status: 'pendente', // coluna not null; 'pendente' é o valor de item novo
+    ...(typeof scan.compat === 'number' ? { compatibilidade: Math.round(scan.compat) } : {}),
+  }).eq('id', hit.id);
+  if (e2) { console.warn('[coleção] foto nova não gravou', e2.message); return null; }
+  void requestCutout(hit.id, true);
+  return hit.id;
 }
 
 // Grava o status do produto. Lança o erro: quem chama desfaz a troca e avisa. Voltar para
