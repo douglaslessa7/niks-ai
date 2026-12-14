@@ -110,9 +110,9 @@ Deno.test('dois de casa no mesmo passo: entra o que trata a dor principal; o out
   assertEquals(motivo(r, simples.indice)?.texto, 'Sua rotina já usa o Marca Gel de Limpeza Ácido Salicílico, que trata melhor os seus cravos.')
 })
 
-Deno.test('remédio de receita fica na estante com "Use como seu dermatologista orientou."', () => {
+Deno.test('remédio de receita fica na estante com o motivo de medicamento', () => {
   const rem = casa('Adapaleno Gel 0,1%', { categoria: 'tratamento' })
-  assertEquals(motivo(rodar([rem]), rem.indice)?.texto, 'Use como seu dermatologista orientou.')
+  assertEquals(motivo(rodar([rem]), rem.indice)?.texto, 'É um medicamento de receita, então não entra na rotina. Use como seu dermatologista orientou.')
   // O adapalenato (cosmético) não é remédio.
   assertEquals(casa('Pró-Adapaleno Sérum', { inci: ['Aqua', 'Oleyl Adapalenate'] }).medicamento, false)
 })
@@ -323,7 +323,7 @@ Deno.test('remédio sem contraindicação no perfil: com ressalva, "use como seu
     assertEquals(l.veredito, 'com_ressalva')
     assertEquals(l.nivel_aviso, 'leve')
     assertEquals(l.compatibilidade, null)
-    assertEquals(l.motivo, 'Use como seu dermatologista orientou.')
+    assertEquals(l.motivo, 'É um medicamento de receita, então não entra na rotina. Use como seu dermatologista orientou.')
   }
 })
 

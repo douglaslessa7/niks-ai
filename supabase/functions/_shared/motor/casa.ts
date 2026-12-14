@@ -444,7 +444,7 @@ export function corteDeSeguranca(f: FichaCasa, ctx: ContextoCasa): Motivo | null
 
   // Remédio de receita sem contraindicação no perfil: fica a orientação do dermatologista
   // (nunca "pode usar": o lote mostra com ressalva, sem selo verde).
-  if (f.medicamento) return { tipo: 'medicamento', texto: 'Use como seu dermatologista orientou.' }
+  if (f.medicamento) return { tipo: 'medicamento', texto: 'É um medicamento de receita, então não entra na rotina. Use como seu dermatologista orientou.' }
 
   // Barreira e rosácea (o que o plano proibiu por segurança).
   for (const a of f.seguranca) {
