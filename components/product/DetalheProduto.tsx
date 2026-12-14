@@ -33,6 +33,7 @@ export type DetalheItem = {
   targets?: string[];
   categoria?: string | null;
   recomendado?: boolean;   // aberto de um RECOMENDADO → mostra a faixa de preço
+  reserva?: boolean;       // recomendado abaixo da nota mínima: melhor opção que o catálogo tem para o passo
 };
 
 export default function DetalheProduto({ item, onClose, faixa, onColecaoMudou }: {
@@ -84,7 +85,14 @@ export default function DetalheProduto({ item, onClose, faixa, onColecaoMudou }:
                 />
               </View>
               <View style={{ marginTop: 18, paddingHorizontal: 20 }}>
-                {d.compat != null && (
+                {d.recomendado && d.reserva ? (
+                  <View style={s.badge}>
+                    <View style={s.badgeDot}>
+                      <Svg width={9} height={9} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>
+                    </View>
+                    <Text style={s.badgeText}>{t('Melhor opção disponível')}</Text>
+                  </View>
+                ) : d.compat != null && (
                   <View style={s.badge}>
                     <View style={s.badgeDot}>
                       <Svg width={9} height={9} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>
@@ -103,6 +111,9 @@ export default function DetalheProduto({ item, onClose, faixa, onColecaoMudou }:
                   </View>
                 )}
                 {!!d.praLong && <Text style={s.desc} lineBreakStrategyIOS="push-out">{d.praLong}</Text>}
+                {d.recomendado && d.reserva && (
+                  <Text style={s.desc} lineBreakStrategyIOS="push-out">{t('Entre os produtos que temos para este passo, este é o que mais combina com a sua pele. Se quiser, toque em "Trocar produto" para ver outras opções.')}</Text>
+                )}
               </View>
             </ScrollView>
 

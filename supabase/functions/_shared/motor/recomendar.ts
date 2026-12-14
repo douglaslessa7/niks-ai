@@ -11,11 +11,12 @@ import { chamarIA, gerarRotinaV2, memoriasAtivas } from './gerar.ts'
 import { perfilMotor } from './perfil.ts'
 import { usaRegua } from './regua-config.ts'
 import { estanteTenho, listasDoCatalogo, notasDoCatalogo } from './regua-dados.ts'
+import type { NotaRegua } from './regua.ts'
 import { manterEstaveis, registroDaTroca, type PassoRecomendado } from './estabilidade.ts'
 import { montarPlano } from './plano.ts'
 import { ativoLegivelEn, PEDIDO_COPIES_EN, SEM_PRODUTO_EN, type Idioma } from './ingles.ts'
 import {
-  ativosDoScan, escolherProdutos, fortesDaRotina, listaDoCatalogo, passosVazios, tipoDoPasso,
+  ativosDoScan, escolherProdutos, fortesDaRotina, listaDoCatalogo, notaSalva, passosVazios, tipoDoPasso,
   type Escolha, type ItemCasa, type ProdutoCatalogo, type ResultadoProdutos, type TipoPasso, produtosQueNaoBatem, produtoBateComPasso,
 } from './produtos.ts'
 import type { ContextoCasa, ResultadoCasa } from './casa.ts'
@@ -295,6 +296,7 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
 
   // Régua da nota (dez/2026, só com a chave `nota_regua_config`): a MESMA nota do scan decide
   // quem entra (≥ 75) e a ordem. Falhou → segue sem a régua.
+  let notasRegua: Map<string, NotaRegua> | undefined
   if (uid && !op.simular && await usaRegua(uid)) {
     try {
       const [listas, estante] = await Promise.all([listasDoCatalogo(db, catalogo.map((p) => p.id)), estanteTenho(db, uid)])
@@ -302,6 +304,7 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
       // Ordena pela nota sem o teto de 90 do "comece devagar" (11/dez/2026): o teto é do scan e, aqui, passava na
       // frente o produto com menos do ativo pedido. Corte de 75 e travas de segurança iguais.
       filtros.notaRegua = new Map([...notas].map(([id, r]) => [id, r.notaParaOrdem ?? r.nota]))
+      notasRegua = notas
       log('REGUA', { produtos: notas.size, comLista: listas.size, aptos: [...notas.values()].filter((r) => r.nota >= 75).length })
     } catch (e) {
       log('REGUA_FALHOU', { erro: String((e as Error)?.message ?? e) })
@@ -382,7 +385,8 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
   const recomendacao = [...porNome.values()].map(({ e, periodos }) => {
     const principalId = e.casa?.produtoId ?? e.principal?.id ?? null
     const lista = [e.principal, ...e.alternativas].filter((p): p is ProdutoCatalogo => !!p)
-    const produtos = lista.map((p) => ({ produto_id: p.id, principal: p.id === principalId || (!principalId && p === lista[0]), copy: copy(p) }))
+    // compatibilidade e reserva: a nota da régua que a tela mostra (C1) e o selo "Melhor opção disponível" (C2).
+    const produtos = lista.map((p) => ({ produto_id: p.id, principal: p.id === principalId || (!principalId && p === lista[0]), copy: copy(p), ...notaSalva(p.id, notasRegua) }))
     if (principalId && !produtos.some((x) => x.principal)) produtos.forEach((x, i) => { x.principal = i === 0 })
     return {
       categoria: ROTULO[tipoDoPasso(e.passo)],

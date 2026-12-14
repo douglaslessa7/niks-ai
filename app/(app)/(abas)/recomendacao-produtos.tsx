@@ -77,10 +77,12 @@ type Item = {
   empty?: boolean; note?: string; productId?: string; // id do produto principal (deep-link da home)
   categoria?: string | null; compat?: number | null;   // vão junto para a coleção ("Tenho em casa")
   recomendado?: boolean; // aberto de um RECOMENDADO → o detalhe mostra a faixa de preço (estante não)
+  reserva?: boolean;     // recomendado abaixo da nota mínima → selo "Melhor opção disponível"
 };
 
 // ── Formato do JSON salvo em recomendacoes_produtos.recomendacao ──────────────
-type RecProduto = { produto_id: string; principal?: boolean; copy?: string; compatibilidade?: number };
+// reserva: a nota ficou abaixo do mínimo para recomendar, mas é o melhor que o catálogo tem para o passo.
+type RecProduto = { produto_id: string; principal?: boolean; copy?: string; compatibilidade?: number; reserva?: boolean };
 type RecPasso = {
   categoria?: string; passo?: string; periodo?: string;
   ingrediente_alvo?: string; produtos?: RecProduto[];
@@ -113,7 +115,7 @@ type GridItem = { id: string; photoUrl: string | null; cutoutUrl?: string | null
 
 // Aba "Recomendados" (design 47a): cada produto que a IA recomendou, com o passo de
 // origem — a tela mostra os que NÃO estão escolhidos na rotina.
-type RecEntry = GridItem & { prod: Prod; step: string; copy: string };
+type RecEntry = GridItem & { prod: Prod; step: string; copy: string; reserva: boolean };
 
 // (ScanItem e a lista de escaneados moram em lib/escaneados — a folha "Escolher produto" da Rotina usa a mesma.)
 
@@ -216,7 +218,7 @@ function montarRec({ passos, prods }: { passos: any[]; prods: any[] }): { am: It
         id: prod.id, photoUrl: prod.imagem_url || null, cutoutUrl: cutoutOf(prod), name: prod.nome,
         cat: catOf(prod.categoria) ?? catOf(step) ?? catOf(passo.categoria),
         match: typeof x.compatibilidade === 'number' ? Math.round(x.compatibilidade) : null,
-        prod, step, copy: (x.copy || '').trim(),
+        prod, step, copy: (x.copy || '').trim(), reserva: x.reserva === true,
       });
     }
   }
@@ -876,7 +878,7 @@ export default function RecomendacaoProdutos() {
     id: r.id, num: '', step: r.step, productId: r.id,
     brand: r.prod.marca, name: r.prod.nome, img: { uri: r.prod.imagem_url }, cutout: r.cutoutUrl ?? null,
     pra: r.copy, praLong: r.copy, targets: targetsOf(r.prod), alts: [],
-    categoria: r.prod.categoria ?? null, compat: r.match, recomendado: true,
+    categoria: r.prod.categoria ?? null, compat: r.match, recomendado: true, reserva: r.reserva,
   });
   const recSub = (r: RecEntry) => (r.cat && ALT[r.cat] ? t('Alternativa {{alvo}}', { alvo: t(ALT[r.cat]) }) : t('Alternativa pra sua rotina'));
   // Selo "Na estante": o mesmo id (produto do catálogo / scan) OU o mesmo produto pela

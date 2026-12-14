@@ -81,6 +81,19 @@ export function pelaRegua<T extends { id: string }>(ordem: T[], notas?: Map<stri
   return reserva ? [reserva.p] : []
 }
 
+/**
+ * O que vai junto de cada produto salvo em recomendacoes_produtos (dez/2026): a nota que a tela mostra
+ * (a MESMA do scan, com o teto de 90 do "comece devagar") e `reserva` quando ele entrou abaixo de 75,
+ * como o melhor que o catálogo tem para o passo. Sem a régua (chave desligada ou falhou), nada.
+ */
+export function notaSalva(produtoId: string, notas?: Map<string, { nota: number; notaParaOrdem?: number }>):
+  { compatibilidade?: number; reserva?: true } {
+  const r = notas?.get(produtoId)
+  if (!r || typeof r.nota !== 'number') return {}
+  const ordem = r.notaParaOrdem ?? r.nota
+  return ordem < NOTA_MINIMA_RECOMENDAR ? { compatibilidade: r.nota, reserva: true } : { compatibilidade: r.nota }
+}
+
 export type TipoPasso = 'limpeza' | 'tonico' | 'tratamento' | 'olhos' | 'hidratante' | 'protetor'
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')

@@ -16,7 +16,7 @@ import { avaliarProduto, lerReacoes } from '../_shared/motor/reacoes.ts'
 import { registrarChatOpenAI } from '../_shared/ia-custos.ts'
 import { usaRegua } from '../_shared/motor/regua-config.ts'
 import { estanteTenho, listasDoCatalogo, notasDoCatalogo } from '../_shared/motor/regua-dados.ts'
-import { pelaRegua } from '../_shared/motor/produtos.ts'
+import { notaSalva, pelaRegua } from '../_shared/motor/produtos.ts'
 
 // Etapa 3 da tradução (nov/2026): com `idioma: 'en'` no corpo, os classificadores abaixo
 // também entendem os nomes de passo em INGLÊS (rotina escrita em inglês) e os textos para
@@ -505,11 +505,14 @@ Deno.serve(async (req) => {
         regua = { estante, memorias: mems ?? [] }
       } catch (e) { console.error('REGUA_FALHOU', String(e)) }
     }
+    // Nota de cada produto que passou pela régua: vai salva junto do produto (C1/C2, dez/2026).
+    const notasSalvas = new Map<string, { nota: number; notaParaOrdem?: number }>()
     const comRegua = async (ordem: any[]) => {
       if (!regua) return ordem
       try {
         const listas = await listasDoCatalogo(supabase, ordem.map((p) => p.id))
         const notas = notasDoCatalogo(ordem, listas, { onboarding: user, scan, memorias: regua.memorias }, regua.estante)
+        for (const [id, r] of notas) notasSalvas.set(id, r)
         // Sem o teto de 90 do "comece devagar" na ordem (11/dez/2026), igual ao motor v2.
         return pelaRegua(ordem, new Map([...notas].map(([id, r]) => [id, r.notaParaOrdem ?? r.nota])))
       } catch (e) { console.error('REGUA_FALHOU', String(e)); return ordem }
@@ -705,7 +708,7 @@ Responda SOMENTE com JSON no formato:
         categoria: r.step.label,           // rótulo de exibição (bate com a tela Rotina)
         passo: r.step.name,                // nome do passo (desambigua passos de mesma categoria)
         periodo,
-        produtos: list,
+        produtos: list.map((x: any) => ({ ...x, ...notaSalva(x.produto_id, notasSalvas) })),
       })
     }
 
