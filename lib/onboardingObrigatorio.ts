@@ -19,7 +19,8 @@
 // onboarding → regra de quem não assina): sem a prova, ela não distinguia a compra de outra conta
 // da compra ainda SEM conta no servidor — quem pagou caía no "Que bom te ver!". Saiu na 1.64 (2).
 //
-// "Onboarding feito" = dores salvas OU scan de pele OU rotina ideal. Erro na leitura = feito
+// "Onboarding feito" = o contrário de `perfilIncompleto` (gravidez OU queixas; regra da trava,
+// 14/dez/2026 — antes, scan ou rotina também contavam). Erro na leitura = feito
 // (nunca prende quem já tem tudo por falta de internet). Assinante sem onboarding segue direto.
 // ─────────────────────────────────────────────────────────────────────────────
 import { Alert } from 'react-native';
@@ -38,26 +39,24 @@ import { mensagemDoCodigo } from './codigoConvite';
 import { t } from './i18n';
 import { foiConvidada } from './acesso';
 import { convidadaLigada } from './gruposServidor';
+import { perfilIncompleto } from './perfilSeguranca';
+import { gravarRespostasDoAparelho } from './respostasDoAparelho';
 
 /** Conta criada há até 10 min = acabou de nascer neste "Entrar". */
 const CONTA_NOVA_MS = 10 * 60_000;
 
 type Usuaria = { id: string; created_at?: string } | null | undefined;
 
-/** A conta já tem as respostas do onboarding? Erro na leitura → `true`. */
+/** A conta já tem as respostas do onboarding? Mesma regra da trava (`perfilIncompleto`, 14/dez/2026:
+ *  antes, scan ou rotina também contavam como feito). Erro na leitura → `true`. */
 export async function onboardingFeito(uid: string): Promise<boolean> {
   try {
-    const [u, s, p] = await Promise.all([
-      supabase.from('users').select('concerns').eq('id', uid).maybeSingle(),
-      supabase.from('skin_scans').select('id').eq('user_id', uid).limit(1),
-      supabase.from('protocolos').select('id').eq('user_id', uid).limit(1),
-    ]);
-    if (u.error || s.error || p.error) {
-      console.warn('[onboardingObrigatorio] leitura falhou; segue como feito:', u.error ?? s.error ?? p.error);
+    const u = await supabase.from('users').select('pregnancy_status, concerns').eq('id', uid).maybeSingle();
+    if (u.error) {
+      console.warn('[onboardingObrigatorio] leitura falhou; segue como feito:', u.error);
       return true;
     }
-    const dores = Array.isArray(u.data?.concerns) ? u.data!.concerns.length : 0;
-    return dores > 0 || (s.data?.length ?? 0) > 0 || (p.data?.length ?? 0) > 0;
+    return !perfilIncompleto(u.data);
   } catch (e) {
     console.warn('[onboardingObrigatorio] leitura falhou; segue como feito:', e);
     return true;
@@ -77,6 +76,8 @@ export async function decidirSemAssinatura(
     router.replace('/(onboarding)/sem-grupo' as any);
     return 'sem-grupo';
   }
+  // Respostas deste aparelho ainda sem conta (item 5a, 14/dez/2026): gravadas antes de decidir.
+  if (uid) await gravarRespostasDoAparelho({ id: uid, created_at: user?.created_at });
   if (uid && !(await onboardingFeito(uid))) {
     const criada = user?.created_at ? Date.parse(user.created_at) : NaN;
     const nova = Number.isFinite(criada) && Date.now() - criada <= CONTA_NOVA_MS;

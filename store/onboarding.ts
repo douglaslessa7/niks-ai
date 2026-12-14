@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { CollageGridId } from '../lib/collageGrid'
 import { persist, createJSONStorage } from 'zustand/middleware'
+import { semRespostasVazias } from '../lib/perfilSeguranca'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { supabase } from '../lib/supabase'
 import type { StickerSpec } from '../lib/stickerSpec'
@@ -360,6 +361,11 @@ type AppStore = {
   /** Só em __DEV__: rearma o tutorial para poder testar sem reinstalar o app. */
   replayHomeTutorial: () => void
   onboarding: OnboardingData
+  // 14/dez/2026: respostas do onboarding AINDA NÃO gravadas numa conta (ISO da primeira delas).
+  // Com ela preenchida, `onboarding` vai para o disco (ver partialize): o app pode fechar entre a
+  // primeira resposta e o cadastro sem perder nada. `saveToSupabase` (perfil gravado) e `reset`
+  // zeram — aí o disco esquece as respostas. Só as respostas: a foto continua só na memória.
+  respostasPendentesEm: string | null
   setOnboardingField: <K extends keyof OnboardingData>(key: K, value: OnboardingData[K]) => void
   scanSource: 'onboarding' | 'app'
   setScanSource: (source: 'onboarding' | 'app') => void
@@ -582,7 +588,11 @@ export const useAppStore = create<AppStore>()(persist((set, get) => ({
   setOnboardingField: (key, value) =>
     set((state) => ({
       onboarding: { ...state.onboarding, [key]: value },
+      // Hora da PRIMEIRA resposta ainda sem conta: só conta criada depois dela recebe estas
+      // respostas (`lib/respostasDoAparelho.ts`).
+      respostasPendentesEm: state.respostasPendentesEm ?? new Date().toISOString(),
     })),
+  respostasPendentesEm: null,
 
   setScanResult: (result, imageUri) =>
     set({ scanResult: result, scanImageUri: imageUri }),
@@ -673,6 +683,9 @@ export const useAppStore = create<AppStore>()(persist((set, get) => ({
         .upsert({
           id: userId,
           email: user?.email ?? '',
+          // 14/dez/2026 (item 5b): resposta vazia fica FORA do upsert — o store vazio (app reaberto,
+          // compra concluída em segundo plano) não apaga o que a conta já tem (`lib/perfilSeguranca.ts`).
+          ...semRespostasVazias({
           // Nome capturado no início do onboarding (tela "Como você quer ser chamada?").
           // `|| null` para não sobrescrever um nome existente com string vazia.
           nome: pendingName?.trim() || null,
@@ -705,6 +718,7 @@ export const useAppStore = create<AppStore>()(persist((set, get) => ({
           rotina_manha_horario: onboarding.rotina_manha_horario ?? null,
           rotina_noite_horario: onboarding.rotina_noite_horario ?? null,
           rotina_fuso: onboarding.rotina_fuso ?? null,
+          }),
           // Token pedido antes do cadastro (tela 13b). Só entra quando existe — sem
           // ele, não apagamos um token que a conta já tinha.
           ...(pendingPushToken ? { push_token: pendingPushToken } : {}),
@@ -719,6 +733,8 @@ export const useAppStore = create<AppStore>()(persist((set, get) => ({
         ;({ error: userError } = await gravarConta({}))
       }
       if (userError) throw userError
+      // Respostas na conta: o disco esquece (a memória fica para o resto deste fluxo).
+      set({ respostasPendentesEm: null })
 
       // Cartas — regras novas (05/nov/2026): marca a conta ANTES de salvar o scan do cadastro,
       // para o gatilho do scan já tomar o caminho novo. Duas tentativas curtas (~5 s no máximo)
@@ -762,7 +778,7 @@ export const useAppStore = create<AppStore>()(persist((set, get) => ({
     }
   },
 
-  reset: () => set({ onboarding: initialOnboarding, scanResult: null, scanImageUri: null, foodImageBase64: null, foodImageMimeType: null, productImageBase64: null, productImageMimeType: null, productScanResult: null, pendingShare: null, productSourceUrl: null, productSourceTitle: null, collagePhotos: [], collageGrid: 'grid4', stickerSpec: null, stickerSheetSeen: false, homePhotoDraft: null, skinImageBase64: null, skinImageUri: null, skinCollagesBase64: [], skinScanLayout: null, skinFaceLandmarks: null, skinLadosBase64: [], skinScanId: null, protocolResult: null, prefetchedProtocol: null, skinPreviewUrl: null, selectedScan: null, selectedFoodResult: null, selectedFoodImageUrl: null, rotinaPassoAlvo: null, escolhaParaPasso: null, regioesFoco: [], analiseRapida: null, cartaChegadaVista: false, etapaCartaOb: null }),
+  reset: () => set({ onboarding: initialOnboarding, respostasPendentesEm: null, scanResult: null, scanImageUri: null, foodImageBase64: null, foodImageMimeType: null, productImageBase64: null, productImageMimeType: null, productScanResult: null, pendingShare: null, productSourceUrl: null, productSourceTitle: null, collagePhotos: [], collageGrid: 'grid4', stickerSpec: null, stickerSheetSeen: false, homePhotoDraft: null, skinImageBase64: null, skinImageUri: null, skinCollagesBase64: [], skinScanLayout: null, skinFaceLandmarks: null, skinLadosBase64: [], skinScanId: null, protocolResult: null, prefetchedProtocol: null, skinPreviewUrl: null, selectedScan: null, selectedFoodResult: null, selectedFoodImageUrl: null, rotinaPassoAlvo: null, escolhaParaPasso: null, regioesFoco: [], analiseRapida: null, cartaChegadaVista: false, etapaCartaOb: null }),
 }), {
   // ── Persistência em disco (AsyncStorage) ──────────────────────────────────
   // O store era 100% em memória, então TODO cache dele morria ao fechar o app —
@@ -780,7 +796,8 @@ export const useAppStore = create<AppStore>()(persist((set, get) => ({
   //     `skinCollagesBase64` — base64 de foto estoura o AsyncStorage (as 3 imagens
   //     do scan multi-foto somam ~1 MB sozinhas); são hand-offs entre telas, de
   //     vida curta, que não fazem sentido sobreviver ao app;
-  //   • `onboarding` — o fluxo tem `reset()` próprio;
+  //   • `onboarding` — SÓ enquanto `respostasPendentesEm` (respostas ainda sem conta); o fluxo
+  //     tem `reset()` próprio;
   //   • `stickerSpec` / `stickerSheetSeen` — é ESTA exclusão que implementa a regra
   //     "a bandeja de adesivos só sobe sozinha na primeira vez da sessão": os dois
   //     morrem no cold start, sem precisar de flag nova em AsyncStorage. Persistir
@@ -797,5 +814,8 @@ export const useAppStore = create<AppStore>()(persist((set, get) => ({
     appliedCoupon: s.appliedCoupon, // cupom aplicado antes do signup — precisa sobreviver até o cadastro
     pendingName: s.pendingName, // nome capturado antes do signup — sobrevive até o cadastro
     pendingPushToken: s.pendingPushToken, // push token pedido antes do signup (tela 13b) — sobrevive até o cadastro
+    // Respostas do onboarding só enquanto não foram gravadas numa conta (14/dez/2026; ver
+    // `respostasPendentesEm`). Depois do cadastro, nada delas fica no disco.
+    ...(s.respostasPendentesEm ? { onboarding: s.onboarding, respostasPendentesEm: s.respostasPendentesEm } : {}),
   }),
 }))

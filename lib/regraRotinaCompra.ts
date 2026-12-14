@@ -42,12 +42,9 @@ export function decidirGravacaoDaCompra(p: {
   };
 }
 
-/** Perfil sem as respostas que a rotina precisa: sem gravidez E sem queixas (mesma regra do motor). */
-export function perfilIncompleto(u: { pregnancy_status?: string | null; concerns?: unknown } | null | undefined): boolean {
-  const semGravidez = u?.pregnancy_status == null || u.pregnancy_status === '';
-  const semQueixas = !Array.isArray(u?.concerns) || (u!.concerns as unknown[]).length === 0;
-  return semGravidez && semQueixas;
-}
+/** Perfil sem as respostas que a rotina precisa: sem gravidez E sem queixas (mesma regra da trava).
+ *  Fonte única desde 14/dez/2026: `lib/perfilSeguranca.ts`. */
+export { perfilIncompleto } from './perfilSeguranca';
 
 /**
  * O scan da compra se perdeu entre a compra e o cadastro? (09/dez/2026, "Carregando…" sem fim)

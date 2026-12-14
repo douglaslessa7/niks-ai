@@ -11,6 +11,10 @@ Conferido no código do `newdesign3` em 01/dez/2026, versão 1.67 (5). Itens "no
 
 Ordem do guard (`app/(app)/_layout.tsx`): sessão → versão mínima → nome (`NameCapture`) → assinatura → convidada → sem assinatura. Quem não assina cai em `sem-grupo` (ex-convidada), `conta-sem-onboarding` ou no paywall. Se a leitura da sessão ou da assinatura falhar (no newdesign3, ainda sem build), aparece "Não deu para abrir esta tela" com "Tentar de novo" e "Falar com o suporte", e o erro vai para `erros_app` com a tela `portao`. Erro nunca libera o acesso. Antes, a tela ficava em branco.
 
+Regra única do perfil (`lib/perfilSeguranca.ts`): `perfilIncompleto` = sem gravidez e sem queixas, igual à trava. `onboardingFeito` (quem não assina) usa essa regra; antes, scan ou rotina também contavam como feito. O portão usa `faltaGravidez`, mais ampla, até a migration `20261231310000` levar a trava para a mesma regra.
+
+Respostas do onboarding no aparelho: o store guarda `onboarding` no disco enquanto `respostasPendentesEm` existe (da primeira resposta até o perfil ser gravado numa conta, pelo `saveToSupabase`); depois o disco esquece. A foto continua só na memória. O `saveToSupabase` nunca grava resposta vazia por cima de resposta existente (`semRespostasVazias`).
+
 Links externos passam por `app/+native-intent.tsx`. Telas de câmera, scan, share, foto e cadastro não abrem por link. **Tela nova em `(scan)`, `(share)` ou `(foto)` precisa entrar em `SEM_LINK`.**
 
 Login por Apple, Google e e-mail. Apagar conta usa a função `delete-account`.
