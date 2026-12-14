@@ -36,6 +36,9 @@ Armadilhas já pagas. Cada uma custou um bug.
 - Flags do Reanimated em `package.json`: mudou, `pod install` e recompilar.
 - Não reordenar `[translateX, translateY, scale]` na tela de ajuste.
 
+- Mola do Reanimated 4 (`withSpring`) com o `energyThreshold` padrão (6e-9) segue rodando uns 0,5 s depois de parecer parada; a função de fim só chega depois disso. Na saída com zoom (`components/ui/TelaZoom.tsx`) o cartão ficava parado sobre a miniatura e a tela fechava atrasada. Use `energyThreshold` maior (2e-5) e esconda o cartão no fim da mola, antes de navegar (14/dez/2026).
+- Sombra no iOS sem caminho definido é refeita a cada quadro quando um pai muda de escala: com vários cards e bolinhas com sombra, a saída com zoom da ficha do produto perdia quadros. Em tela que encolhe ou cresce inteira, evite sombras dentro dela (14/dez/2026).
+
 ## Câmera
 
 - Uma `CameraView` sempre montada: mover não reinicia, desmontar sim. `mirror` só espelha a foto.

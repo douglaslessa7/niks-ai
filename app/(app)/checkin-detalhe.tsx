@@ -32,13 +32,11 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, Touc
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { StatusBar } from '../../components/StatusBarDaTela';
 import Svg, { Circle, Path } from 'react-native-svg';
 import Animated, {
-  Easing, FadeIn, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming,
+  Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
 import { LinearGradient } from 'expo-linear-gradient';
 import FotoComMoldura from '../../components/medalhas/FotoComMoldura';
 import { fonteDoCheckin } from '../../lib/fotosRapidas';
@@ -49,8 +47,9 @@ import { bloquear, checkinDetalhe, checkinDetalheEmMemoria, denunciar, fotoConhe
 import { invalidateCachePrefixo } from '../../lib/cache';
 import { voltar as voltarOu } from '../../lib/navegar';
 import { useGestoVoltar } from '../../hooks/useGestoVoltar';
-import { Gesture, GestureDetector, State, type GestureType } from 'react-native-gesture-handler';
-import { origemDe, type Origem } from '../../lib/origemZoom';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { origemDe } from '../../lib/origemZoom';
+import { CascaZoom, Rolagem, useTelaZoom } from '../../components/ui/TelaZoom';
 import { t, emIngles, horaEn, MESES_CURTOS_EN } from '../../lib/i18n';
 
 const BG = '#F9F2F5';
@@ -222,33 +221,6 @@ function Pagina({ id, largura, rm, onCarregou, topo, info }: { id: string; largu
   );
 }
 
-/** Rolagem vertical de uma página. Sem o repique no topo: puxar para baixo ali é o gesto de sair
- *  (`Tela`), que leva a foto junto com o dedo. */
-function Rolagem({ largura, rola, rolar, arrasto, bottom, children }: {
-  largura: number; rola: SharedValue<number>; rolar: boolean; arrasto: GestureType; bottom: number; children: React.ReactNode;
-}) {
-  const handler = useAnimatedScrollHandler({ onScroll: (e) => { rola.set(e.contentOffset.y); } });
-  // A rolagem nativa e o arrasto de sair andam juntos (senão a rolagem pega o toque e o arrasto
-  // nunca começa); enquanto a foto é arrastada, a rolagem fica parada (`rolar`).
-  const nativo = Gesture.Native().simultaneousWithExternalGesture(arrasto);
-  return (
-    <GestureDetector gesture={nativo}>
-    <Animated.ScrollView
-      style={{ width: largura }}
-      onScroll={handler}
-      scrollEventThrottle={16}
-      bounces={false}
-      scrollEnabled={rolar}
-      contentInsetAdjustmentBehavior="never"
-      contentContainerStyle={{ paddingBottom: bottom }}
-      showsVerticalScrollIndicator={false}
-    >
-      {children}
-    </Animated.ScrollView>
-    </GestureDetector>
-  );
-}
-
 type Params = { ids?: string; i?: string; volta?: string; grupo?: string };
 
 // A aba oculta continua montada entre aberturas: cada check-in aberto recomeça a tela do zero
@@ -285,162 +257,11 @@ function Tela({ params }: { params: Params }) {
     voltarOu(params.grupo ? { pathname: '/grupo', params: { id: params.grupo } } : ((params.volta || '/grupos') as any));
   };
 
-  // ── Transição de zoom (12/nov/2026, cópia da do app de treino = zoom nativo do iOS) ──────────
-  // A tela é um CARTÃO: posição (gx, gy), escala (gs, com origem no canto de cima à esquerda),
-  // altura visível (gh: corta a parte de baixo) e canto (gr, em pt antes da escala).
-  //  • Abrir: o cartão nasce do tamanho e no lugar da miniatura tocada (`lib/origemZoom`) e cresce
-  //    até a tela cheia numa mola. Sem miniatura: fade + escala curta.
-  //  • Arrastar para baixo (no topo da rolagem): só a foto vai junto. Ela encolhe e segue o dedo
-  //    para qualquer lado; o texto e o fundo somem e a tela de trás aparece.
-  //  • Soltar (passou do limite ou num puxão): o cartão volta voando para dentro da miniatura, com a
-  //    velocidade do dedo. Senão, a mola o devolve à tela cheia. O voltar faz o mesmo voo.
-  // Tudo na thread de UI (gesto + valores compartilhados), sem re-render por quadro.
-  const { height: H } = useWindowDimensions();
+  // Transição de zoom, arrastar para sair e barra de status: casca compartilhada com a ficha do
+  // produto (`components/ui/TelaZoom`, 14/dez/2026 — o comportamento é o mesmo de 12/nov/2026).
   const fotoH = Math.round(W * 4 / 3);
-  const origem = origemDe(params.ids ?? '');
-  /** Onde o cartão fica para coincidir com a miniatura (foto cortada ao centro, como `cover`). */
-  const alvo = (o: Origem) => {
-    'worklet';
-    const s = o.w / W;
-    return { x: o.x, y: o.y, s, h: o.h / s, r: o.r / s };
-  };
-  const ini = origem && !rm ? alvo(origem) : null;
-  const gx = useSharedValue(ini?.x ?? 0);
-  const gy = useSharedValue(ini?.y ?? 0);
-  const gs = useSharedValue(ini?.s ?? (rm ? 1 : 0.94));
-  const gh = useSharedValue(ini?.h ?? H);
-  const gr = useSharedValue(ini?.r ?? 0);
-  const info = useSharedValue(ini ? 0 : 1);   // texto, botões e sombra da foto
-  const fundo = useSharedValue(0);            // o fundo rosado da tela (cobre a de trás)
-  const alfa = useSharedValue(ini ? 1 : 0);   // o cartão inteiro (só sem miniatura)
-  const rola = useSharedValue(0);             // rolagem vertical (barra de status, gesto)
-  const [rolar, setRolar] = useState(true);   // a rolagem para enquanto a foto é arrastada
-  const saindo = useRef(false);
-
-  const MOLA = { damping: 32, stiffness: 300, mass: 1 };          // crítica: chega sem quicar
-  const MOLA_ABRE = { damping: 30, stiffness: 260, mass: 1 };
-  const cheia = (vx = 0, vy = 0) => {
-    'worklet';
-    gx.set(withSpring(0, { ...MOLA_ABRE, velocity: vx }));
-    gy.set(withSpring(0, { ...MOLA_ABRE, velocity: vy }));
-    gs.set(withSpring(1, MOLA_ABRE));
-    gh.set(withSpring(H, MOLA_ABRE));
-    gr.set(withSpring(0, MOLA_ABRE));
-    info.set(withTiming(1, { duration: 260, easing: EO }));
-    fundo.set(withTiming(1, { duration: 260, easing: EO }));
-  };
-
-  // A entrada começa no quadro DEPOIS de a tela estar montada e medida (montar a foto grande, a
-  // moldura e as estatísticas no mesmo quadro do 1º passo da animação dava um tranco).
-  const abriu = useRef(false);
-  const comecarEntrada = () => {
-    if (abriu.current) return;
-    abriu.current = true;
-    requestAnimationFrame(() => {
-      if (ini) { cheia(); return; }
-      alfa.set(withTiming(1, { duration: rm ? 200 : 300, easing: EO }));
-      gs.set(withTiming(1, { duration: rm ? 200 : 320, easing: EO }));
-      fundo.set(withTiming(1, { duration: rm ? 200 : 300, easing: EO }));
-    });
-  };
-  useEffect(() => {
-    const t = setTimeout(comecarEntrada, 120);
-    return () => clearTimeout(t);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const sairJs = () => { saindo.current = true; sairJa(); };
-  const marcarSaindo = () => { saindo.current = true; };
-  const tocar = () => haptics.tap();
-  /** O voo de volta (da posição atual), com a velocidade do dedo. Worklet: roda no gesto. */
-  const voar = (vx: number, vy: number) => {
-    'worklet';
-    info.set(withTiming(0, { duration: 140 }));
-    fundo.set(withTiming(0, { duration: 220, easing: EO }));
-    if (origem && !rm) {
-      const a = alvo(origem);
-      gs.set(withSpring(a.s, MOLA));
-      gh.set(withSpring(a.h, MOLA));
-      gr.set(withSpring(a.r, MOLA));
-      gx.set(withSpring(a.x, { ...MOLA, velocity: vx }));
-      gy.set(withSpring(a.y, { ...MOLA, velocity: vy }, (fim) => { if (fim) scheduleOnRN(sairJs); }));
-    } else {
-      gs.set(withTiming(gs.get() * 0.8, { duration: 220, easing: EO }));
-      alfa.set(withTiming(0, { duration: 220, easing: EO }, (fim) => { if (fim) scheduleOnRN(sairJs); }));
-    }
-  };
-  const animarSaida = () => {
-    if (saindo.current) return;
-    saindo.current = true;
-    voar(0, 0);
-  };
-  const voltar = () => { haptics.tap(); animarSaida(); };
-
-  // Arrastar para sair: só começa puxando PARA BAIXO com a rolagem no topo (de lado é a troca de
-  // página; para cima, a rolagem). O ponto tocado fica sob o dedo enquanto a foto encolhe.
-  const t0 = useSharedValue({ x: 0, y: 0 });
-  const ancora = useSharedValue({ x: 0, y: 0 });
-  const arrasto = Gesture.Pan()
-    .maxPointers(1)
-    .manualActivation(true)
-    .onTouchesDown((e) => { const t = e.allTouches[0]; if (t) t0.set({ x: t.absoluteX, y: t.absoluteY }); })
-    .onTouchesMove((e, gerente) => {
-      const t = e.allTouches[0];
-      if (!t) return;
-      const dx = t.absoluteX - t0.get().x;
-      const dy = t.absoluteY - t0.get().y;
-      if (e.state === State.ACTIVE) return;   // já arrastando: subir de volta não cancela
-      if (rola.get() > 1 || dy < -8 || Math.abs(dx) > 12) { gerente.fail(); return; }
-      if (dy > 8 && dy > Math.abs(dx) * 1.2) gerente.activate();
-    })
-    .onStart((e) => {
-      ancora.set({ x: e.absoluteX, y: Math.min(e.absoluteY, fotoH * 0.85) });
-      t0.set({ x: e.absoluteX, y: e.absoluteY });
-      scheduleOnRN(setRolar, false);
-    })
-    .onUpdate((e) => {
-      const tx = e.absoluteX - t0.get().x;
-      const ty = e.absoluteY - t0.get().y;
-      const d = Math.max(0, ty);
-      const s = 1 - 0.5 * Math.min(1, d / (H * 0.55));
-      const a = ancora.get();
-      gs.set(s);
-      gh.set(H - (H - fotoH) * Math.min(1, d / 70));
-      gr.set((30 * Math.min(1, d / 40)) / s);
-      gx.set(a.x + tx - a.x * s);
-      gy.set(a.y + ty - a.y * s);
-      info.set(1 - Math.min(1, d / 60));
-      fundo.set(1 - Math.min(1, d / 140));
-    })
-    .onEnd((e) => {
-      const ty = e.absoluteY - t0.get().y;
-      if ((ty > 110 && e.velocityY > -300) || (ty > 24 && e.velocityY > 700)) {
-        scheduleOnRN(tocar);
-        scheduleOnRN(marcarSaindo);
-        voar(e.velocityX, e.velocityY);
-      } else {
-        cheia(e.velocityX, e.velocityY);
-        scheduleOnRN(setRolar, true);
-      }
-    })
-    .onFinalize((_e, ok) => { if (!ok) scheduleOnRN(setRolar, true); });
-
-  const fundoSt = useAnimatedStyle(() => ({ opacity: fundo.get() }));
-  const cartaoSt = useAnimatedStyle(() => ({
-    opacity: alfa.get(),
-    height: gh.get(),
-    borderRadius: gr.get(),
-    transform: [{ translateX: gx.get() }, { translateY: gy.get() }, { scale: gs.get() }],
-  }));
-  // A foto cortada ao centro quando o cartão fica mais baixo que ela (miniatura quadrada).
-  const pontosSt = useAnimatedStyle(() => ({ opacity: info.get() }));
-  const conteudoSt = useAnimatedStyle(() => ({
-    transform: [{ translateY: gh.get() < fotoH ? -(fotoH - gh.get()) / 2 : 0 }],
-  }));
-
-  // Barra de status: clara sobre a foto, escura quando o conteúdo rosado chega ao topo.
-  const [barraEscura, setBarraEscura] = useState(false);
-  const limiteFoto = Math.round(W * 4 / 3) - insets.top - 20;
-  useAnimatedReaction(() => rola.get() > limiteFoto, (agora, antes) => { if (agora !== antes) scheduleOnRN(setBarraEscura, agora); }, [limiteFoto]);
+  const z = useTelaZoom({ origem: origemDe(params.ids ?? ''), fotoH, onSair: sairJa });
+  const { arrasto, rola, rolar, info, voltar } = z;
 
   // ── Folha "…" ────────────────────────────────────────────────────────────────
   const [folha, setFolha] = useState(false);
@@ -490,17 +311,38 @@ function Tela({ params }: { params: Params }) {
 
   const topo: Topo = { insetTop: insets.top, onVoltar: voltar, onMenu: () => abrirFolha() };
   return (
-    <View style={{ flex: 1 }} onLayout={comecarEntrada}>
-    {/* Fundo da tela: some com a puxada e deixa ver a tela de trás (modal transparente). */}
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: BG }, fundoSt]} />
-    <GestureDetector gesture={arrasto}>
-    <Animated.View style={[styles.cartao, { width: W, backgroundColor: BG }, cartaoSt]}>
-      {/* Clara só sobre a foto: sem foto (carregando a página, indisponível) fica escura. */}
-      {/* Arrastando (`!rolar`), a barra fica sobre a tela de trás, que é clara. */}
-      <StatusBar style={barraEscura || !rolar || !atual?.foto_url ? 'dark' : 'light'} />
-
-      {/* Altura fixa da tela: o cartão só CORTA (gh), o conteúdo nunca refaz o layout. */}
-      <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: W, height: H }, conteudoSt]}>
+    <CascaZoom
+      z={z}
+      fundo={BG}
+      // Clara só sobre a foto: sem foto (carregando a página, indisponível) fica escura.
+      fotoClara={!!atual?.foto_url}
+      sobre={folha && (
+        <>
+          {/* ── Folha "…" ─────────────────────────────────────────────────────── */}
+          <Animated.View style={[StyleSheet.absoluteFill, styles.veu, veuSt]}>
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => { haptics.tap(); fecharFolha(); }} accessibilityLabel={t('Fechar')} />
+          </Animated.View>
+          <Animated.View onLayout={(e) => setFolhaH(e.nativeEvent.layout.height)} style={[styles.folha, { paddingBottom: insets.bottom + 16 }, folhaSt]}>
+            <View style={styles.alca} />
+            <View style={styles.folhaCard}>
+              {!!atual?.grupo_id && (
+                <TouchableOpacity activeOpacity={0.7} onPress={() => acao('flag')} style={[styles.folhaItem, styles.folhaFio]}>
+                  <Icone d="M4 22V4a1 1 0 0 1 1-1h12l-2 4 2 4H5" size={18} color={PINK} />
+                  <Text style={styles.folhaLabel}>{t('Denunciar check-in')}</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity activeOpacity={0.7} onPress={() => acao('block')} style={styles.folhaItem}>
+                <Icone d="M4.9 4.9l14.2 14.2M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z" size={18} color={PINK} />
+                <Text style={styles.folhaLabel} numberOfLines={1}>{t('Bloquear {{nome}}', { nome: atual?.autora.nome ?? '' })}</Text>
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity activeOpacity={0.7} onPress={() => { haptics.tap(); fecharFolha(); }} style={styles.cancelar}>
+              <Text style={styles.cancelarT}>{t('Cancelar')}</Text>
+            </TouchableOpacity>
+          </Animated.View>
+        </>
+      )}
+    >
       <GestureDetector gesture={Gesture.Native().simultaneousWithExternalGesture(arrasto)}>
       <ScrollView
         ref={scrollRef}
@@ -529,46 +371,15 @@ function Tela({ params }: { params: Params }) {
       </GestureDetector>
 
       {ids.length > 1 && (
-        <Animated.View style={[styles.pontos, { bottom: insets.bottom + 12 }, pontosSt]} pointerEvents="none">
+        <Animated.View style={[styles.pontos, { bottom: insets.bottom + 12 }, z.infoSt]} pointerEvents="none">
           {ids.map((id, i) => <View key={id} style={[styles.ponto, i === pagina && styles.pontoOn]} />)}
         </Animated.View>
       )}
-      </Animated.View>
-
-      {/* ── Folha "…" ─────────────────────────────────────────────────────── */}
-      {folha && (
-        <>
-          <Animated.View style={[StyleSheet.absoluteFill, styles.veu, veuSt]}>
-            <Pressable style={StyleSheet.absoluteFill} onPress={() => { haptics.tap(); fecharFolha(); }} accessibilityLabel={t('Fechar')} />
-          </Animated.View>
-          <Animated.View onLayout={(e) => setFolhaH(e.nativeEvent.layout.height)} style={[styles.folha, { paddingBottom: insets.bottom + 16 }, folhaSt]}>
-            <View style={styles.alca} />
-            <View style={styles.folhaCard}>
-              {!!atual?.grupo_id && (
-                <TouchableOpacity activeOpacity={0.7} onPress={() => acao('flag')} style={[styles.folhaItem, styles.folhaFio]}>
-                  <Icone d="M4 22V4a1 1 0 0 1 1-1h12l-2 4 2 4H5" size={18} color={PINK} />
-                  <Text style={styles.folhaLabel}>{t('Denunciar check-in')}</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity activeOpacity={0.7} onPress={() => acao('block')} style={styles.folhaItem}>
-                <Icone d="M4.9 4.9l14.2 14.2M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z" size={18} color={PINK} />
-                <Text style={styles.folhaLabel} numberOfLines={1}>{t('Bloquear {{nome}}', { nome: atual?.autora.nome ?? '' })}</Text>
-              </TouchableOpacity>
-            </View>
-            <TouchableOpacity activeOpacity={0.7} onPress={() => { haptics.tap(); fecharFolha(); }} style={styles.cancelar}>
-              <Text style={styles.cancelarT}>{t('Cancelar')}</Text>
-            </TouchableOpacity>
-          </Animated.View>
-        </>
-      )}
-    </Animated.View>
-    </GestureDetector>
-    </View>
+    </CascaZoom>
   );
 }
 
 const styles = StyleSheet.create({
-  cartao: { position: 'absolute', left: 0, top: 0, overflow: 'hidden', transformOrigin: 'top left' },
   botoesFoto: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   vidro: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(18,18,18,0.34)', alignItems: 'center', justifyContent: 'center' },
   sombraTopo: { position: 'absolute', left: 0, right: 0, top: 0 },

@@ -118,6 +118,7 @@ const SCREEN_NAMES: Record<string, string> = {
   '/grupo-jornada': 'Jornada do Grupo',
   '/checkin': 'Check-in',
   '/checkin-detalhe': 'Detalhe do Check-in',
+  '/ficha-produto': 'Ficha do Produto',
   '/convidar-grupo': 'Convidar para o Grupo',
   '/produto-amiga': 'Produto da Amiga',
   '/revisao-denuncias': 'Revisão de Denúncias',

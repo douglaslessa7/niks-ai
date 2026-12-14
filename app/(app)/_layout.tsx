@@ -71,7 +71,7 @@ import {
 // lista do skincare → câmera do check-in), o foco da nova vinha ANTES do blur da antiga,
 // e o `setTabBarVisible(true)` do blur deixava a navbar por cima da câmera.
 const TELA_CHEIA = new Set([
-  '/checkin', '/skincare', '/checkin-detalhe', '/calendario', '/conquistas',
+  '/checkin', '/skincare', '/checkin-detalhe', '/ficha-produto', '/calendario', '/conquistas',
   '/dica-do-dia', '/grupo-jornada', '/grupo-ranking', '/niks-chat', '/convidar-grupo',
 ]);
 // Telas secundárias: pilha nativa por cima das abas (ver o render de AppLayout).
@@ -79,6 +79,7 @@ const TELAS_DA_PILHA = [
   'set-name', 'skin-result', 'calendario', 'conquistas', 'alarme', 'progresso', 'dica-do-dia',
   'caminhada', 'seus-grupos', 'grupo', 'grupo-ranking', 'grupo-jornada', 'checkin', 'skincare',
   'skincare-sessao', 'revisao-denuncias', 'produto-amiga', 'checkin-detalhe', 'convidar-grupo',
+  'ficha-produto',
 ];
 // Rolagem horizontal ou grade que se arrasta de lado: voltar só pela borda esquerda.
 const SO_BORDA = new Set(['skin-result', 'calendario', 'conquistas', 'progresso', 'grupo-ranking', 'checkin-detalhe', 'alarme']);
@@ -676,13 +677,15 @@ export default function AppLayout() {
           options={name === 'convidar-grupo' ? { presentation: 'modal' } // folha nativa (12/nov/2026)
             // Detalhe do check-in (12/nov/2026): por cima da tela de trás, que aparece enquanto ela
             // puxa para baixo para sair; a entrada e a saída são da própria tela.
-            : name === 'checkin-detalhe' ? { presentation: 'transparentModal', animation: 'none', gestureEnabled: false }
+            // Ficha do produto da Rotina (14/dez/2026): o mesmo formato do detalhe do check-in.
+            : name === 'checkin-detalhe' || name === 'ficha-produto' ? { presentation: 'transparentModal', animation: 'none', gestureEnabled: false }
             : SEM_ANIMACAO.has(name) ? { gestureEnabled: false, animation: 'fade', animationDuration: 380 }
             : SEM_GESTO.has(name) ? { gestureEnabled: false } : SO_BORDA.has(name) ? { fullScreenGestureEnabled: false } : undefined}
           // Uma cópia só de cada tela na pilha (abrir de novo tira a antiga); o grupo e o
           // detalhe do check-in, uma por grupo/check-in.
           dangerouslySingular={name === 'grupo' ? (_n, p) => `grupo:${p?.id ?? ''}`
-            : name === 'checkin-detalhe' ? (_n, p) => `cd:${p?.ids ?? ''}` : true}
+            : name === 'checkin-detalhe' ? (_n, p) => `cd:${p?.ids ?? ''}`
+            : name === 'ficha-produto' ? (_n, p) => `fp:${p?.passo ?? ''}` : true}
         />
       ))}
     </Stack>

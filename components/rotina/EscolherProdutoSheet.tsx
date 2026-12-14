@@ -115,6 +115,12 @@ function baseNaMao(uid: string | null): Base | null {
   return uid && base?.uid === uid ? base.v : null;
 }
 
+// A ficha do produto da Rotina (`lib/fichaProduto`, 14/dez/2026) monta os dados dela em cima
+// desta mesma base: pré-carregada com a Rotina, a ficha abre já preenchida.
+export type BaseProdutos = Base;
+export const carregarBaseProdutos = carregarBase;
+export const baseProdutosNaMao = baseNaMao;
+
 /** Chamado quando a Rotina ganha foco: a folha "Escolher produto" já abre com os produtos. */
 export function preaquecerEscolherProduto() {
   void getUserId().then((uid) => {

@@ -16,7 +16,9 @@ import { supabase } from '../../../lib/supabase';
 import { useAppStore } from '../../../store/onboarding';
 import { concernLabel } from '../../../lib/concernLabels';
 import { normStepKey, type SavedProduct } from '../../../lib/savedProducts';
-import { definirProdutoDoPasso, avisoDoProduto, type RefProduto } from '../../../lib/minhaRotina';
+import { definirProdutoDoPasso, avisoDoProduto, type ProdutoDoPasso, type RefProduto } from '../../../lib/minhaRotina';
+import { abrirFicha } from '../../../lib/fichaProduto';
+import { preaquecerEscolherProduto } from '../../../components/rotina/EscolherProdutoSheet';
 import { invalidateCache } from '../../../lib/cache';
 import ProductAnalysis from '../../../components/product/ProductAnalysis';
 import { listColecao, removeFromColecao, requestMissingColecaoCutouts, type ColecaoItem } from '../../../lib/colecao';
@@ -568,7 +570,8 @@ export default function RecomendacaoProdutos() {
   }, [navigation]);
   // Recarrega sempre que a tela ganha foco: um "Tenho em casa" marcado no resultado do
   // scan ou em outra tela já aparece na estante na volta.
-  useFocusEffect(useCallback(() => { loadColecao(); }, [loadColecao]));
+  // A base da ficha do produto (a mesma da Rotina) já pronta: a ficha abre preenchida.
+  useFocusEffect(useCallback(() => { loadColecao(); preaquecerEscolherProduto(); }, [loadColecao]));
   // Puxar para atualizar (10/nov/2026): os mesmos carregadores do foco (o `sincronizar` sempre
   // confere no servidor e aproveita a chamada em andamento).
   const puxar = usePuxarParaAtualizar([load, loadScans, loadColecao, reloadSaved], insets.top);
@@ -614,8 +617,37 @@ export default function RecomendacaoProdutos() {
   const [noPalco, setNoPalco] = useState<{ item: ColecaoItem; origem: RetanguloOrigem | null } | null>(null);
   const [ocultoId, setOcultoId] = useState<string | null>(null);
 
-  // "Detalhes" da tela do produto: scan → a análise dele; catálogo → o detalhe do produto.
-  const openColecaoItem = async (c: ColecaoItem) => {
+  // Ficha do produto (14/dez/2026): a mesma da Rotina, no modo produto (sem passo) — diz se o
+  // produto serve pra pele dela e se vale trocar pelo que ela já usa na rotina.
+  const abrirFichaProduto = (produto: ProdutoDoPasso, aoVerAnalise?: () => void) => {
+    const chave = `p:${produto.origem}:${produto.id}`;
+    abrirFicha({
+      chave, passo: null, produto, numero: null, posicao: 0, anterior: null,
+      aoMudar: () => { void loadColecao(); }, aoVerAnalise, voltarPara: '/recomendacao-produtos',
+    });
+    router.push({ pathname: '/ficha-produto', params: { passo: chave } } as any);
+  };
+  const produtoDaEstante = (c: ColecaoItem): ProdutoDoPasso => ({
+    origem: 'estante', id: c.id, marca: c.marca, nome: c.nome, imagemUrl: c.photoUrl,
+    recorteUrl: c.cutoutStatus === 'ok' ? c.cutoutUrl : null, status: c.status, catalogoId: c.produtoId ?? null,
+  });
+  // "Detalhes" da tela do produto da estante → a ficha; no item escaneado, a ficha leva à análise.
+  const openColecaoItem = (c: ColecaoItem) => {
+    abrirFichaProduto(produtoDaEstante(c), c.origem === 'scan' && c.productScanId ? () => { void abrirAnaliseDoItem(c); } : undefined);
+  };
+  // Escaneado → a ficha (na estante: como item dela). Fica a análise direto no desafio 2 do guia
+  // (o passo dele é marcar na análise) e no scan sem resultado.
+  const abrirScan = (p: ScanItem) => {
+    if (passoGuia === 'd2-card' || passoGuia === 'd2-detalhe' || p.result?.status !== 'ok') { setScanDetail(p); return; }
+    const c = colecao.find((x) => x.productScanId === p.id) ?? colecao.find((x) => x.origem === 'scan' && sameProduct({ marca: x.marca, nome: x.nome }, { marca: p.brand, nome: p.name }));
+    abrirFichaProduto(c ? produtoDaEstante(c) : {
+      origem: 'escaneado', id: p.id, marca: p.brand, nome: p.name, imagemUrl: p.photoUrl,
+      recorteUrl: p.cutoutUrl ?? null, status: 'tenho', catalogoId: null,
+    }, () => setScanDetail(p));
+  };
+
+  // A análise do item escaneado da estante (a mesma tela do resultado do scan).
+  const abrirAnaliseDoItem = async (c: ColecaoItem) => {
     if (c.origem === 'scan' && c.productScanId) {
       const { data: r } = await supabase.from('product_scans').select('id, resultado, created_at').eq('id', c.productScanId).maybeSingle();
       if (r) {
@@ -626,7 +658,7 @@ export default function RecomendacaoProdutos() {
         return;
       }
     }
-    // Descrição e tags: as da recomendação dela; fora dela, as do catálogo.
+    // Sem o scan: o detalhe do produto, como antes. Descrição e tags: as da recomendação dela; fora dela, as do catálogo.
     const rec = recList.find((x) => x.id === c.produtoId);
     let texto = rec?.copy ?? '';
     let targets = rec ? targetsOf(rec.prod) : [];
@@ -874,12 +906,14 @@ export default function RecomendacaoProdutos() {
     }
   };
 
-  const openRec = (r: RecEntry) => setDetail({
-    id: r.id, num: '', step: r.step, productId: r.id,
-    brand: r.prod.marca, name: r.prod.nome, img: { uri: r.prod.imagem_url }, cutout: r.cutoutUrl ?? null,
-    pra: r.copy, praLong: r.copy, targets: targetsOf(r.prod), alts: [],
-    categoria: r.prod.categoria ?? null, compat: r.match, recomendado: true, reserva: r.reserva,
-  });
+  // Recomendado → a ficha; já na estante, como o item dela (com o status que tem).
+  const openRec = (r: RecEntry) => {
+    const c = colecao.find((x) => x.produtoId === r.prod.id) ?? colecao.find((x) => sameProduct({ marca: x.marca, nome: x.nome }, { marca: r.prod.marca, nome: r.prod.nome }));
+    abrirFichaProduto(c ? produtoDaEstante(c) : {
+      origem: 'catalogo', id: r.id, marca: r.prod.marca ?? null, nome: r.prod.nome ?? null, imagemUrl: r.prod.imagem_url ?? null,
+      recorteUrl: r.cutoutUrl ?? null, status: 'quero_comprar', catalogoId: r.id,
+    });
+  };
   const recSub = (r: RecEntry) => (r.cat && ALT[r.cat] ? t('Alternativa {{alvo}}', { alvo: t(ALT[r.cat]) }) : t('Alternativa pra sua rotina'));
   // Selo "Na estante": o mesmo id (produto do catálogo / scan) OU o mesmo produto pela
   // marca + nome (lib/productMatch — o critério do "um card por produto"). Assim o card
@@ -986,7 +1020,7 @@ export default function RecomendacaoProdutos() {
               <>
                 {col.length > 0 && ProductGrid({ items: col, cat: 'Todos', setCat: () => {}, chips: false, onPick: (p) => { setNoPalco({ item: p.c, origem: null }); }, title: t('Na sua estante'), subOf: (p) => p.c.marca })}
                 {rec.length > 0 && ProductGrid({ items: rec, cat: 'Todos', setCat: () => {}, chips: false, onPick: openRec, title: t('Recomendados pra você'), subOf: recSub, shelfOf: recInShelf, faixaOf: recFaixa })}
-                {sc.length > 0 && ProductGrid({ items: sc, cat: 'Todos', setCat: () => {}, chips: false, onPick: setScanDetail, title: t('Escaneados'), subOf: (p) => fmtWhen(p.createdAt), shelfOf: scanInShelf })}
+                {sc.length > 0 && ProductGrid({ items: sc, cat: 'Todos', setCat: () => {}, chips: false, onPick: abrirScan, title: t('Escaneados'), subOf: (p) => fmtWhen(p.createdAt), shelfOf: scanInShelf })}
               </>
             );
           })() : (
@@ -1035,7 +1069,7 @@ export default function RecomendacaoProdutos() {
 
               {/* Escaneados recentemente — vazio vira convite para o 1º scan */}
               {scanState === 'ready' && scansShown.length > 0 && Carousel<ScanItem>({
-                title: t('Escaneados recentemente'), items: scansShown, onPick: setScanDetail, shelfOf: scanInShelf,
+                title: t('Escaneados recentemente'), items: scansShown, onPick: abrirScan, shelfOf: scanInShelf,
                 alvoPrimeiro: passoGuia === 'd2-card' ? 'prod-escaneado' : undefined,
                 subOf: (p) => fmtWhen(p.createdAt), onAll: () => openList('escaneados'),
               })}
@@ -1082,7 +1116,7 @@ export default function RecomendacaoProdutos() {
             // Modo escolha: sem o que já está na estante (como na folha — não aparece duas vezes).
             items: scanState === 'ready' ? (escolha ? scansShown.filter((p) => !scanInShelf(p)) : scansShown) : [],
             cat: catS, setCat: setCatS,
-            onPick: escolha ? (p) => { void escolherParaPasso({ origem: 'escaneado', id: p.id }); } : setScanDetail,
+            onPick: escolha ? (p) => { void escolherParaPasso({ origem: 'escaneado', id: p.id }); } : abrirScan,
             searchOf: (p) => `${p.name ?? ''} ${p.brand ?? ''}`,
             title: t('Escaneados recentemente'),
             note: escolha

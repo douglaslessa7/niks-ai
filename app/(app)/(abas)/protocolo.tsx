@@ -61,10 +61,9 @@ import MontandoComProdutos from '../../../components/rotina/MontandoComProdutos'
 import AvisoSemFotos from '../../../components/rotina/AvisoSemFotos';
 import { avisoSemFotosPendente, avisoSemFotosVisto } from '../../../lib/avisoSemFotos';
 import { tentarEnviarFila, useFilaCasa } from '../../../lib/filaProdutosCasa';
-import { TagStatusProduto } from '../../../components/rotina/TagStatusProduto';
 import { tipoDoPasso, focoDoPeriodo, ROTULO_TIPO } from '../../../lib/tipoPasso';
 import { emIngles, horaEn, t } from '../../../lib/i18n';
-import { diasDoPasso, seloFrequencia, fraseFrequencia, diaCurto } from '../../../lib/frequencia';
+import { diasDoPasso, fraseFrequencia, diaCurto } from '../../../lib/frequencia';
 import { loteDeHoje } from '../../../lib/rotinaLotes';
 import { abrirMontarRotina } from '../../../lib/abrirMontarRotina';
 import { carregarRotinaIdeal, marcarIdealVista, calcularCobertura, type RotinaIdeal } from '../../../lib/rotinaIdeal';
@@ -91,6 +90,8 @@ import { verificarDesafios } from '../../../lib/missoes';
 import InicialAvatar from '../../../components/InicialAvatar';
 import { textoDaDica } from '../../../lib/textoDaDica';
 import { numerarDoDia } from '../../../lib/numeroDoPasso';
+import { abrirFicha } from '../../../lib/fichaProduto';
+import { abrirComOrigem } from '../../../lib/origemZoom';
 
 // LayoutAnimation no Android (iOS já vem ligado) — expandir "Como introduzir os ativos".
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -948,7 +949,7 @@ export default function Protocolo() {
       chosen, hasProd: !!chosen,
       img: chosen ? (chosen.recorteUrl ?? chosen.imagemUrl ?? '') : '', cut: !!chosen?.recorteUrl, // recorte sem fundo quando pronto
       tint: chosen ? PRODUCT_BG : NO_PRODUCT_BG,
-      // O status ("Quero comprar"/"Acabou") é uma TAG à parte (`TagStatusProduto`), nunca no nome.
+      // O status ("Quero comprar"/"Acabou") nunca vai no nome; aparece só na ficha do produto.
       pline: chosen ? [chosen.marca, chosen.nome].filter(Boolean).join(' · ') : t('Ver sugestões'),
       // Faixa de preço: só produto do catálogo (escaneado não tem `catalogoId`).
       // Ícone da categoria (sem produto) e o nome para mostrar onde cabe um só (nome
@@ -1170,6 +1171,26 @@ export default function Protocolo() {
     setTimeout(() => setEscolherPasso(passo), tinhaFluxo ? 350 : 0);
     // Dica do desafio 3: a próxima mora dentro da folha.
     avancarGuiaDe('d3-escolher', 'd3-folha');
+  };
+
+  // Ficha do produto (14/dez/2026): o toque num passo COM produto abre a ficha (`app/(app)/
+  // ficha-produto`) no lugar do card que expandia; ela cresce a partir da miniatura do produto.
+  // Passo sem produto continua como antes (expande; "Ver sugestões" abre a folha).
+  const miniaturas = useRef<Record<number, View | null>>({});
+  const abrirFichaDoPasso = (i: number) => {
+    const passo = minhaList[i];
+    const produto = stepsAll[i]?.chosen;
+    if (!passo || !produto) return;
+    haptics.tap();
+    abrirFicha({
+      chave: passo.id, passo, produto,
+      numero: numeroDoDia[i] ?? null,
+      posicao: i + 1,
+      anterior: i > 0 && minhaList[i - 1] ? nomeDoPasso(minhaList[i - 1]) : null,
+      aoMudar: () => { if (userId) invalidateCache(`minharotina:${userId}`); void refreshMinha(); },
+    });
+    abrirComOrigem(miniaturas.current[i], `ficha:${passo.id}`, 11,
+      () => router.push({ pathname: '/ficha-produto', params: { passo: passo.id } } as any));
   };
 
   // ── Dica do desafio 3 (lib/guia.ts) ────────────────────────
@@ -1417,11 +1438,14 @@ export default function Protocolo() {
                     <View style={[styles.stepCard, open ? styles.stepCardOpen : styles.stepCardClosed, !s.hoje && { opacity: 0.5 }]}>
                       <TouchableOpacity
                         activeOpacity={0.85}
-                        onPress={() => { haptics.tap(); setOpenStep(open ? -1 : s.i); }}
+                        onPress={() => {
+                          if (s.hasProd && usandoMinha) { abrirFichaDoPasso(s.i); return; }
+                          haptics.tap(); setOpenStep(open ? -1 : s.i);
+                        }}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}
                       >
                         {s.hasProd ? (
-                          <View style={[styles.tile, { backgroundColor: s.tint }, finToday && { opacity: 0.55 }]}>
+                          <View ref={(r) => { miniaturas.current[s.i] = r; }} collapsable={false} style={[styles.tile, { backgroundColor: s.tint }, finToday && { opacity: 0.55 }]}>
                             <ExpoImage source={{ uri: s.img }} style={{ width: 42, height: 42 }} contentFit="contain" />
                           </View>
                         ) : guiaEscolher && s.i === primeiroVazio ? (
@@ -1491,19 +1515,17 @@ export default function Protocolo() {
                               <Text style={{ fontSize: 15, fontWeight: '500', letterSpacing: -0.3, color: PINK_TEXT }}>{t('Ver sugestões')}</Text>
                             </TouchableOpacity>
                           )}
-                          {/* Status do produto ("Quero comprar"): tag, como na estante. */}
-                          {s.hasProd && <TagStatusProduto status={s.chosen?.status} origem={s.chosen?.origem} catalogoId={s.chosen?.catalogoId} style={{ marginTop: 6 }} />}
-                          {/* Frequência do passo não diário: selo rosa com calendário. */}
-                          {!!s.dias && (
-                            <View style={styles.seloDias}>
-                              <Svg width={12} height={12} viewBox="0 0 24 24">
-                                <Path d="M7 3v3M17 3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="none" stroke={PINK_DEEP} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-                              </Svg>
-                              <Text style={styles.seloDiasTxt}>{seloFrequencia(s.dias, s.hoje)}</Text>
-                            </View>
-                          )}
+                          {/* Sem a tag de status ("Sugestão · você ainda não tem") e sem o selo de
+                              frequência ("3x por semana · …") no card (14/dez/2026, pedido do Felipe:
+                              poluíam a lista). Os dois estão na ficha do produto (tag e "Como usar");
+                              o passo de outro dia continua apagado, com o círculo vazio. */}
                         </View>
-                        <Chevron open={open} />
+                        {s.hasProd && usandoMinha ? (
+                          // Abre a ficha do produto (outra tela): seta para o lado.
+                          <Svg width={18} height={18} viewBox="0 0 24 24">
+                            <Path d="M9 6l6 6-6 6" fill="none" stroke="#A39A9F" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+                          </Svg>
+                        ) : <Chevron open={open} />}
                       </TouchableOpacity>
                       {open && (
                         <View style={styles.stepBody}>
@@ -2038,12 +2060,6 @@ const styles = StyleSheet.create({
   stepName: { fontSize: 17, fontWeight: '600', lineHeight: 21, letterSpacing: -0.4, color: INK },
   // Dias da semana do passo (Fase 3) — "Ter · Qui · Sáb" / "Hoje não · …".
   // Selo da frequência (passo não diário): "3x por semana · Seg, Qua, Sex".
-  seloDias: {
-    // Quebra em 2 linhas quando não cabe (nunca corta os dias).
-    marginTop: 6, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4,
-    paddingVertical: 4, paddingHorizontal: 8, borderRadius: 10, backgroundColor: '#FFE8F2', maxWidth: '100%',
-  },
-  seloDiasTxt: { flexShrink: 1, fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: -0.1, color: PINK_DEEP },
   okTxt: { fontSize: 17, fontWeight: '700', letterSpacing: -0.3, color: PINK_TEXT },
   novoPasso: {
     marginTop: 14, height: 56, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(232,70,143,0.45)',
