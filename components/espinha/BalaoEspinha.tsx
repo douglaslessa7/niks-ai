@@ -26,7 +26,9 @@ export default function BalaoEspinha() {
     return () => clearTimeout(t);
   }, [balao, fechar]);
 
-  if (!balao || pathname === '/niks-chat') return null;
+  // Na aba Rotina o balão cobria o fim da lista de passos (R8, 14/dez/2026): fica escondido lá
+  // e volta nas outras abas.
+  if (!balao || pathname === '/niks-chat' || pathname === '/protocolo') return null;
 
   const abrir = () => {
     haptics.tap();

@@ -78,6 +78,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { usePuxarParaAtualizar } from '../../../hooks/usePuxarParaAtualizar';
 import { getUserId, useUserId } from '../../../lib/currentUser';
 import { haptics } from '../../../lib/haptics';
+import { abrirSuporteComErro } from '../../../lib/suporte';
 import { useEstadoCartas, concluirRotina } from '../../../lib/cartasServidor';
 import FolhaCompartilhar from '../../../components/grupos/FolhaCompartilhar';
 import BalancedText from '../../../components/BalancedText';
@@ -427,6 +428,10 @@ export default function Protocolo() {
   useAbaVista('/protocolo'); // Mixpanel: Screen Viewed no foco da aba
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // Fim da lista acima da barra flutuante (R8, 14/dez/2026): a barra tem 64 pt e fica a
+  // `max(16, insets.bottom - 8)` da base (app/(app)/_layout.tsx); + 32 pt de folga. Antes era
+  // 112 fixo, que no iPhone com a barra de gestos deixava o último passo encostado na barra.
+  const fimDaLista = Math.max(16, insets.bottom - 8) + 64 + 32;
 
   // Abre na rotina que importa agora — mesma regra da home: manhã até o meio-dia.
   const [period, setPeriod] = useState<'am' | 'pm'>(() => {
@@ -1290,7 +1295,7 @@ export default function Protocolo() {
       <View style={styles.circleWhite} pointerEvents="none" />
       <View style={styles.circleBlob} pointerEvents="none" />
 
-      <ScrollView showsVerticalScrollIndicator={false} scrollEnabled={scrollOn} refreshControl={puxar} contentContainerStyle={{ paddingBottom: 112 }}>
+      <ScrollView showsVerticalScrollIndicator={false} scrollEnabled={scrollOn} refreshControl={puxar} contentContainerStyle={{ paddingBottom: fimDaLista }}>
         <View style={{ height: insets.top + 15 }} />
 
         {/* ── Cabeçalho: foto + "Sua rotina" · sequência ─────────────────── */}
@@ -1648,6 +1653,16 @@ export default function Protocolo() {
             >
               <Text style={styles.heroBtnText}>{loadState === 'error' ? t('Tentar novamente') : t('Escanear minha pele')}</Text>
             </TouchableOpacity>
+            {loadState === 'error' && (
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => { haptics.tap(); void abrirSuporteComErro('rotina (carregar)'); }}
+                style={{ alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 16 }}
+                accessibilityRole="button"
+              >
+                <Text style={{ fontSize: 16, fontWeight: '600', letterSpacing: -0.3, color: PINK_TEXT }}>{t('Falar com o suporte')}</Text>
+              </TouchableOpacity>
+            )}
           </View>
         )}
       </ScrollView>
