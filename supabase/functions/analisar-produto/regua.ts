@@ -4,7 +4,7 @@
 
 // deno-lint-ignore-file no-explicit-any
 import { fichaDaLista, fichaEstimada, type Ficha } from '../_shared/motor/ficha.ts'
-import { notaRegua, type Historico, type NotaRegua } from '../_shared/motor/regua.ts'
+import { AVISO_GESTACAO_SEM_RESPOSTA, PESOS, notaRegua, type Historico, type NotaRegua } from '../_shared/motor/regua.ts'
 import { textoReacao } from '../_shared/motor/reacoes.ts'
 import { MOTIVO_SEGURANCA, MOTIVO_SEGURANCA_EN, NOME_CURTO, NOME_CURTO_EN } from './conferir.ts'
 import type { ProductContext } from './context.ts'
@@ -23,10 +23,35 @@ export function fichaDoScan(result: any, lista: ListaDoProduto): Ficha {
   return fichaEstimada({ nome, categoria: p.categoria ?? null, textos: Array.isArray(p.ativos_detectados) ? p.ativos_detectados.map(String) : [] })
 }
 
-export function notaDoScan(result: any, ctx: ProductContext, lista: ListaDoProduto, h: Historico, idioma: 'pt' | 'en' = 'pt'): NotaRegua {
-  return notaRegua(fichaDoScan(result, lista), {
-    onboarding: ctx.profile ?? {}, scan: (ctx.lastScan as any)?.full_result ?? null, memorias: (ctx.memories ?? []) as any,
-  }, h, idioma)
+export type NotaDoScan = NotaRegua & { listaNaoConfirmada?: 'gravidez' | 'isotretinoina' }
+
+const AVISO_GESTACAO_EN = "If you're pregnant, trying to get pregnant or breastfeeding, don't use this product."
+
+/**
+ * Nota do scan. `listaTabela`: a lista da tabela quando a foto NÃO confirmou o produto (10/dez/2026).
+ * Ela não entra na nota (que segue estimada), só nos bloqueios de segurança:
+ * - gravidez/tentante/lactante → "com ressalva" com o aviso de gestação que já existe;
+ * - isotretinoína → "evitaria" (não há nível de alerta com texto para isotretinoína).
+ */
+export function notaDoScan(result: any, ctx: ProductContext, lista: ListaDoProduto, h: Historico, idioma: 'pt' | 'en' = 'pt', listaTabela: ListaDoProduto = null): NotaDoScan {
+  const entrada = { onboarding: ctx.profile ?? {}, scan: (ctx.lastScan as any)?.full_result ?? null, memorias: (ctx.memories ?? []) as any }
+  const r = notaRegua(fichaDoScan(result, lista), entrada, h, idioma)
+  if (lista || !listaTabela || listaTabela.inci.length < 5 || r.veredito === 'evitaria') return r
+  const pelaLista = notaRegua(fichaDaLista(listaTabela.inci, listaTabela.nome, null), entrada, h, idioma)
+  return segurancaPelaTabela(r, pelaLista, idioma)
+}
+
+/** Junta a nota estimada com os bloqueios de segurança da lista não confirmada. Pura (testável). */
+export function segurancaPelaTabela(r: NotaRegua, pelaLista: NotaRegua, idioma: 'pt' | 'en' = 'pt'): NotaDoScan {
+  const b = pelaLista.bloqueio
+  if (r.veredito === 'evitaria' || !b) return r
+  if (b.motivo === 'isotretinoina') return { ...pelaLista, listaNaoConfirmada: 'isotretinoina' }
+  if (b.motivo !== 'gravidez') return r
+  const texto = idioma === 'en' ? AVISO_GESTACAO_EN : AVISO_GESTACAO_SEM_RESPOSTA
+  const motivos = [...r.motivos.filter((m) => m.texto !== texto), { codigo: 'gestacao_sem_resposta' as const, pontos: PESOS.gestacaoSemResposta, texto }]
+  const tirar = motivos.reduce((s, m) => s + m.pontos, 0)
+  const nota = Math.round(Math.min(70, Math.max(40, 62 + r.beneficio * 0.4 - tirar * 0.6)))
+  return { ...r, veredito: 'com_ressalva', nota, motivos, protecao: null, listaNaoConfirmada: 'gravidez' }
 }
 
 // Textos novos: aprovados pelo produto em 09/dez/2026.
@@ -42,7 +67,7 @@ function textoBloqueio(r: NotaRegua, en: boolean): string | null {
 }
 
 /** Põe a nota da régua no resultado. Devolve o que mudou (para o log). */
-export function aplicarRegua(resultIn: any, r: NotaRegua, idioma: 'pt' | 'en' = 'pt'): { result: any; mudancas: string[] } {
+export function aplicarRegua(resultIn: any, r: NotaDoScan, idioma: 'pt' | 'en' = 'pt'): { result: any; mudancas: string[] } {
   const en = idioma === 'en'
   const result = structuredClone(resultIn)
   const mudancas: string[] = []
@@ -53,7 +78,7 @@ export function aplicarRegua(resultIn: any, r: NotaRegua, idioma: 'pt' | 'en' = 
   result.compatibilidade = r.nota
   result.ressalvas = r.motivos.map((m) => ({ codigo: m.codigo, texto: m.texto }))
   result.nota_estimada = r.estimada
-  result.regua = { versao: r.versao, beneficio: r.beneficio, trata: r.trata, motivos: r.motivos.map((m) => m.codigo), bloqueio: r.bloqueio?.motivo ?? null, protecao: r.protecao }
+  result.regua = { versao: r.versao, beneficio: r.beneficio, trata: r.trata, motivos: r.motivos.map((m) => m.codigo), bloqueio: r.bloqueio?.motivo ?? null, protecao: r.protecao, ...(r.orientacao ? { orientacao: r.orientacao.codigo } : {}), ...(r.listaNaoConfirmada ? { lista_nao_confirmada: r.listaNaoConfirmada } : {}) }
 
   const avisos: string[] = Array.isArray(result.avisos) ? result.avisos.map(String) : []
   if (r.veredito === 'evitaria') {
@@ -71,6 +96,7 @@ export function aplicarRegua(resultIn: any, r: NotaRegua, idioma: 'pt' | 'en' = 
     if (antes.v === 'evitaria') { result.resumo = en ? TEXTO_LIBERADO_EN : TEXTO_LIBERADO; result.explicacao = null }
     // A tela do scan mostra os avisos (não as ressalvas): o motivo vai para os avisos.
     for (const m of [...r.motivos].reverse()) if (!avisos.includes(m.texto)) avisos.unshift(m.texto)
+    if (r.orientacao && !avisos.includes(r.orientacao.texto)) avisos.unshift(r.orientacao.texto)
   }
   result.avisos = avisos
   return { result, mudancas }

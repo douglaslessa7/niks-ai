@@ -36,14 +36,40 @@ export const semSalicilatoDeFiltro = (t: string) => t.replace(SALICILATO_DE_FILT
 // Vitamina C: derivado (SAP, MAP, ascorbil glucosídeo, THD, etil ascórbico) não é forte;
 // "vitamina C" sem dizer qual conta como PURA (forte) — escolha conservadora.
 const VITC = /(vitamina c|vit\.? c\b|vitamin c|ascorb)/
-const VITC_DERIVADO = /(ascorbil|ascorbyl|fosfato|phosphate|glucosid|glicosid|\bsap\b|\bmap\b|\bthd\b|tetra-?hexil|tetrahexyl|etil ascorb|ethyl ascorb|3-o-ethyl|3-o-etil|estavel|derivad|stable|derivative)/
+const VITC_DERIVADO = /(ascorbil|ascorbyl|fosfato|phosphate|glucosid|glicosid|\bsap\b|\bmap\b|\bthd\b|tetra-?hexil|tetrahexyl|etil ascorb|ethyl ascorb|3-o-ethyl|3-o-etil|estavel|estabiliz|derivad|stable|derivative)/
+// Ácido ascórbico puro escrito (o etil ascórbico é derivado e é visto antes).
+const VITC_ETIL = /(etil ascorb|ethyl ascorb|3-o-ethyl|3-o-etil)/
+const VITC_PURA = /(\bl-?ascorbic acid|\bascorbic acid|acido l?-?ascorbico)/
+// "Ascorbic Acid Polypeptide" (vitamina C ligada a peptídeo) é derivado, não pura (11/dez/2026).
+const VITC_PEPTIDEO = /ascorbic acid poly?peptide|acido ascorbico poli?peptideo|polipeptideo de acido ascorbico/
+
+/**
+ * Vitamina C por ingrediente (10/dez/2026): cada item da lista é olhado sozinho. Ácido ascórbico em
+ * qualquer item → pura, mesmo que outro item seja derivado ou tenha "glucoside"/"phosphate"
+ * (decyl glucoside, sodium phosphate). Só "vitamina C", sem forma em nenhum item → pura (escolha conservadora).
+ * Texto único com vírgulas é separado nas vírgulas fora de parênteses.
+ */
+function vitaminaC(textos: string[]): AtivoId | null {
+  const itens = textos.flatMap((x) => x.split(/[;,](?![^(]*\))/)).map((x) => x.trim()).filter(Boolean)
+  let derivado = false, generica = false
+  for (const i of itens) {
+    if (!VITC.test(i)) continue
+    if (VITC_ETIL.test(i)) derivado = true
+    else if (VITC_PURA.test(i) && !VITC_PEPTIDEO.test(i)) return 'vitc_pura'
+    else if (VITC_DERIVADO.test(i) || VITC_PEPTIDEO.test(i)) derivado = true
+    else generica = true
+  }
+  // Só "vitamina C" (nome do produto, leitura sem forma) com um derivado escrito em outro item → derivado.
+  return derivado ? 'vitc_derivado' : generica ? 'vitc_pura' : null
+}
 
 export function detectarAtivos(...textos: (string | null | undefined)[]): AtivoId[] {
   let t = semSalicilatoDeFiltro(norm(textos.filter(Boolean).join(' ')))
   if (t.includes('bakuchiol')) t = t.replace(/(alternativa|substitut\w*|similar|parecid\w*)[^,.;()]*?retin\w*/g, ' ')
   const out = new Set<AtivoId>()
   for (const [id, re] of REGRAS) if (re.test(t)) out.add(id)
-  if (VITC.test(t)) out.add(VITC_DERIVADO.test(t) ? 'vitc_derivado' : 'vitc_pura')
+  const vc = vitaminaC(textos.filter(Boolean).map((x) => norm(String(x))))
+  if (vc) out.add(vc)
   // "Ácido hialurônico" não é ácido esfoliante; "ácido" sozinho não dispara nada.
   return [...out]
 }

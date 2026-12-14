@@ -510,7 +510,8 @@ Deno.serve(async (req) => {
       try {
         const listas = await listasDoCatalogo(supabase, ordem.map((p) => p.id))
         const notas = notasDoCatalogo(ordem, listas, { onboarding: user, scan, memorias: regua.memorias }, regua.estante)
-        return pelaRegua(ordem, new Map([...notas].map(([id, r]) => [id, r.nota])))
+        // Sem o teto de 90 do "comece devagar" na ordem (11/dez/2026), igual ao motor v2.
+        return pelaRegua(ordem, new Map([...notas].map(([id, r]) => [id, r.notaParaOrdem ?? r.nota])))
       } catch (e) { console.error('REGUA_FALHOU', String(e)); return ordem }
     }
 

@@ -299,7 +299,9 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
     try {
       const [listas, estante] = await Promise.all([listasDoCatalogo(db, catalogo.map((p) => p.id)), estanteTenho(db, uid)])
       const notas = notasDoCatalogo(catalogo, listas, { onboarding: u, scan, memorias }, estante)
-      filtros.notaRegua = new Map([...notas].map(([id, r]) => [id, r.nota]))
+      // Ordena pela nota sem o teto de 90 do "comece devagar" (11/dez/2026): o teto é do scan e, aqui, passava na
+      // frente o produto com menos do ativo pedido. Corte de 75 e travas de segurança iguais.
+      filtros.notaRegua = new Map([...notas].map(([id, r]) => [id, r.notaParaOrdem ?? r.nota]))
       log('REGUA', { produtos: notas.size, comLista: listas.size, aptos: [...notas.values()].filter((r) => r.nota >= 75).length })
     } catch (e) {
       log('REGUA_FALHOU', { erro: String((e as Error)?.message ?? e) })

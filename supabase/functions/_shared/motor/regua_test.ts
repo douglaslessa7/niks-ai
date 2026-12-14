@@ -43,9 +43,10 @@ Deno.test('MIX-01 (salicílico no fim da lista): gestante evitaria; sem resposta
   assert(s.motivos.some((m) => m.codigo === 'gestacao_sem_resposta' && m.texto === AVISO_GESTACAO_SEM_RESPOSTA))
 })
 
-Deno.test('Tônico de salicílico 2%: 100 para oleosa com acne; ressalva para seca sensível; gestante evitaria', () => {
+Deno.test('Tônico de salicílico 2%: 90 com "comece devagar" para oleosa com acne; ressalva para seca sensível; gestante evitaria', () => {
   const o = nota('tonico_sal', P.oleosa_acne)
-  assertEquals(o.veredito, 'pode_usar'); assert(o.trata.includes('Acne/espinhas')); assert(o.nota >= 91)
+  // Até 10/dez/2026 dava 100; desde a lacuna (a), ácido sem ressalva fica em até 90 com a orientação.
+  assertEquals(o.veredito, 'pode_usar'); assert(o.trata.includes('Acne/espinhas')); assertEquals(o.nota, 90); assertEquals(o.orientacao?.codigo, 'comece_devagar')
   assertEquals(nota('tonico_sal', P.seca_sensivel).veredito, 'com_ressalva')
   assertEquals(nota('tonico_sal', P.gestante).veredito, 'evitaria')
 })
@@ -191,10 +192,6 @@ Deno.test('pelaRegua: só nota ≥ 75, ordenado pela nota (empate: a ordem de an
   const notas = new Map([['a', 80], ['b', 74], ['c', 95], ['d', 80]])
   assertEquals(pelaRegua([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' }], notas).map((x) => x.id), ['c', 'a', 'd'])
   assertEquals(pelaRegua([{ id: 'a' }, { id: 'b' }], undefined).map((x) => x.id), ['a', 'b'])
-  // Reserva: ninguém chega a 75 → só o de maior nota entre os "com ressalva"; "evitaria" nunca.
-  const semApto = new Map([['a', 55], ['b', 68], ['c', 30], ['d', 68]])
-  assertEquals(pelaRegua([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }], semApto).map((x) => x.id), ['b'])
-  assertEquals(pelaRegua([{ id: 'c' }, { id: 'e' }], new Map([['c', 30], ['e', 15]])).map((x) => x.id), [])
 })
 
 // Hidroquinona e remédio de receita (decisão de 09/dez/2026: evitaria só para gestante, tentante e

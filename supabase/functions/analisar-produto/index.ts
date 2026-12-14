@@ -342,9 +342,11 @@ Deno.serve(async (req) => {
           const estante = await estanteTenho(supabase, userId)
           const memorias = (context.memories ?? []) as any[]
           const h = { usaSemReacao: usaSemReacaoNaEstante(estante, memorias, { marca: result?.produto?.marca ?? ident?.marca, nome: result?.produto?.nome ?? ident?.nome }) }
-          const r = notaDoScan(result, context, lista, h, idioma)
+          // Foto não confirmou o produto: a lista da tabela vale só para gravidez e isotretinoína (10/dez/2026).
+          const listaTabela = !lista && achada && Array.isArray(achada.linha.inci) ? { inci: achada.linha.inci, nome: achada.linha.nome } : null
+          const r = notaDoScan(result, context, lista, h, idioma, listaTabela)
           const ap = aplicarRegua(result, r, idioma)
-          console.log('analisar-produto: REGUA', userId, JSON.stringify({ nota: r.nota, veredito: r.veredito, estimada: r.estimada, motivos: r.motivos.map((m) => m.codigo), bloqueio: r.bloqueio?.motivo ?? null, protecao: r.protecao, mudancas: ap.mudancas }))
+          console.log('analisar-produto: REGUA', userId, JSON.stringify({ nota: r.nota, veredito: r.veredito, estimada: r.estimada, motivos: r.motivos.map((m) => m.codigo), bloqueio: r.bloqueio?.motivo ?? null, protecao: r.protecao, lista_nao_confirmada: r.listaNaoConfirmada ?? null, mudancas: ap.mudancas }))
           result = ap.result
         } catch (e) {
           console.error('analisar-produto: REGUA_FALHOU', e) // segue com a nota da conferência
