@@ -647,7 +647,7 @@ export default function Camera() {
     haptics.tap();
     Alert.alert(
       t('Como fazer o scan'),
-      t('Fique num lugar bem iluminado, com o rosto limpo, sem óculos e com o cabelo preso. Siga a instrução embaixo do círculo e mova a cabeça devagar.'),
+      t('Fique num lugar com boa luz natural, sem sol direto no rosto. Rosto limpo e sem maquiagem, sem óculos e com o cabelo preso. Siga a instrução embaixo do círculo e mova a cabeça devagar.'),
     );
   };
 

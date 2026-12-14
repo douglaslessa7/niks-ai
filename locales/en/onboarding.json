@@ -199,7 +199,7 @@
   "Erro": "Error",
   "Não foi possível capturar a foto. Vamos tentar de novo.": "We couldn't take the photo. Let's try again.",
   "Como fazer o scan": "How to do the scan",
-  "Fique num lugar bem iluminado, com o rosto limpo, sem óculos e com o cabelo preso. Siga a instrução embaixo do círculo e mova a cabeça devagar.": "Find a well-lit spot, with a clean face, no glasses and your hair tied back. Follow the tip under the circle and move your head slowly.",
+  "Fique num lugar com boa luz natural, sem sol direto no rosto. Rosto limpo e sem maquiagem, sem óculos e com o cabelo preso. Siga a instrução embaixo do círculo e mova a cabeça devagar.": "Find a spot with good natural light, without direct sun on your face. Clean face with no makeup, no glasses and hair tied back. Follow the instruction below the circle and move your head slowly.",
   "A NIKS precisa da câmera para analisar sua pele.": "NIKS needs your camera to analyze your skin.",
   "Permitir câmera": "Allow camera",
   "Gel de Limpeza Principia": "Principia Cleansing Gel",
@@ -1960,5 +1960,13 @@
   "Tem produtos em casa? Escaneie e eu reorganizo sua rotina com eles.": "Have products at home? Scan them and I'll rearrange your routine with them.",
   "Escanear": "Scan",
   "Nenhum dos seus produtos entrou na rotina agora": "None of your products made it into the routine for now",
-  "Veja abaixo o motivo de cada um. Eles continuam na sua estante.": "See the reason for each one below. They stay on your shelf."
+  "Veja abaixo o motivo de cada um. Eles continuam na sua estante.": "See the reason for each one below. They stay on your shelf.",
+  "Falar com o suporte": "Contact support",
+  "Erro no app NIKS": "NIKS app error",
+  "Versão do app": "App version",
+  "ID da conta": "Account ID",
+  "Tela": "Screen",
+  "Ficou fora da sua rotina": "Left out of your routine",
+  "Melhor opção disponível": "Best available option",
+  "Entre os produtos que temos para este passo, este é o que mais combina com a sua pele. Se quiser, toque em \"Trocar produto\" para ver outras opções.": "Of the products we have for this step, this is the one that best matches your skin. If you'd like, tap \"Change product\" to see other options."
 }
