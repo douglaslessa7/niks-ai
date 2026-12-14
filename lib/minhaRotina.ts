@@ -358,12 +358,15 @@ export async function produtosDaRotinaPorNome(userId: string): Promise<Record<st
 }
 
 /** Quantos passos há em cada período da Minha rotina (home e lembretes). null = ainda não criada. */
-export async function contarPassosMinhaRotina(userId: string): Promise<{ am: number; pm: number } | null> {
-  const { data, error } = await supabase.from('minha_rotina_passos').select('periodo').eq('user_id', userId);
+// Só os passos que valem em `dia` (o da sessão: até 04:00 ainda é ontem), a mesma regra do
+// contador "k/n" da aba Rotina. Antes contava todos e a Home dizia 6 com a Rotina em "/4".
+export async function contarPassosMinhaRotina(userId: string, dia: string): Promise<{ am: number; pm: number } | null> {
+  const { data, error } = await supabase.from('minha_rotina_passos').select('periodo, dias').eq('user_id', userId);
   if (error || !data?.length) return null;
+  const hoje = data.filter((r: any) => passoValeNoDia(r, dia));
   return {
-    am: data.filter((r: any) => r.periodo === 'am').length,
-    pm: data.filter((r: any) => r.periodo === 'pm').length,
+    am: hoje.filter((r: any) => r.periodo === 'am').length,
+    pm: hoje.filter((r: any) => r.periodo === 'pm').length,
   };
 }
 

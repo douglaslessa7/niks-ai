@@ -23,7 +23,7 @@ import { supabase } from '../../../lib/supabase';
 import { haptics } from '../../../lib/haptics';
 import { useCachedQuery, writeCache } from '../../../lib/cache';
 import { usePuxarParaAtualizar } from '../../../hooks/usePuxarParaAtualizar';
-import { contarPassosMinhaRotina } from '../../../lib/minhaRotina';
+import { contarPassosMinhaRotina, diaDaSemana } from '../../../lib/minhaRotina';
 import { SKINCARE_SEMPRE_DISPONIVEL } from '../../../lib/concluirSkincare';
 import { useContaTeste } from '../../../lib/contaTeste';
 import { BG_STOPS, homeTheme, isNightTheme } from '../../../lib/homeTheme';
@@ -350,7 +350,8 @@ export default function Home() {
         .eq('user_id', uid)
         .maybeSingle(),
       // Nº de passos = os da MINHA ROTINA (a que ela faz); antes de ela existir, os da ideal.
-      contarPassosMinhaRotina(uid).catch(() => null),
+      // Só os passos que valem hoje (dia da sessão), como o contador da aba Rotina.
+      contarPassosMinhaRotina(uid, diaDaSemana(sessionDate(new Date()))).catch(() => null),
     ]);
 
     // Leitura com falha não vira "conta vazia": o erro faz o cache manter a última versão boa.
