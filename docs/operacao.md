@@ -259,6 +259,8 @@ Só com OK, e partindo do que está **no ar**. O repo e o ar diferem (ver [servi
 5. Confira: OPTIONS responde 200; em 503, olhe o erro de boot nos logs. Teste o caminho real.
 6. Traga a mudança para o repo no mesmo dia e atualize a tabela.
 
+Quando o ar ficou à frente do repo (caso de 14/dez/2026, `analisar-produto` v65 a v69 e `recomendar-produtos` v55): baixe cada função em pasta própria, ache no backup a versão de antes da mudança e faça `git merge-file <repo> <base> <ar>` arquivo por arquivo. Não copie o `_shared` do ar por cima: cada função leva um diferente e apagaria código do repo. Depois confira com `diff` que os arquivos da mudança ficaram iguais aos do ar e rode os testes.
+
 - Testar sem tocar a do ar: copie para `<nome>-teste`, publique e apague no fim.
 - Mudou `_shared/scanCutout.ts`: publique `analisar-produto`, `recortar-produto` e `montar-rotina-com-produtos`.
 - O detector de ativos tem cinco cópias, contando `_shared/motor/detectar.ts`. Mudou uma, mude todas.

@@ -9,7 +9,7 @@ Conferido no código do `newdesign3` em 01/dez/2026, versão 1.67 (5). Itens "no
 - sem sessão: pede a permissão de rastreamento (ATT) e vai para a abertura; se há compra pendente confirmada, volta ao pós-compra;
 - com sessão: retoma o pós-compra se parou no meio, senão vai para a Home e o guard decide.
 
-Ordem do guard (`app/(app)/_layout.tsx`): sessão → versão mínima → nome (`NameCapture`) → assinatura → convidada → sem assinatura. Quem não assina cai em `sem-grupo` (ex-convidada), `conta-sem-onboarding` ou no paywall.
+Ordem do guard (`app/(app)/_layout.tsx`): sessão → versão mínima → nome (`NameCapture`) → assinatura → convidada → sem assinatura. Quem não assina cai em `sem-grupo` (ex-convidada), `conta-sem-onboarding` ou no paywall. Se a leitura da sessão ou da assinatura falhar (no newdesign3, ainda sem build), aparece "Não deu para abrir esta tela" com "Tentar de novo" e "Falar com o suporte", e o erro vai para `erros_app` com a tela `portao`. Erro nunca libera o acesso. Antes, a tela ficava em branco.
 
 Links externos passam por `app/+native-intent.tsx`. Telas de câmera, scan, share, foto e cadastro não abrem por link. **Tela nova em `(scan)`, `(share)` ou `(foto)` precisa entrar em `SEM_LINK`.**
 
@@ -56,7 +56,7 @@ Ligado no servidor (`grupos_config.convidada_ligada`). A convidada entra com o c
 
 **Navegação.** Seis abas (`home`, `protocolo`, `recomendacao-produtos`, `grupos`, `niks-chat`, `perfil`). A barra mostra Casa, Rotina, Produtos e Grupos. Chat abre pela Home e pela espinha; Perfil, pela foto da Home e pela engrenagem de Grupos. Telas secundárias são pilha nativa. Liquid Glass no iOS 26. Com a carta aberta por cima do app, `router.push`/`navigate` para tela do app é ignorado (toque por baixo da carta enquanto ela abre: empilhava a "folha"); a carta sai antes de navegar.
 
-**Home.** Herói do skincare, missões, pontos do dia, "Pra você" (espinha, scan, chat, progresso, produto, conquistas), grupo e produtos. O botão de skincare só acende na janela do horário dela.
+**Home.** Herói do skincare, missões, pontos do dia, "Pra você" (espinha, scan, chat, progresso, produto, conquistas), grupo e produtos. O botão de skincare só acende na janela do horário dela. A contagem de passos da manhã e da noite conta só os passos da Minha rotina que valem hoje (`contarPassosMinhaRotina` com o dia da sessão, que vira às 04:00), a mesma conta da aba Rotina (no newdesign3, ainda sem build).
 
 **Rotina.** A ideal (`protocolos`) é só leitura e nasce na compra, é refeita uma vez no primeiro scan dentro do app e quando a aba abre sem rotina. A Minha rotina (`minha_rotina_passos`) é a que ela edita. A sessão vai de `/skincare` a `/skincare-sessao`, check-in e carta ou pontos. Horários só se editam no Perfil. A leitura da rotina tem tempo-limite (20 s; Minha rotina 30 s; geração 90 s): estourou, a tela de erro de sempre, com "Tentar novamente". Sem usuária com a aba na tela: sem sessão vai ao login, senão à mesma tela de erro. Na lista, só o passo que vale hoje leva número (1…n, o mesmo n do contador "k/n"); o de outro dia, apagado, fica com o círculo vazio e não vira check na rotina concluída. O banco tira contraindicações antes de gravar (ver [servidor](servidor-e-funcoes.md#trava-de-contraindicação)).
 - Mesmo produto em dois passos do mesmo período (1.69, `lib/minhaRotina.ts`, `tirarDosOutrosPassos`): pôr um produto num passo o tira do outro passo da manhã (ou da noite) em que estava. Vale para toda escolha de produto (folha de escolher, scan de produto, estante, recomendação). O outro período não muda. A aba Rotina já mostra o passo antigo vazio na hora.
@@ -87,17 +87,25 @@ Fluxo guiado na Rotina (branch `rotina-guiada`, 1.69):
 - Folha de troca de produto: Da sua estante → Seus escaneados → recomendados do tipo do passo → Recomendados pra você.
 - Tutorial, tela 1: "Sua rotina está montada" / "Cada passo já tem um produto escolhido pra sua pele. Quer trocar algum? É só tocar."
 - Passo sem produto (card e guia passo a passo): "Ver sugestões", no lugar de "Escolher produto".
+
+No newdesign3, ainda sem build: o balão da espinha não aparece na aba Rotina, e o fim da lista tem espaço para o último passo não ficar atrás da barra de abas. O erro ao carregar a rotina tem também "Falar com o suporte".
 - Sem o subtítulo "3 de 4 passos da manhã" no desafio 3: ninguém vê texto de "falta escolher".
 
 **Produtos.** Estante (tenho, quero, acabou), recomendados por passo, escaneados, faixa de preço por marca e aviso de troca de produto.
 
+No newdesign3, ainda sem build e dependendo da `recomendar-produtos` nova (não publicada):
+- Cada recomendado guarda a nota da régua (`compatibilidade`), e o card e o detalhe mostram "{{compat}}% compatível". Recomendação feita antes não tem a nota e fica sem a porcentagem até ser refeita.
+- Recomendado que entrou abaixo de 75 (a reserva, o melhor que o catálogo tem para o passo) vem com `reserva: true`. O detalhe mostra o selo "Melhor opção disponível" no lugar da porcentagem e o texto "Entre os produtos que temos para este passo, este é o que mais combina com a sua pele. Se quiser, toque em "Trocar produto" para ver outras opções." (em inglês, "Best available option" e o botão "Change product").
+- Folha do produto da estante: produto "tenho" que ficou fora da rotina mostra "Ficou fora da sua rotina" e o motivo gravado pelo motor (`colecao_produtos.motivo_fora_rotina`). Não aparece se o produto está num passo.
+- Escaneou de novo um produto que já estava na estante: a foto e o recorte da estante passam a ser os do scan novo (`atualizarFotoDaEstante`).
+
 **Scan de produto.** Câmera, Share Extension e Action Extension (só iOS). A nota considera só a pele dela; a rotina entra num segundo bloco. Régua da nota (no ar para todas desde 09/dez/2026, `analisar-produto` v60): veredito e nota saem de critérios fixos (bloqueio de segurança → "evitaria" com nota fixa; sem ressalva → 75 + benefício; com ressalva → entre 40 e 70), a mesma nota da recomendação de produtos; sem lista de ingredientes, a nota é "estimada" (`nota_estimada`). Produto na estante como "tenho" há 21 dias ou mais, sem reação registrada, perde as ressalvas de sensibilidade, tipo de pele, fototipo e barreira leve, com nota mínima 80. Nota estável (no ar desde a v55): o mesmo produto com o mesmo perfil volta com a análise guardada por 90 dias. O app ainda não tem como pedir uma análise nova.
 
-**Scan de pele.** Três fotos com giro, uma vez a cada 7 dias. A trava é só no app. Exceções decididas no servidor: poder de scan antecipado, contas de teste e `contas_scan_ilimitado`.
+**Scan de pele.** Três fotos com giro, uma vez a cada 7 dias. Dica da câmera (no newdesign3, ainda sem build): "Fique num lugar com boa luz natural, sem sol direto no rosto. Rosto limpo e sem maquiagem, sem óculos e com o cabelo preso. Siga a instrução embaixo do círculo e mova a cabeça devagar." A trava é só no app. Exceções decididas no servidor: poder de scan antecipado, contas de teste e `contas_scan_ilimitado`.
 
 **SOS espinha.** Foto, orientação com os produtos dela, conversa de acompanhamento. 5 por dia. Aviso de dermatologista desligado.
 
-**Chat.** Texto, até 5 fotos, proposta de mudança de rotina em cartão que ela aprova. A NIKS nunca diz que alterou a rotina; quem confirma é o servidor.
+**Chat.** Texto, até 5 fotos, proposta de mudança de rotina em cartão que ela aprova. A NIKS nunca diz que alterou a rotina; quem confirma é o servidor. Quando a trava de segurança barra um passo ou tira o produto dele, a confirmação diz isso, com o período da sugestão (no repo, `approve-coach-protocol-change/confirmacao.ts`, ainda não publicado): "Atualizei sua rotina da noite, mas o passo "X" não entrou: por segurança para o seu momento, ele não pode entrar agora."; "O passo "X" entrou sem produto: … Toque em "Ver sugestões" no passo para ver outras opções."; e, se nada mudou, "Não consegui aplicar essa mudança: por segurança para o seu momento, o passo "X" não pode entrar na sua rotina agora." Com mais de um passo, o plural.
 
 **Check-in.** Assinante faz pelo fim do skincare; convidada, pelo botão do grupo. Foto moderada antes de publicar.
 
@@ -107,7 +115,7 @@ Fluxo guiado na Rotina (branch `rotina-guiada`, 1.69):
 
 **Avisos.** Lembretes da rotina são locais (manhã, noite e "ainda dá tempo"). Do servidor: grupo, falta você, espinha, scan disponível, lote, denúncia, resumo diário.
 
-**Suporte.** Só pelo e-mail do NIKS (Perfil). Planejado: chat no app para a usuária falar com a equipe (ver [servidor](servidor-e-funcoes.md#suporte-planejado)).
+**Suporte.** Pelo e-mail do NIKS (Perfil). No newdesign3, ainda sem build: as telas de erro (raiz, aba, Rotina e portão) têm "Falar com o suporte", que abre o e-mail com o assunto "Erro no app NIKS" e, no corpo, a versão do app, o ID da conta e a tela onde deu o erro (`lib/suporte.ts`). "Restaurar compra" continua fora do Perfil (decisão de 14/dez). Planejado: chat no app para a usuária falar com a equipe (ver [servidor](servidor-e-funcoes.md#suporte-planejado)).
 
 **Idiomas.** Português e inglês. Qualquer idioma do celular que não seja português vira inglês.
 
