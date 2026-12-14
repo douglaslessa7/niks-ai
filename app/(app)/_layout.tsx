@@ -4,7 +4,9 @@ import { buscarConvite } from '../../lib/espinhaAcompanhamento';
 import { Stack, usePathname, useRouter, useSegments } from 'expo-router';
 import { abrirComTrilha, irPara } from '../../lib/navegar';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Pressable, Text } from 'react-native';
+import { registrarErroApp } from '../../lib/erroApp';
+import { abrirSuporteComErro } from '../../lib/suporte';
 import Animated, { Easing, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Rect, Defs, Stop, LinearGradient as SvgLinearGradient } from 'react-native-svg';
@@ -339,6 +341,11 @@ export default function AppLayout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [ready, setReady] = useState(false);
+  // A4 (14/dez/2026): o guard lançou (sem rede no meio, resposta inesperada). Antes ficava
+  // `ready` false e a tela branca para sempre. Agora mostra a tela de erro; "Tentar de novo"
+  // refaz o guard inteiro. Fail closed: o erro NUNCA libera o app.
+  const [falhaPortao, setFalhaPortao] = useState(false);
+  const [tentativaPortao, setTentativaPortao] = useState(0);
   const [needsName, setNeedsName] = useState(false);
   const tabBarVisible = useAppStore((s) => s.tabBarVisible);
   const subscriptionVerified = useAppStore((s) => s.subscriptionVerified);
@@ -425,15 +432,19 @@ export default function AppLayout() {
       // Servidor: liga as compras à conta (não bloqueia).
       void vincularAssinatura(session.user.id);
       setReady(true);
+    }).catch((e) => {
+      console.error('[app] guard falhou:', e);
+      registrarErroApp('portao', e instanceof Error ? e : new Error(String(e)));
+      setFalhaPortao(true);
     });
-  }, []);
+  }, [tentativaPortao]);
 
   // Guard liberou (home OU captura de nome): destino da abertura pronto → a splash
   // pode revelar. (Não-assinante vai para o paywall-soft, que avisa ao montar.)
   const markSplashDestinationReady = useAppStore((st) => st.markSplashDestinationReady);
   useEffect(() => {
-    if (ready) markSplashDestinationReady();
-  }, [ready]);
+    if (ready || falhaPortao) markSplashDestinationReady();
+  }, [ready, falhaPortao]);
 
   // Parte B, Fase 7: com a convidada ligada, reconfere ao voltar ao app. Assinatura vencida
   // vira convidada sem aviso; quem ficou sem grupo vai para a tela sem grupo.
@@ -663,6 +674,23 @@ export default function AppLayout() {
     </Stack>
   ), []);
 
+  if (!ready && falhaPortao) {
+    return (
+      <View style={estilosFalha.tela}>
+        <Text style={estilosFalha.titulo} accessibilityRole="header">{t('Não deu para abrir esta tela')}</Text>
+        <Pressable
+          onPress={() => { haptics.tap(); setFalhaPortao(false); setTentativaPortao((n) => n + 1); }}
+          style={estilosFalha.botao}
+          accessibilityRole="button"
+        >
+          <Text style={estilosFalha.botaoTexto}>{t('Tentar de novo')}</Text>
+        </Pressable>
+        <Pressable onPress={() => { haptics.tap(); void abrirSuporteComErro('entrada do app'); }} style={estilosFalha.secundario} accessibilityRole="button">
+          <Text style={estilosFalha.secundarioTexto}>{t('Falar com o suporte')}</Text>
+        </Pressable>
+      </View>
+    );
+  }
   if (!ready) return null;
 
   // Nome vazio → renderiza a captura no lugar do app (mesma fonte da etapa do
@@ -805,4 +833,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
+});
+
+// Mesmo visual das telas de erro (components/ErroAba.tsx), sem navbar: o app ainda não abriu.
+const estilosFalha = StyleSheet.create({
+  tela: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24, backgroundColor: '#F9F2F5' },
+  titulo: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, color: '#121212', textAlign: 'center' },
+  botao: { height: 52, paddingHorizontal: 32, borderRadius: 100, backgroundColor: '#FF5EA8', justifyContent: 'center', marginTop: 8 },
+  botaoTexto: { fontSize: 17, fontWeight: '600', letterSpacing: -0.4, color: '#FFFFFF' },
+  secundario: { height: 44, paddingHorizontal: 24, justifyContent: 'center' },
+  secundarioTexto: { fontSize: 16, fontWeight: '600', letterSpacing: -0.3, color: '#FF5EA8' },
 });

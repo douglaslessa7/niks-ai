@@ -24,6 +24,7 @@ import { erroTelaUmaVez, registrarErroApp } from '../lib/erroApp';
 import { trackFora } from '../lib/mixpanel/MixpanelProvider';
 import { haptics } from '../lib/haptics';
 import { t } from '../lib/i18n';
+import { abrirSuporteComErro } from '../lib/suporte';
 
 type Props = { error: Error; retry: () => Promise<void> };
 
@@ -69,6 +70,14 @@ export function erroDaAba(tela: string) {
             <Text style={estilos.botaoSecundarioTexto}>{t('Ir para o início')}</Text>
           </Pressable>
         )}
+        <Pressable
+          onPress={() => { haptics.tap(); void abrirSuporteComErro(`aba ${tela}`); }}
+          style={estilos.botaoSecundario}
+          accessibilityRole="button"
+          accessibilityLabel={t('Falar com o suporte')}
+        >
+          <Text style={estilos.botaoSecundarioTexto}>{t('Falar com o suporte')}</Text>
+        </Pressable>
       </View>
     );
   }

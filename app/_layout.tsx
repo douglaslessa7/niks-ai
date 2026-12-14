@@ -6,6 +6,7 @@ import { Stack } from 'expo-router';
 import { store } from 'expo-router/build/global-state/router-store';
 import { vigiarPilha } from '../lib/navegar';
 import { emIngles, t } from '../lib/i18n';
+import { abrirSuporteComErro } from '../lib/suporte';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PaywalloProvider } from '@virex-tech/paywallo-sdk';
 import * as Application from 'expo-application';
@@ -308,6 +309,9 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
       <Pressable onPress={() => { void retry(); }} style={erroStyles.botao} accessibilityRole="button" accessibilityLabel={t('Tentar de novo')}>
         <Text style={erroStyles.botaoTexto}>{t('Tentar de novo')}</Text>
       </Pressable>
+      <Pressable onPress={() => { void abrirSuporteComErro('raiz'); }} style={erroStyles.botaoSecundario} accessibilityRole="button" accessibilityLabel={t('Falar com o suporte')}>
+        <Text style={erroStyles.botaoSecundarioTexto}>{t('Falar com o suporte')}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -317,6 +321,8 @@ const erroStyles = StyleSheet.create({
   titulo: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, color: '#121212', textAlign: 'center' },
   botao: { height: 52, paddingHorizontal: 32, borderRadius: 100, backgroundColor: '#FF5EA8', justifyContent: 'center' },
   botaoTexto: { fontSize: 17, fontWeight: '600', letterSpacing: -0.4, color: '#FFFFFF' },
+  botaoSecundario: { height: 44, paddingHorizontal: 24, justifyContent: 'center' },
+  botaoSecundarioTexto: { fontSize: 16, fontWeight: '600', letterSpacing: -0.3, color: '#FF5EA8' },
 });
 
 export default function RootLayout() {
