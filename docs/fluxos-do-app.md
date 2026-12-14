@@ -168,7 +168,7 @@ Valores de `cartas_config`, lidos em produção. Mudam sem deploy.
 | Carta da idade | `CARTA_IDADE_NO_ONBOARDING = false` |
 | Sentry | Sem `EXPO_PUBLIC_SENTRY_DSN` |
 
-Telas órfãs: `(app)/skin-result`; em `(scan)`: `camera-multi`, `loading`, `results`, `rate-us`; em `(onboarding)`: `bv-entrou`, `bv-rotina`, `bv-foto`, `bv-projecao`, `bv-recompensa`, `bv-sequencia`, `bv-nivel`, `rotina-pronta`, `plan-preview`, `compromisso`, `apresentacao`, `aviso-lembretes`, `permitir-notificacoes`, `empatia`, `entendi`, `ola`, `prazer`, `seus-dados`, `idade-pele`, `transicao-rotina`, `horario-rotina`, `social-proof`, `goal-validation`, `pregnancy`, `allergies`, `allergies-detail`, `sun-exposure`, `hydration`, `hydration-sleep`, `sleep`, `skincare-routine`, `skincare-routine-detail`.
+Telas órfãs: `(app)/skin-result`; em `(scan)`: `camera-multi`, `loading`, `results`, `rate-us`; em `(onboarding)`: `bv-entrou`, `bv-rotina`, `bv-foto`, `bv-projecao`, `bv-recompensa`, `bv-sequencia`, `bv-nivel`, `rotina-pronta`, `plan-preview`, `compromisso`, `apresentacao`, `aviso-lembretes`, `permitir-notificacoes`, `empatia`, `entendi`, `ola`, `prazer`, `seus-dados`, `idade-pele`, `transicao-rotina`, `horario-rotina`, `social-proof`, `goal-validation`, `sun-exposure`, `hydration`, `hydration-sleep`, `sleep`, `skincare-routine`, `skincare-routine-detail`.
 
 ## Outras flags do app
 

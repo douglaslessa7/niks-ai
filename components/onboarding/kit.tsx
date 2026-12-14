@@ -66,7 +66,7 @@ export const OB_STEPS = {
   criarConta: 31,
   // Fora do caminho (arquivos no repo; o 0 garante que nada delas entra no funil).
   resultadoScan: 0, compromisso: 0,
-  gravidez: 0, alergias: 0, alergiaDetalhe: 0, potencial: 0,
+  potencial: 0,
   tipoPele: 0, sol: 0, hidratacao: 0, sono: 0, rotinaAtual: 0, comSemNiks: 0,
   ola: 0, seusDados: 0, prazer: 0,
   avisoLembretes: 0, pedidoNotificacao: 0, entendi: 0, idadePele: 0, transicaoRotina: 0,
