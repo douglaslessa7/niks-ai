@@ -13,15 +13,17 @@ import { Platform, ViewProps } from 'react-native';
 // Sem ele (binário antigo, Android, OTA para versão antiga) a câmera cai no fluxo
 // antigo, guiado por tempo — nunca quebra.
 
+// No Android o módulo só tem as funções sobre a foto (MediaPipe + ML Kit): a view de
+// rastreio (nível 2, Vision) é só do iPhone, por isso `faceTrackerAvailable` fica `false` lá.
 const nativeModule =
-  Platform.OS === 'ios' ? requireOptionalNativeModule<{
+  Platform.OS === 'ios' || Platform.OS === 'android' ? requireOptionalNativeModule<{
     detectFaceInImage(uri: string): Promise<boolean>;
     faceLandmarksInImage?(uri: string): Promise<FacePhotoLandmarks | null>;
     detectAccessoryInImage?(uri: string, minConfidence: number): Promise<FaceAccessory | null>;
   }>('NiksFaceTracker') : null;
 
 /** `true` só quando o módulo nativo está de fato dentro do binário em execução. */
-export const faceTrackerAvailable = nativeModule != null;
+export const faceTrackerAvailable = Platform.OS === 'ios' && nativeModule != null;
 
 /**
  * Um quadro analisado. Coordenadas de 0 a 1 no quadro da câmera, origem no topo à
@@ -111,11 +113,12 @@ export async function detectFaceInImage(uri: string): Promise<boolean> {
 // rosto (molde do Lovi) pelos 478 pontos do Face Landmarker (Google), o fundo desfocado
 // com o furo do oval, manda `onFace` no formato `FaceFrame` (coordenadas já em pontos da
 // tela) e tira a foto (`takePhoto`). O porquê está em `ios/NiksFaceMPView.swift`.
-// ⚠️ Só existe depois de `pod install` + build novo; sem ele (ou no Android)
-// `faceMPAvailable` é `false` e a tela usa o Vision.
+// ⚠️ Só existe depois de `pod install` + build novo; sem ele `faceMPAvailable` é `false` e a
+// tela usa o Vision (no Android, que não tem o Vision, cai no plano B guiado por tempo).
+// O Android usa a mesma view em Kotlin (`android/…/NiksFaceMPView.kt`).
 
 const mpModule =
-  Platform.OS === 'ios' ? requireOptionalNativeModule<{ isSupported(): boolean }>('NiksFaceMP') : null;
+  Platform.OS === 'ios' || Platform.OS === 'android' ? requireOptionalNativeModule<{ isSupported(): boolean }>('NiksFaceMP') : null;
 
 /** `true` com o módulo no binário, câmera frontal e o modelo embarcado. */
 export const faceMPAvailable = (() => {

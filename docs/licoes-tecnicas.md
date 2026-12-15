@@ -102,6 +102,12 @@ Regras de backup: o `expo-secure-store` e o SDK da Adapty declaram `fullBackupCo
 
 Textos de permissão do iOS (`NS*UsageDescription`) nos arquivos de `locales` do `app.json` ficam dentro da chave `"ios"` (`locales/ios/*.json`). Soltos, o prebuild também os copia para os `strings.xml` do Android sem texto padrão, e o `:app:lintVitalRelease` falha com `ExtraTranslation`. A chave `"ios"` gera os mesmos `InfoPlist.strings` no iPhone.
 
+Scan no Android (`modules/niks-face-tracker/android/`):
+- O MediaPipe Tasks Vision 0.10.21 traz `.so` alinhados a 4 KB, e o Google Play exige páginas de 16 KB. O Android usa a 0.10.35, com o mesmo `face_landmarker.task` do iPhone, que segue na sua versão.
+- Para conferir o alinhamento, rodar `llvm-readelf -lW` em cada `.so` do APK: os `LOAD` têm que estar em `0x4000`. Também rodar `zipalign -c -P 16 4` no APK.
+- Numa `ExpoView`, `shouldUseAndroidLayout` é `open val`: sobrescrever com `override val shouldUseAndroidLayout = true`. Atribuir no `init` quebra o compilador do Kotlin com "Backend Internal error", e a causa real só aparece bem abaixo no log, como "Unresolved reference".
+- A `LifecycleOwner` própria da câmera usa `override fun getLifecycle()`, porque a versão da biblioteca de lifecycle que entra no build ainda não tem a propriedade.
+
 Arquiteturas só no perfil `android-teste`: `ORG_GRADLE_PROJECT_reactNativeArchitectures` no `env` do `eas.json` vence o `gradle.properties` gerado pelo prebuild.
 
 ## Operação e scripts

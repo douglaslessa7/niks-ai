@@ -1,11 +1,18 @@
 {
   "platforms": [
-    "apple"
+    "apple",
+    "android"
   ],
   "apple": {
     "modules": [
       "NiksFaceTrackerModule",
       "NiksFaceMPModule"
+    ]
+  },
+  "android": {
+    "modules": [
+      "br.com.niksai.facetracker.NiksFaceTrackerModule",
+      "br.com.niksai.facetracker.NiksFaceMPModule"
     ]
   }
 }

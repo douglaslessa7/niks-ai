@@ -1,0 +1,56 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'br.com.niksai'
+version = '1.0.0'
+
+// Scan do rosto no Android: o MESMO modelo (`face_landmarker.task`) e a MESMA grade da malha
+// (`niks_face_grid.json`) do iPhone, copiados de `../ios/MediaPipe` na compilação (um arquivo
+// só no repositório; a pasta do iOS tem a framework, que não pode entrar no APK).
+def mpAssets = layout.buildDirectory.dir("generated/niks-mp-assets")
+
+def copiarModelo = tasks.register("niksCopiarModelo", Copy) {
+  from("../ios/MediaPipe") {
+    include "face_landmarker.task"
+    include "niks_face_grid.json"
+  }
+  into mpAssets
+}
+
+android {
+  namespace "br.com.niksai.facetracker"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+  sourceSets {
+    main {
+      assets.srcDirs += [mpAssets.get().asFile]
+    }
+  }
+  androidResources {
+    // O modelo é lido direto do APK pelo MediaPipe: não comprimir.
+    noCompress += ["task"]
+  }
+}
+
+tasks.named("preBuild").configure { dependsOn(copiarModelo) }
+
+dependencies {
+  // MediaPipe Face Landmarker. No iPhone é a 0.10.21; no Android a 0.10.21 tem bibliotecas
+  // nativas com páginas de 4 KB, que a Google Play recusa. A 0.10.35 é a mais nova da linha
+  // 0.10 e tem páginas de 16 KB (conferido no .so). Mesmo modelo dos dois lados.
+  implementation "com.google.mediapipe:tasks-vision:0.10.35"
+
+  // Câmera (a mesma versão do expo-camera, para não haver duas no app).
+  def camerax = "1.5.1"
+  implementation "androidx.camera:camera-core:${camerax}"
+  implementation "androidx.camera:camera-camera2:${camerax}"
+  implementation "androidx.camera:camera-lifecycle:${camerax}"
+
+  // Óculos e chapéu na foto (no lugar do classificador da Apple): modelo embutido, roda no
+  // aparelho, a foto não sai do celular.
+  implementation "com.google.mlkit:image-labeling:17.0.9"
+}

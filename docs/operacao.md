@@ -206,11 +206,20 @@ Não entrou no código da 1.68 (fica para a próxima):
 
 ## Android (app novo `com.niksaiapp.app`, branch `android-lancamento`)
 
-Sem build ainda. Tudo no EAS do projeto `@douglessa/niks-ai`, que é a conta do Felipe. Rodar os comandos sempre na worktree do Android (`~/Developer/niks-ai-android`), cujo `app.json` tem o pacote novo. Na pasta principal o EAS usaria o pacote antigo. Em 15/dez/2026 o `eas-cli` mais novo no npm (28.4.1) não instalava; usar `npx -y eas-cli@28.4.0`.
+Builds do EAS no projeto `@douglessa/niks-ai`, que é a conta do Felipe. Rodar os comandos sempre na worktree do Android (`~/Developer/niks-ai-android`), cujo `app.json` tem o pacote novo. Na pasta principal o EAS usaria o pacote antigo. Em 15/dez/2026 o `eas-cli` mais novo no npm (28.4.1) não instalava; usar `npx -y eas-cli@28.4.0`.
 
 - **Chave de upload:** criada no EAS em 15/dez/2026 (`credentials:configure-build -p android`), gerada na nuvem, JKS, credencial padrão do pacote. SHA-1 `6B:80:28:C2:EA:BB:D4:DE:6A:5F:E7:4F:D3:D2:DB:6F:E0:46:B7:8A`. SHA-256 `CE:C4:CE:DE:9B:6D:E1:81:A1:00:9C:C1:01:E0:FC:93:D9:B4:B7:38:D7:BA:F7:5C:76:36:4B:7F:78:DA:13:28`. A senha e o arquivo ficam só no EAS.
 - **FCM V1:** chave de conta de serviço do Firebase `niks-ai-bd969` enviada ao EAS e ligada a `com.niksaiapp.app` em 15/dez/2026 (`credentials -p android` → Google Service Account → FCM V1). O arquivo nunca entra no git.
 - **Variáveis do ambiente production do EAS** (só valem para build e `eas update` pelo EAS; o archive do iPhone usa o `.env`): Supabase (2), Mixpanel, Superwall Android, RevenueCat Android e iOS, Paywallo (acrescentada em 15/dez/2026, mesmo valor do `.env`). A `EXPO_PUBLIC_REVENUECAT_IOS_KEY` do EAS é diferente da do `.env` (não usada no Android; não alterada).
+- **APK local de teste** (sem EAS, para instalar no celular do Felipe sem cabo):
+  - Requisitos no Mac: Java 17 (`brew install openjdk@17`) e Android SDK em `~/Library/Android/sdk` (plataforma 36, build-tools 36.0.0, NDK 27.1.12297006, CMake 3.22.1).
+  - Disco: o primeiro build gasta uns 15 GB, com cache do Gradle, SDK e compilação das bibliotecas. Não compilar com menos de 12 GB livres.
+  - Passo 1: na worktree, `npx expo prebuild -p android --clean --no-install`.
+  - Passo 2: em `android/app/build.gradle`, trocar o `versionCode` pelo número do teste. O `app.json` não muda: o EAS numera pela nuvem (`appVersionSource: remote`).
+  - Passo 3: em `android/`, com `JAVA_HOME` do Java 17 e `SENTRY_DISABLE_AUTO_UPLOAD=true`, rodar `./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1536m"`. Sem `SENTRY_DISABLE_AUTO_UPLOAD`, o envio ao Sentry falha por falta da organização. Com a memória padrão, o Gradle fica sem Metaspace.
+  - Assinatura: sempre a chave de debug padrão do modelo (`android/app/debug.keystore`, SHA-1 `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`), já cadastrada no Google para o login. Por isso o APK local não instala por cima do APK do EAS, e vice-versa.
+  - Entrega: o APK vai para `~/Desktop/Android NIKS/NIKS-android-teste-N.apk`, com versionCode N, para instalar por cima do anterior.
+  - Feitos: teste-1 em 15/dez/2026 (scan com MediaPipe).
 - **Perfil `android-teste`** (`eas.json`): APK de distribuição interna, variáveis do ambiente production, sem `channel` (não recebe OTA) e sem aumentar o número da versão. Usa a mesma chave de upload. Rodar sempre com `-p android`: `npx -y eas-cli@28.4.0 build -p android --profile android-teste`. Só com OK.
 
 ## Vigias da sessão de build (religar depois de reiniciar o Mac)
