@@ -25,6 +25,7 @@ import { listColecao, removeFromColecao, requestMissingColecaoCutouts, type Cole
 import { getScanCutouts, requestMissingScanCutouts } from '../../../lib/scanCutouts';
 import { useColecaoToggle } from '../../../hooks/useColecaoToggle';
 import Shelf, { type ShelfHandle } from '../../../components/product/Shelf';
+import CompartilharEstante, { type FotoEstante } from '../../../components/product/CompartilharEstante';
 import { seMudou } from '../../../lib/seMudou';
 import DetalheProduto from '../../../components/product/DetalheProduto';
 import ProdutoEstanteOverlay, { type RetanguloOrigem } from '../../../components/product/ProdutoEstanteOverlay';
@@ -308,6 +309,14 @@ export default function RecomendacaoProdutos() {
     if (Math.abs(dy) > 6 || y < 40) lastY.current = y;
   };
   const shelfRef = useRef<ShelfHandle>(null);
+  // Tela de compartilhar a estante (1.71): aberta depois de tirar a foto da estante ('sem' = a
+  // foto falhou; abre assim mesmo, o estilo Lista não precisa dela).
+  const [fotoEstante, setFotoEstante] = useState<FotoEstante | 'sem' | null>(null);
+  const abrirCompartilhar = async () => {
+    haptics.tap();
+    const foto = await shelfRef.current?.capturar();
+    setFotoEstante(foto ?? 'sem');
+  };
   const openList = (v: 'recomendados' | 'escaneados') => { haptics.tap(); setQuery(''); setView(v); };
   // MODO ESCOLHA ("Ver todos" da folha "Escolher produto" da Rotina): a lista completa de
   // Recomendados escolhe o produto de um passo. Voltar leva de volta à Rotina.
@@ -348,7 +357,6 @@ export default function RecomendacaoProdutos() {
   // Alvos = `data-tut` do NiksProductsShelf. A parada 3 rola até o fim (recomendados);
   // as outras, para o topo. Cada foco confere no servidor se a conta já viu.
   const tutShelf = useCoachMark('prod-shelf');
-  const tutEdit = useCoachMark('prod-edit');
   const tutRecTitle = useCoachMark('prod-recTitle');
   const tutRecRow = useCoachMark('prod-recRow');
   const tutScanBtn = useCoachMark('prod-scanBtn');
@@ -696,7 +704,7 @@ export default function RecomendacaoProdutos() {
 
   // ── Design 47a (Claude Design, NiksProductsFlo) ─────────────────────────────
   // Topo que rola junto com o conteúdo (no design ele está DENTRO da rolagem).
-  // Na estante: foto + "Minha estante" · Editar + compartilhar. Nas listas do "Ver
+  // Na estante: foto + "Minha estante". Nas listas do "Ver
   // todos": voltar + "Meus produtos". (A lupa da busca saiu do topo a pedido do produto,
   // out/2026 — a barra de busca de baixo ficou sem entrada; ver `searchOpen`.)
   const PageTop = () => (
@@ -718,20 +726,8 @@ export default function RecomendacaoProdutos() {
             <Text style={p47.topTitle}>{t('Meus produtos')}</Text>
           </View>
         )}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} {...(view === 'main' ? tutEdit : {})}>
-          {/* Editar/OK da estante: sempre na estante, mesmo vazia (designs 59a–59d). No
-              modo Editar, compartilhar e busca saem do topo — sobra só o "OK". */}
-          {view === 'main' && (
-            <TouchableOpacity activeOpacity={0.85} onPress={() => { haptics.select(); setEditing((e) => !e); }} hitSlop={8} style={p47.editBtn} accessibilityLabel={editing ? t('Concluir edição da estante') : t('Editar estante')}>
-              <Text style={[p47.editText, editing && { fontWeight: '700' }]}>{editing ? t('OK') : t('Editar')}</Text>
-            </TouchableOpacity>
-          )}
-          {view === 'main' && !editing && (
-            <TouchableOpacity activeOpacity={0.85} onPress={() => { void shelfRef.current?.share(); }} style={p47.circle36} accessibilityLabel={t('Compartilhar estante')}>
-              <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round"><Path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5v6A2 2 0 0 0 7 20.5h10a2 2 0 0 0 2-2v-6" /></Svg>
-            </TouchableOpacity>
-          )}
-        </View>
+        {/* 1.71: sem botões no topo da estante. O "Editar" saiu (remover = na tela do produto;
+            reorganizar = segurar e arrastar) e o compartilhar virou a pílula embaixo da estante. */}
       </View>
     </>
   );
@@ -1040,6 +1036,17 @@ export default function RecomendacaoProdutos() {
                 onScan={escanearDaEstante}
                 tutMark={tutShelf}
               />
+              {/* Compartilhar a estante (1.71): pílula embaixo da estante, centralizada. */}
+              {!editing && colState === 'ready' && colecao.length > 0 && (
+                <TouchableOpacity activeOpacity={0.85} onPress={abrirCompartilhar} style={p47.pilulaCompartilhar} accessibilityRole="button" accessibilityLabel={t('Compartilhar estante')}>
+                  <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5v6A2 2 0 0 0 7 20.5h10a2 2 0 0 0 2-2v-6" /></Svg>
+                  <Text style={p47.pilulaCompartilharTxt}>{t('Compartilhar')}</Text>
+                </TouchableOpacity>
+              )}
+              <CompartilharEstante
+                visivel={!!fotoEstante} onFechar={() => setFotoEstante(null)} itens={colecao}
+                estante={fotoEstante && fotoEstante !== 'sem' ? fotoEstante : null} nome={nomeAvatar} foto={fotoUrl}
+              />
               {colState === 'error' && <RetryRow text={t('Não deu pra carregar sua estante agora.')} onRetry={loadColecao} />}
 
               {/* Os produtos mudaram: o que e por quê (01/dez/2026). */}
@@ -1337,8 +1344,14 @@ const p47 = StyleSheet.create({
   shelfTagText: { fontSize: 12, fontWeight: '600', letterSpacing: -0.1, color: '#C0206A' },
   // "Editar"/"OK" da estante, no topo: texto rosa (o mesmo do "Ver todos"/"Cancelar").
   // Sem folga à esquerda: o alvo "edit" do tutorial começa no texto, como no design.
-  editBtn: { height: 36, paddingLeft: 0, paddingRight: 6, justifyContent: 'center' },
-  editText: { fontSize: 17, fontWeight: '500', letterSpacing: -0.3, color: '#E8468F' },
+  // Compartilhar a estante (1.71, referência docs/design/compartilhar-estante): pílula branca
+  // centralizada logo abaixo da estante.
+  pilulaCompartilhar: {
+    alignSelf: 'center', marginTop: 4, height: 36, paddingHorizontal: 16, borderRadius: 18,
+    flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFFFFF',
+    shadowColor: 'rgb(150,50,90)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 8,
+  },
+  pilulaCompartilharTxt: { fontSize: 14, fontWeight: '600', letterSpacing: -0.2, color: INK },
   name: { fontSize: 16, fontWeight: '500', lineHeight: 20, letterSpacing: -0.3, color: INK },
   sub: { fontSize: 15, fontWeight: '400', lineHeight: 20, letterSpacing: -0.2, color: '#8A8385' },
   searchWrap: { position: 'absolute', left: 14, right: 14, zIndex: 40, flexDirection: 'row', alignItems: 'center', gap: 10 },

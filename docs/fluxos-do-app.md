@@ -124,6 +124,14 @@ Na 1.70 (1): o balão da espinha não aparece na aba Rotina, e o fim da lista te
 
 **Produtos.** Estante (tenho, quero, acabou), recomendados por passo, escaneados, faixa de preço por marca e aviso de troca de produto.
 
+Compartilhar a estante (para a 1.71, ainda sem build; `components/product/CompartilharEstante.tsx`): pílula "Compartilhar" (36 de altura, texto 14) centralizada logo abaixo da estante (some com a estante vazia). O topo da estante ficou sem botões: o compartilhar redondo e o "Editar" saíram. Remover produto continua na tela do produto; reorganizar, segurando e arrastando. O passo do tutorial de Produtos que apontava para o "Editar" saiu junto (o tutorial ficou com 3 paradas). Abre uma folha com a prévia da imagem no topo, que muda ao vivo com as opções:
+- Estilo: "Estante" (a foto da estante, tirada pelo `Shelf`, `capturar`) ou "Lista" (grade com foto, marca e nome, na ordem das prateleiras; o que não cabe vira "+N").
+- Tamanho: "Story" (9:16, 1080 × 1920) ou "Publicação" (4:5, 1080 × 1350).
+- Nota de compatibilidade (só na Lista): "N%" nos produtos que têm nota; sem nota, nada.
+- Seu nome: foto e primeiro nome no topo da imagem (padrão: mostrar).
+- A imagem leva a marca NIKS, "Minha estante", quantos produtos e, no rodapé, a marca e "Baixe o NIKS na App Store".
+- Saídas: "Compartilhar" (folha do iOS com a imagem e o texto "Montei minha rotina de skincare com o NIKS ✨ Baixe: <link da App Store>", sem rastreio), "Salvar imagem" (galeria) e "Instagram" (Stories). O Instagram só aparece com o App ID da Meta no `.env` (`EXPO_PUBLIC_META_APP_ID`), o módulo nativo `modules/niks-instagram-stories` na build e o Instagram instalado; Story vai como fundo, Publicação como adesivo sobre o degradê rosa. Sem o App ID: CONFIRMAR COM FELIPE quando ele passar.
+
 Nota e reserva gravadas pela `recomendar-produtos` desde a v56 (14/dez/2026); a tela que mostra o selo está na 1.70 (1):
 - Cada recomendado guarda a nota da régua (`compatibilidade`), e o card e o detalhe mostram "{{compat}}% compatível" (o card já mostra nas builds da loja). As recomendações de antes ganharam a nota por um recálculo único em 14/dez.
 - Recomendado que entrou abaixo de 75 (a reserva, o melhor que o catálogo tem para o passo) vem com `reserva: true`. O detalhe mostra o selo "Melhor opção disponível" no lugar da porcentagem e o texto "Entre os produtos que temos para este passo, este é o que mais combina com a sua pele. Se quiser, toque em "Trocar produto" para ver outras opções." (em inglês, "Best available option" e o botão "Change product").

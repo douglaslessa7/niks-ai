@@ -261,6 +261,8 @@ Nenhum evento leva o texto da mensagem, da resposta nem as fotos — só tipo, c
 | `share_story_aberto` | Tela da colagem aberta | — | `app/(share)/share-capture.tsx` |
 | `share_story_concluido` | Folha de compartilhar do sistema fechada depois de gerar a imagem (o iOS não informa o app escolhido) | `destino: 'folha_do_sistema'`, `fotos` | `app/(share)/share-preview.tsx` |
 | `share_salvo_galeria` | Colagem salva na galeria | `fotos` | `share-preview.tsx` |
+| `estante_compartilhar_aberta` | Folha "Compartilhar" da estante aberta (1.71) | `itens` | `components/product/CompartilharEstante.tsx` |
+| `estante_compartilhada` | Imagem da estante compartilhada (1.71). Na folha do iOS, só quando ela escolhe um destino (fechar sem escolher não conta) | `destino` (`instagram`, `folha`, `salvar`), `tamanho` (`story`, `publicacao`), `estilo` (`estante`, `lista`), `nota` (só na lista; senão null), `nome`, `itens`, `app_destino` (só `folha`: o app escolhido, como o iOS informa, ex. `net.whatsapp.WhatsApp.ShareExtension`) | `components/product/CompartilharEstante.tsx` |
 | `foto_perfil_alterada` | Foto de perfil salva | — | `app/(foto)/ajustar-foto.tsx` |
 | `nome_alterado` | Nome salvo em "Seu nome" (também atualiza `$name`) | — | `app/(app)/set-name.tsx` |
 | `horario_rotina_alterado` | Horário salvo no Perfil/Alarme | `periodo`: `am` \| `pm`, `horario` (`HH:MM`) | `components/rotina/HorariosRotina.tsx` |

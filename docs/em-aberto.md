@@ -2,6 +2,7 @@
 
 Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
+- **Compartilhar a estante (1.71): App ID da Meta.** O botão do Instagram (Stories) só aparece com `EXPO_PUBLIC_META_APP_ID` no `.env` antes do archive. Falta o Felipe criar o app no developers.facebook.com e passar o ID. Sem link com rastreio: o texto usa o link simples da App Store; para medir, link de campanha da Apple (`pt` + `ct=estante`), com o provider token do App Store Connect. CONFIRMAR COM FELIPE.
 ## Antes de trabalhar no repo
 
 - **Atualize o `newdesign3` antes de começar** (`git pull --ff-only`; worktree nova a partir de `origin/newdesign3`). Os PRs #11 a #15 entraram em 09/dez/2026 (ordem #12, #11, #15, #14, #13): branch antigo daqueles PRs está atrás.
