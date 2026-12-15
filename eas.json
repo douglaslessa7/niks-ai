@@ -15,6 +15,12 @@
       "autoIncrement": true,
       "environment": "production",
       "channel": "production"
+    },
+    "android-teste": {
+      "distribution": "internal",
+      "environment": "production",
+      "android": { "buildType": "apk" },
+      "autoIncrement": false
     }
   },
   "submit": {

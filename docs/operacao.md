@@ -204,6 +204,15 @@ Não entrou no código da 1.68 (fica para a próxima):
 7. **App Store Connect.** Criar a versão com o nome **"1.68"**, igual ao `app.json` (não "1.0.69"), e anexar a build 1.68 (1). Textos da versão: OK do Felipe.
 8. **Depois de aprovada.** `curl -s "https://itunes.apple.com/lookup?bundleId=br.com.niksai.app&country=br" | grep -o '"version":"[^"]*"'` deve mostrar "1.68". Registrar versão e data nos docs. Subir `grupos_config.versao_minima` só com decisão do Felipe.
 
+## Android (app novo `com.niksaiapp.app`, branch `android-lancamento`)
+
+Sem build ainda. Tudo no EAS do projeto `@douglessa/niks-ai`, que é a conta do Felipe. Rodar os comandos sempre na worktree do Android (`~/Developer/niks-ai-android`), cujo `app.json` tem o pacote novo. Na pasta principal o EAS usaria o pacote antigo. Em 15/dez/2026 o `eas-cli` mais novo no npm (28.4.1) não instalava; usar `npx -y eas-cli@28.4.0`.
+
+- **Chave de upload:** criada no EAS em 15/dez/2026 (`credentials:configure-build -p android`), gerada na nuvem, JKS, credencial padrão do pacote. SHA-1 `6B:80:28:C2:EA:BB:D4:DE:6A:5F:E7:4F:D3:D2:DB:6F:E0:46:B7:8A`. SHA-256 `CE:C4:CE:DE:9B:6D:E1:81:A1:00:9C:C1:01:E0:FC:93:D9:B4:B7:38:D7:BA:F7:5C:76:36:4B:7F:78:DA:13:28`. A senha e o arquivo ficam só no EAS.
+- **FCM V1:** a conta do EAS não tinha nenhuma chave de conta de serviço (15/dez/2026). Gerar no Firebase (`niks-ai-bd969`) e enviar pelo `credentials -p android` → Google Service Account → FCM V1. O arquivo nunca entra no git.
+- **Variáveis do ambiente production do EAS** (só valem para build e `eas update` pelo EAS; o archive do iPhone usa o `.env`): Supabase (2), Mixpanel, Superwall Android, RevenueCat Android e iOS, Paywallo (acrescentada em 15/dez/2026, mesmo valor do `.env`). A `EXPO_PUBLIC_REVENUECAT_IOS_KEY` do EAS é diferente da do `.env` (não usada no Android; não alterada).
+- **Perfil `android-teste`** (`eas.json`): APK de distribuição interna, variáveis do ambiente production, sem `channel` (não recebe OTA) e sem aumentar o número da versão. Usa a mesma chave de upload. Rodar sempre com `-p android`: `npx -y eas-cli@28.4.0 build -p android --profile android-teste`. Só com OK.
+
 ## Vigias da sessão de build (religar depois de reiniciar o Mac)
 
 Desde 10/dez/2026 ficam em `~/Developer/niks-ai-vigias/` (a pasta temporária da sessão some no reinício). Todos só leem o banco, menos o que está dito em cada um, e nenhum republica função. O estado e os logs ficam na mesma pasta, então cada um continua de onde parou. Reiniciar o Mac mata os processos e a sessão do Claude, e com ela o lembrete de hora em hora.

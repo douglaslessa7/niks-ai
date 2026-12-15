@@ -226,7 +226,8 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 Pacote `com.niksaiapp.app` (decisão de 15/dez/2026, ver [decisoes.md](decisoes.md)). Trabalho de código no branch `android-lancamento`.
 
 - **Falta para a primeira build (não inventar valores):**
-  - `androidClientId` do login Google (`app.json`, plugin `@react-native-google-signin/google-signin`): o valor atual é o cliente Android do pacote antigo. Criar os clientes Android de `com.niksaiapp.app` no projeto do Google Cloud do login, com o SHA-1 da chave de upload (EAS) e o da chave de assinatura do Google Play. Vem depois da chave do EAS.
+  - `androidClientId` do login Google (`app.json`, plugin `@react-native-google-signin/google-signin`): o valor atual é o cliente Android do pacote antigo. Criar o cliente Android de `com.niksaiapp.app` no projeto do Google Cloud do login com o SHA-1 da chave de upload (em [operacao.md](operacao.md#android-app-novo-comniksaiappapp-branch-android-lancamento)); depois de o app existir no Google Play, outro com o SHA-1 da chave de assinatura do Play.
+  - Chave FCM V1 (conta de serviço do Firebase `niks-ai-bd969`) no EAS: não existia; o Felipe gera no Firebase.
 - `google-services.json` (raiz): desde 15/dez/2026, o do Firebase `niks-ai-bd969` com os dois pacotes (o antigo e `com.niksaiapp.app`), só no branch `android-lancamento`.
 - **Aparência das telas do Android só conferida no aparelho.** Sem build ainda: a folha de escolher integrante do grupo (`components/grupos/EscolherIntegrante.android.tsx`), o compartilhar da estante pelo `expo-sharing`, câmera sem guia do rosto, voltar, teclado e tela inteira (targetSdk 36) precisam de teste na primeira build.
 - No menu de teste do Perfil, "Primeira entrada (tutorial v2)" tem 4 botões num `Alert`; o Android mostra só 3. Só para contas de teste.
