@@ -1,6 +1,6 @@
 // deno test --no-lock --no-config --unstable-sloppy-imports lib/periodoSkincare_test.ts
 import { assertEquals } from 'jsr:@std/assert@1';
-import { janelaDoSkincare, noiteAntesDoHorario, periodoDoMomento } from './periodoSkincare.ts';
+import { janelaDoSkincare, noiteAntesDoHorario, periodoDoMomento, proximoLembrete } from './periodoSkincare.ts';
 
 const as = (h: number, m = 0) => new Date(2026, 11, 14, h, m);
 const AM = 7 * 60;
@@ -31,4 +31,18 @@ Deno.test('horário ideal (fora_do_horario do evento) segue a regra antiga da ja
   assertEquals(janelaDoSkincare('pm', as(2, 0), AM, PM), true);
   assertEquals(janelaDoSkincare('am', as(6, 0), AM, PM), false);
   assertEquals(janelaDoSkincare('am', as(15, 0), AM, PM), true);
+});
+
+Deno.test('próximo lembrete: o 1º horário depois de agora ainda não feito; senão a manhã de amanhã', () => {
+  const nada = { amTime: AM, pmTime: PM, feitaAm: false, feitaPm: false };
+  // Fez a manhã às 8h: a noite.
+  assertEquals(proximoLembrete({ ...nada, feitaAm: true }, as(8, 0)), { periodo: 'pm', minutos: PM });
+  // "Fazer depois" às 10h, nada feito: a noite (a manhã já passou).
+  assertEquals(proximoLembrete(nada, as(10, 0)), { periodo: 'pm', minutos: PM });
+  // Às 6h, antes do horário da manhã: a manhã de hoje.
+  assertEquals(proximoLembrete(nada, as(6, 0)), { periodo: 'am', minutos: AM });
+  // Fez a noite às 22h: a manhã de amanhã.
+  assertEquals(proximoLembrete({ ...nada, feitaPm: true }, as(22, 0)), { periodo: 'am', minutos: AM });
+  // Às 20h com a noite já feita (fez cedo): a manhã de amanhã.
+  assertEquals(proximoLembrete({ ...nada, feitaPm: true }, as(20, 0)), { periodo: 'am', minutos: AM });
 });

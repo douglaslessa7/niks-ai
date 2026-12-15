@@ -21,7 +21,9 @@
 // a troca dependia de relógios do JS e o card ficava vazio quando o JS estava ocupado.
 // ─────────────────────────────────────────────────────────────────────────────
 import { trackFora } from '../../lib/mixpanel/MixpanelProvider';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useUserId } from '../../lib/currentUser';
 import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import Reanimated, {
   Easing, cancelAnimation, interpolateColor, useAnimatedStyle, useSharedValue,
@@ -142,7 +144,18 @@ type Valores = {
 type Props = { onEscolha: (e: EscolhaIntro) => void };
 
 export default function RotinaTutorial({ onEscolha }: Props) {
-  useEffect(() => { trackFora('tutorial_visto', { qual: 'rotina', paradas: 2 }); }, []);
+  // `tutorial_visto` uma vez por pessoa (1.72): antes saía a cada montagem, e cada saída da
+  // aba sem escolher contava uma pessoa "nova" no funil.
+  const uid = useUserId();
+  useEffect(() => {
+    if (!uid) return;
+    const chave = `tutorial-rotina-visto:${uid}`;
+    AsyncStorage.getItem(chave).then((v) => {
+      if (v) return;
+      void AsyncStorage.setItem(chave, '1');
+      trackFora('tutorial_visto', { qual: 'rotina', paradas: 2 });
+    }).catch(() => {});
+  }, [uid]);
   const { width: W, height: H } = useWindowDimensions();
   const s = Math.min(W / DW, H / DH);
   const palcoBase = { position: 'absolute' as const, left: (W - DW) / 2, top: (H - DH) / 2, width: DW, height: DH };
@@ -150,6 +163,13 @@ export default function RotinaTutorial({ onEscolha }: Props) {
 
   // Só muda UMA vez (Continuar): o resto da animação não passa pelo React.
   const [m, setM] = useState<1 | 2>(1);
+  // Saiu sem escolher (trocou de aba, fechou o app): antes sumia sem evento.
+  const escolheu = useRef(false);
+  const paradaRef = useRef<1 | 2>(1);
+  paradaRef.current = m;
+  useEffect(() => () => {
+    if (!escolheu.current) trackFora('tutorial_interrompido', { qual: 'rotina', parada: paradaRef.current, paradas: 2 });
+  }, []);
   const one = m === 1;
   const cardsAm = useMemo(() => cardsDe('am'), []);
   const cardsPm = useMemo(() => cardsDe('pm'), []);
@@ -238,6 +258,7 @@ export default function RotinaTutorial({ onEscolha }: Props) {
   };
   const escolher = (e: EscolhaIntro) => {
     haptics.select();
+    escolheu.current = true;
     // 'depois' = deixou para depois (pulou); as outras = concluiu escolhendo um caminho.
     trackFora(e === 'depois' ? 'tutorial_pulado' : 'tutorial_concluido', { qual: 'rotina', escolha: e, paradas: 2 });
     onEscolha(e);

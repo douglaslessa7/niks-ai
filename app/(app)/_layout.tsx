@@ -36,7 +36,9 @@ import { useCoachStageReady } from '../../lib/coachMarks';
 import { preaquecerApp } from '../../lib/preaquecer';
 import { gravarIdiomaNaConta } from '../../lib/idiomaConta';
 import { getUserId } from '../../lib/currentUser';
-import HomeCoachMarks from '../../components/coach/HomeCoachMarks';
+import { Balao1HomeV2, Balao2HomeV2, BalaoRotinaV2, PasseioV2, useBalaoPendenteHome, useBalaoPendenteRotina } from '../../components/coach/TutorialHomeV2';
+import { emEnsaioDev, useTutorialHomeV2 } from '../../lib/tutorialHomeV2';
+import { useUserId } from '../../lib/currentUser';
 import ProdutosCoachMarks from '../../components/coach/ProdutosCoachMarks';
 import { finishProdutosTutorial, marcarProdutosTutorialVisto, useProdutosTutorialPending } from '../../lib/produtosTutorial';
 import AvisoLote from '../../components/rotina/AvisoLote';
@@ -48,7 +50,6 @@ import ToquePush from '../../components/ToquePush';
 import { markHomeTutorialSeenOnServer } from '../../lib/homeTutorial';
 import AlvoGuia from '../../components/coach/AlvoGuia';
 import { useGuia } from '../../lib/guia';
-import { comecarDesafios } from '../../lib/missoes';
 import { t } from '../../lib/i18n';
 import TutorialOverlay, { PreaquecerVeu } from '../../components/coach/TutorialOverlay';
 import {
@@ -72,14 +73,14 @@ import {
 // e o `setTabBarVisible(true)` do blur deixava a navbar por cima da câmera.
 const TELA_CHEIA = new Set([
   '/checkin', '/skincare', '/checkin-detalhe', '/ficha-produto', '/calendario', '/conquistas',
-  '/dica-do-dia', '/grupo-jornada', '/grupo-ranking', '/niks-chat', '/convidar-grupo',
+  '/dica-do-dia', '/grupo-jornada', '/grupo-ranking', '/niks-chat', '/convidar-grupo', '/por-que-rotina',
 ]);
 // Telas secundárias: pilha nativa por cima das abas (ver o render de AppLayout).
 const TELAS_DA_PILHA = [
   'set-name', 'skin-result', 'calendario', 'conquistas', 'alarme', 'progresso', 'dica-do-dia',
   'caminhada', 'seus-grupos', 'grupo', 'grupo-ranking', 'grupo-jornada', 'checkin', 'skincare',
   'skincare-sessao', 'revisao-denuncias', 'produto-amiga', 'checkin-detalhe', 'convidar-grupo',
-  'ficha-produto',
+  'ficha-produto', 'por-que-rotina',
 ];
 // Rolagem horizontal ou grade que se arrasta de lado: voltar só pela borda esquerda.
 const SO_BORDA = new Set(['skin-result', 'calendario', 'conquistas', 'progresso', 'grupo-ranking', 'checkin-detalhe', 'alarme']);
@@ -557,19 +558,27 @@ export default function AppLayout() {
   //   • `stageReady` — a home abre com SKELETON no cold start; destacar um card
   //     ainda pulsando explicaria a coisa errada.
   const homeTutorialPending = useAppStore((s) => s.homeTutorialPending);
-  const homeTutorialSeen = useAppStore((s) => s.homeTutorialSeen);
+  // Ensaio de dev (Perfil → "Primeira entrada (tutorial v2)"): ignora o "já viu" até fechar o app.
+  const ensaioDev = useTutorialHomeV2((s) => s.ensaioDev);
+  const homeTutorialSeen = useAppStore((s) => s.homeTutorialSeen) && !(__DEV__ && ensaioDev);
   const finishHomeTutorial = useAppStore((s) => s.finishHomeTutorial);
   // Concluir tranca nos DOIS lugares: o flag local corta o tutorial na hora (sem
   // esperar a rede) e o servidor guarda o "esta CONTA já viu", que é o que
   // sobrevive a logout, reinstalação e troca de aparelho. A escrita é
   // fire-and-forget — ver `lib/homeTutorial.ts`.
-  // Depois do tour (só conta nova), os desafios — começando pelo scan de produto
-  // (`lib/missoes.ts`). "Pular" também leva a eles (o "Pular" pula o TOUR).
+  // Tutorial da Home v2 (1.72, 15/dez/2026): o tour de 6 paradas virou o balão 1 (componente
+  // `TutorialHomeV2`). Ele não chama mais `comecarDesafios` (no máximo 2 balões na Home); o
+  // balãozinho das missões continua ao lado do botão, para quem quiser.
   const handleCoachFinish = useCallback(() => {
     finishHomeTutorial();
-    void markHomeTutorialSeenOnServer();
-    void comecarDesafios();
+    if (!emEnsaioDev()) void markHomeTutorialSeenOnServer();
   }, [finishHomeTutorial]);
+  const infoHome = useTutorialHomeV2((s) => s.info);
+  const homeLivre = useTutorialHomeV2((s) => s.homeLivre);
+  const uidTutorial = useUserId();
+  const balaoPendente = useBalaoPendenteHome(uidTutorial);
+  const balaoRotina = useBalaoPendenteRotina(uidTutorial);
+  const rotinaLivre = useTutorialHomeV2((s) => s.rotinaLivre);
   const guiaAtiva = useGuia() != null;
   const coachStageReady = useCoachStageReady('home');
   const pathname = usePathname();
@@ -585,7 +594,8 @@ export default function AppLayout() {
     pathname === '/home' &&
     homeTutorialPending &&
     !homeTutorialSeen &&
-    coachStageReady;
+    coachStageReady &&
+    !!infoHome;
 
   // Tutorial de primeira entrada de Produtos (59a–59d): uma vez por conta, armado
   // pela própria tela ao ganhar foco (lib/produtosTutorial.ts). O palco só fica
@@ -616,6 +626,23 @@ export default function AppLayout() {
   const gruposStageReady = useCoachStageReady(etapaGrupos?.stage ?? 'grupos');
   const showGruposTutorial = gruposLiberado && !!etapaGrupos && pathname === etapaGrupos.rota && gruposStageReady;
   const tutorialGruposAtivo = !!etapaGrupos;
+  // Balão 2 do tutorial da Home v2: na volta à Home depois do balão 1, com a Home assentada e
+  // nada mais por cima ou a caminho (carta para raspar, aviso de sequência — `homeLivre`).
+  const showBalao2 =
+    splashDone && ready && !needsName && !pendingShare && pathname === '/home' && coachStageReady
+    && homeLivre && !!infoHome && balaoPendente === 'lembrete' && !showCoachMarks && !showProdutosCoachMarks
+    && !guiaAtiva && !tutorialGruposAtivo && !convidadaNoApp;
+  // Caminho "conhecer" (modo zero): balões 2 e 3 na aba Rotina, com a lista na tela e nada por cima.
+  const showBalaoRotina =
+    splashDone && ready && !needsName && !pendingShare && pathname === '/protocolo' && rotinaLivre
+    && balaoRotina != null && !guiaAtiva && !tutorialGruposAtivo && !convidadaNoApp;
+  // Passeio do app (5 paradas): na Home, depois do último balão de cada caminho, nas mesmas
+  // condições do balão 2.
+  const showPasseio =
+    splashDone && ready && !needsName && !pendingShare && pathname === '/home' && coachStageReady
+    && homeLivre && !!infoHome && balaoPendente === 'tour' && !showCoachMarks && !showProdutosCoachMarks
+    && !guiaAtiva && !tutorialGruposAtivo && !convidadaNoApp;
+  const tutorialHomeNaTela = showCoachMarks || showBalao2 || showBalaoRotina || showPasseio;
   // Reabriu com o tutorial pela metade: ele volta sozinho.
   useEffect(() => {
     if (gruposLiberado) retomarTutorialGrupos();
@@ -675,6 +702,9 @@ export default function AppLayout() {
           key={name}
           name={name}
           options={name === 'convidar-grupo' ? { presentation: 'modal' } // folha nativa (12/nov/2026)
+            // "Por que essa rotina é sua" (1.72): sobe por cima de tudo; as páginas passam de lado, então
+            // sem o gesto de voltar (fecha no X ou no botão final).
+            : name === 'por-que-rotina' ? { presentation: 'fullScreenModal', gestureEnabled: false }
             // Detalhe do check-in (12/nov/2026): por cima da tela de trás, que aparece enquanto ela
             // puxa para baixo para sair; a entrada e a saída são da própria tela.
             // Ficha do produto da Rotina (14/dez/2026): o mesmo formato do detalhe do check-in.
@@ -736,21 +766,24 @@ export default function AppLayout() {
         </Animated.View>
       )}
       {aquecer && <PreaquecerVeu />}
-      {navbarVisivel && !showCoachMarks && !showProdutosCoachMarks && !guiaAtiva && !tutorialGruposAtivo && !convidadaNoApp && <BalaoEspinha />}
+      {navbarVisivel && !tutorialHomeNaTela && !showProdutosCoachMarks && !guiaAtiva && !tutorialGruposAtivo && !convidadaNoApp && <BalaoEspinha />}
       {/* Pop-up "Nova versão do NIKS" (13/nov/2026): só na Home carregada, assinante (a convidada
           fica de fora), sem tutorial nem desafio na tela. */}
       {/* Rotina nova como proposta depois do "Completar perfil" (14/dez/2026, lib/propostaRotina.ts):
           mesmas condições do aviso de versão nova. */}
       <PropostaRotina liberado={splashDone && ready && !needsName && !pendingShare && pathname === '/home' && coachStageReady
-        && !convidadaNoApp && !(homeTutorialPending && !homeTutorialSeen) && !guiaAtiva && !tutorialGruposAtivo} />
+        && !convidadaNoApp && !(homeTutorialPending && !homeTutorialSeen) && balaoPendente == null && !guiaAtiva && !tutorialGruposAtivo} />
       <AvisoAtualizacao liberado={splashDone && ready && !needsName && !pendingShare && pathname === '/home' && coachStageReady
-        && !convidadaNoApp && !(homeTutorialPending && !homeTutorialSeen) && !guiaAtiva && !tutorialGruposAtivo} />
+        && !convidadaNoApp && !(homeTutorialPending && !homeTutorialSeen) && balaoPendente == null && !guiaAtiva && !tutorialGruposAtivo} />
       {/* ⚠️ DEPOIS da navbar e IRMÃO dela, de propósito: o tutorial precisa
           escurecer a tela inteira, navbar inclusive (designs 58/59). Dentro da
           `home.tsx` ele ficaria ABAIXO da navbar por mais zIndex que levasse
           (zIndex só vale entre irmãos; a navbar é do layout, a home é filha do
           <Tabs>). Ver "Feature: Tutorial de primeiro acesso" no README. */}
-      {showCoachMarks && <HomeCoachMarks onFinish={handleCoachFinish} />}
+      {showCoachMarks && infoHome && <Balao1HomeV2 info={infoHome} onFim={handleCoachFinish} />}
+      {showBalao2 && infoHome && <Balao2HomeV2 info={infoHome} />}
+      {showBalaoRotina && balaoRotina && <BalaoRotinaV2 key={balaoRotina} parada={balaoRotina} />}
+      {showPasseio && <PasseioV2 />}
       {showProdutosCoachMarks && <ProdutosCoachMarks onFinish={() => { void finishProdutosTutorial(); }} />}
       {showGruposTutorial && etapaGrupos && (
         <TutorialOverlay
@@ -767,13 +800,13 @@ export default function AppLayout() {
       {tutorialGruposAtivo && trocandoDeTela && !showGruposTutorial && <View style={[StyleSheet.absoluteFill, { zIndex: 40 }]} />}
       {/* Aviso "Sua rotina está pronta" do lote "Montar minha rotina" (Fase 6) + toque
           no push dele. Irmão da navbar pelo mesmo motivo: fica por cima de qualquer aba. */}
-      {!showCoachMarks && !showProdutosCoachMarks && !guiaAtiva && !tutorialGruposAtivo && <AvisoLote />}
+      {!tutorialHomeNaTela && !showProdutosCoachMarks && !guiaAtiva && !tutorialGruposAtivo && <AvisoLote />}
       {/* Cortesia de boas-vindas (26/nov/2026): "Seus 100 NIKS Points chegaram" — components/AvisoCortesia.tsx */}
       {/* Sempre montado (01/dez/2026): desmontar a cada troca destas flags fazia o aviso vibrar e
           contar `cortesia_aviso_visto` de novo a cada ~3 s. Agora só esconde. */}
-      <AvisoCortesia oculto={!!(showCoachMarks || showProdutosCoachMarks || guiaAtiva || tutorialGruposAtivo)} />
+      <AvisoCortesia oculto={!!(tutorialHomeNaTela || showProdutosCoachMarks || guiaAtiva || tutorialGruposAtivo)} />
       {/* Convite de grupo aberto pelo link (lib/convitePendente.ts): só depois do guard. */}
-      {!showCoachMarks && !showProdutosCoachMarks && !guiaAtiva && !tutorialGruposAtivo && <ConvitePendente />}
+      {!tutorialHomeNaTela && !showProdutosCoachMarks && !guiaAtiva && !tutorialGruposAtivo && <ConvitePendente />}
       {/* Toque em qualquer push (inclusive o que abriu o app) → lib/pushToque.ts. Fora do
           tutorial também: o toque do lote espera o aviso montar. */}
       <ToquePush />
