@@ -73,7 +73,7 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 |---|---|---|---|
 | `first_open` | 1ª abertura da instalação (flag `mx:first_open_em` no AsyncStorage) | — | `lib/mixpanel/perfil.ts` (`registrarFirstOpen`) |
 | `app_opened` | Abertura do zero e volta depois de **30 s ou mais em segundo plano** (`background`; só `inactive` — central de notificações, folha de compra, Face ID — não conta) | `origem`: `cold` \| `foreground`; `segundos_fora` (só no foreground) | `app/_layout.tsx` |
-| `Screen Viewed` | Mudança de rota (telas da pilha e de fora do app; a ficha do produto da Rotina sai como `screen_name` "Ficha do Produto") | `screen_name`, `pathname`, `modo?`, `q?` | `lib/mixpanel/useScreenTracking.ts` |
+| `Screen Viewed` | Mudança de rota (telas da pilha e de fora do app; a ficha do produto da Rotina sai como `screen_name` "Ficha do Produto"; desde a 1.71 (2), as telas do "Completar perfil" saem como "Completar perfil · Início", "· Pergunta" (com `q`) e "· Salvando"; antes, com o pathname) | `screen_name`, `pathname`, `modo?`, `q?` | `lib/mixpanel/useScreenTracking.ts` |
 | `Screen Viewed` (aba) | Cada foco de aba (home, protocolo, produtos, chat, grupos, perfil) | `screen_name`, `pathname`, `aba: true` | `useAbaVista` nas 6 abas |
 | `erro_tela` | ErrorBoundary da raiz ou de uma aba — **1 vez por sessão** por tela + erro (desde 01/dez/2026; antes o boundary da aba disparava em loop) | `tela`, `nome`, `mensagem`, `stack_topo` (4 primeiras linhas do stack, só funções/arquivo do bundle) | `app/_layout.tsx`, `components/ErroAba.tsx`, `lib/erroApp.ts` (`erroTelaUmaVez`) |
 | `nav_folha_reparada` | O vigia da pilha consertou uma 2ª cópia do app | `telas` | `app/_layout.tsx` |
