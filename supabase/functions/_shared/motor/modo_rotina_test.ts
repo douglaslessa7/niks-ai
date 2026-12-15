@@ -1,10 +1,12 @@
 // Modo de montar a rotina (`users.modo_rotina`, 14/dez/2026): casa / misto / zero / null.
 import { assert, assertEquals } from 'jsr:@std/assert@1'
-import { decidirCasa, montarFicha, TEXTO_NOTA_BAIXA, type ContextoCasa, type EntradaFicha, type ModoRotina, type PassoLote } from './casa.ts'
+import { decidirCasa, montarFicha, TEXTO_MODO_ZERO, TEXTO_NOTA_BAIXA, type ContextoCasa, type EntradaFicha, type ModoRotina, type PassoLote } from './casa.ts'
 import type { Passo } from './conferencia.ts'
 import type { PerfilMotor, Plano } from './plano.ts'
 import type { FiltrosPele, ProdutoCatalogo } from './produtos.ts'
 import type { AtivoId } from './ativos.ts'
+import { resultadoDoLote } from './lote.ts'
+import { motivoEn } from '../../montar-rotina-com-produtos/en.ts'
 
 let n = 0
 const prod = (categoria: string, ativos: string[], extra: Partial<ProdutoCatalogo> = {}): ProdutoCatalogo => ({
@@ -119,6 +121,33 @@ Deno.test("'zero': o motor ignora a estante; os passos ficam com o catálogo", (
   assertEquals(onde(r, h.indice), [])
   assertEquals(onde(r, l.indice), [])
   assert(r.passos.filter((d) => ['Hidratante', 'Gel de Limpeza Suave'].includes(d.passo.name)).every((d) => !d.casa && d.principal))
+  // Motivo do modo, não "Sua rotina ainda não tem um passo..." (achado no teste de ponta a ponta).
+  assertEquals(motivo(r, h.indice)?.texto, TEXTO_MODO_ZERO)
+  assertEquals(motivo(r, l.indice)?.texto, TEXTO_MODO_ZERO)
+})
+
+Deno.test("'zero' no caminho do lote: a foto fica de fora com o motivo do modo, em português e em inglês", () => {
+  const h = casa('Creme Hidratante', { categoria: 'hidratante' }, 95)
+  const r = rodar([h], ctx('zero'))
+  const p = resultadoDoLote(r, [h], h.indice).produtos.find((x: any) => x.indice === h.indice) as any
+  assertEquals(p.motivo, TEXTO_MODO_ZERO)
+  assertEquals(p.veredito, 'pode_usar')
+  assertEquals(p.nivel_aviso, 'nenhum')
+  assertEquals(motivoEn(p.motivo), 'You chose to build your routine from scratch, so this product stays on your shelf only.')
+})
+
+Deno.test("'zero': o corte de segurança vem antes do motivo do modo", () => {
+  const sal = casa('Sérum Salicílico 2%', { categoria: 'serum' }, 95)
+  const r = rodar([sal], ctx('zero', { perfil: perfil({ gravida: true }), filtros: filtros({ gravida: true }) }))
+  assertEquals(motivo(r, sal.indice)?.tipo, 'gravidez')
+})
+
+Deno.test('sem modo, casa e misto: sem passo continua com o texto de antes', () => {
+  for (const modo of [null, 'casa', 'misto'] as const) {
+    const o = casa('Creme para os Olhos', { categoria: 'olhos' }, 90)
+    const t = motivo(rodar([o], ctx(modo)), o.indice)?.texto ?? ''
+    assert(t !== TEXTO_MODO_ZERO, `modo ${modo}: ${t}`)
+  }
 })
 
 Deno.test('segurança antes do modo: gestante + salicílico dela nunca entra, nem no casa', () => {

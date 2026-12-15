@@ -310,6 +310,8 @@ export const ehModoRotina = (v: unknown): v is ModoRotina => v === 'casa' || v =
 /** Abaixo disto, a nota é vermelha no app (a mesma cor da porcentagem). */
 export const NOTA_BAIXA = 40
 export const TEXTO_NOTA_BAIXA = 'Nota baixa para a sua pele.'
+/** Modo `zero`: o produto dela fica fora porque ela escolheu começar do zero (texto aprovado em 14/dez/2026). */
+export const TEXTO_MODO_ZERO = 'Você escolheu montar sua rotina do zero, então este produto fica só na sua estante.'
 
 const fmtPct = (v: number) => String(v).replace('.', ',')
 
@@ -1064,6 +1066,8 @@ export function decidirCasa(
     const mesmoTipo = ctx.estante && GRUPOS_UNICOS.includes(GRUPO(x)) && !LABIOS.test(norm(x.nome)) ? decisoes.find((d) => d.casa && GRUPO(d.casa) === GRUPO(x))?.casa : undefined
     const m = cortes.get(x.indice) ?? finais.get(x.indice)
       ?? t.find((y) => y.tipo === 'repetido') ?? t[0]
+      // Modo `zero`: quem tirou foi o modo, não a falta de passo (a segurança, acima, vem antes).
+      ?? (ctx.modo === 'zero' ? { tipo: 'sem_passo' as const, texto: TEXTO_MODO_ZERO } : null)
       ?? (mesmoTipo ? { tipo: 'repetido' as const, texto: jaUsa(mesmoTipo) } : null)
       ?? { tipo: 'sem_passo' as const, texto: 'Sua rotina ainda não tem um passo para esse tipo de produto. Se quiser usar, toque em "Colocar na rotina".' }
     fora.push({ ficha: x, motivo: m })
