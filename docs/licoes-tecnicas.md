@@ -100,6 +100,10 @@ Tudo atrás de `Platform.OS === 'android'`. Teclado com `keyboardDidShow/Hide`, 
 
 Regras de backup: o `expo-secure-store` e o SDK da Adapty declaram `fullBackupContent` e `dataExtractionRules` diferentes, e a junção do manifesto falha no release (`:app:processReleaseMainManifest`). O `plugins/withBackupRulesNiks.js` junta as exclusões das duas (SecureStore e `AdaptySDKPrefs.xml`) mantendo o `include` só de sharedprefs do SecureStore, com `tools:replace` nos dois atributos. A opção `replaceAndroidBackupConfig` do plugin da Adapty não serve: sem o `include`, o backup passa a levar arquivos e bancos (AsyncStorage, com a sessão do Supabase). Biblioteca nova com regras de backup: acrescentar as exclusões dela no plugin.
 
+Textos de permissão do iOS (`NS*UsageDescription`) nos arquivos de `locales` do `app.json` ficam dentro da chave `"ios"` (`locales/ios/*.json`). Soltos, o prebuild também os copia para os `strings.xml` do Android sem texto padrão, e o `:app:lintVitalRelease` falha com `ExtraTranslation`. A chave `"ios"` gera os mesmos `InfoPlist.strings` no iPhone.
+
+Arquiteturas só no perfil `android-teste`: `ORG_GRADLE_PROJECT_reactNativeArchitectures` no `env` do `eas.json` vence o `gradle.properties` gerado pelo prebuild.
+
 ## Operação e scripts
 - Logs das Edge Functions pela API de gestão: `logs.all` foi removido. Use `GET /v1/projects/<ref>/analytics/endpoints/logs` com `sql` em ClickHouse, sempre com `iso_timestamp_start` e `iso_timestamp_end` (até 24 h). Tabela única `logs`, filtrando `source = 'function_edge_logs'` (chamadas) ou `'function_logs'` (console); campos em `log_attributes['response.status_code']`, `['function_id']`, `['request.headers.user_agent']` ("NIKS/<build>" separa as builds). Sem `*` no select. O token é o da CLI (Keychain), nunca impresso. Muitas consultas seguidas dão 429.
 

@@ -21,7 +21,10 @@
       "environment": "production",
       "android": { "buildType": "apk" },
       "autoIncrement": false,
-      "env": { "SENTRY_DISABLE_AUTO_UPLOAD": "true" }
+      "env": {
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a,armeabi-v7a"
+      }
     }
   },
   "submit": {
