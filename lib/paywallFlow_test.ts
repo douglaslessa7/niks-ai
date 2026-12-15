@@ -8,6 +8,8 @@ import {
   INICIO_DO_POS_COMPRA,
   PAYWALL_CONVIDADA_IDENTIFIER,
   PAYWALL_OG_149_IDENTIFIER,
+  PAYWALL_CONVIDADA_IDENTIFIER_ANDROID,
+  PAYWALL_OG_149_IDENTIFIER_ANDROID,
   _zerarEstadoParaTestes,
   armSuppressReapresentar,
   consumeSuppressReapresentar,
@@ -277,6 +279,23 @@ Deno.test('G) o mapa de downsell só mudou para o Novo Convidada', () => {
   }
   assertEquals(downsellPlacementPara(NOVO_CONVIDADA), 'paywall_downsell_149');
   assertEquals(downsellAntes(NOVO_CONVIDADA), 'paywall_downsell');
+});
+
+Deno.test('G2) Android sem identifier preenchido: sai de um paywall desconhecido para um downsell, nunca sem paywall', () => {
+  // Até as cópias do Android existirem no Superwall, os identifiers do Android ficam vazios.
+  assertEquals(PAYWALL_OG_149_IDENTIFIER_ANDROID, null);
+  assertEquals(PAYWALL_CONVIDADA_IDENTIFIER_ANDROID, null);
+  const tela = novaTela(false);
+  tela.abrir();
+  tela.fechar('declined', 'paywall-og-149-android-ainda-sem-identifier');
+  assertEquals(tela.t.pedidos.at(-1), 'paywall_downsell', 'cai no downsell de sempre');
+  assertEquals(tela.t.destino, null, 'sem acesso');
+  tela.fechar('declined', 'downsell-android');
+  assertEquals(tela.t.pedidos.at(-1), 'paywall_onboarding', 'depois do downsell, o paywall de novo');
+  assertEquals(tela.t.destino, null, 'sem acesso');
+  // Os do iPhone continuam no downsell 149.
+  assertEquals(downsellPlacementPara(OG_149), 'paywall_downsell_149');
+  assertEquals(downsellPlacementPara(NOVO_CONVIDADA), 'paywall_downsell_149');
 });
 
 // ── H) Restaurar ─────────────────────────────────────────────────────────────

@@ -26,7 +26,7 @@ Painel do Superwall e banco lidos em 01/dez/2026.
 - O terceiro público de `paywall_onboarding` (50/50 entre OG e Mensal) vem depois de "Brasil (todos)", que não tem filtro. Na prática não é alcançado.
 - "Paywall OG" (268614) está com 0% nos públicos ativos.
 - Cupom de influenciadora: **aposentado**. A campanha, as funções (`validar-cupom`, `atribuir-cupom`) e a tela `promo-cupom` ainda existem; desligar está em [em-aberto.md](em-aberto.md).
-- Android (pausado): só `paywall_onboarding`, Paywall OG (android).
+- Android (app novo `com.niksaiapp.app`, em preparação): no painel, o app Android do Superwall ainda tem só `paywall_onboarding` com o "Paywall OG (android)" e produtos do pacote antigo, e está sem pacote. O plano (decisão de 15/dez/2026) é copiar os funis do iOS com 4 produtos do Google Play: mensal 59,90, anual 149,90, anual 129,90 e anual 99,90 (o mensal 39,90 do Downsell 149 fica só no iOS). As cópias do "Paywall OG 149" e do "Novo Convidada" terão outro identifier: preencher `PAYWALL_OG_149_IDENTIFIER_ANDROID` e `PAYWALL_CONVIDADA_IDENTIFIER_ANDROID` em `lib/paywallFlow.ts`. Vazios, quem sai deles vai para o `paywall_downsell` (outro paywall, nunca acesso).
 
 Os preços escritos no paywall são texto fixo. Mudar na App Store não muda o paywall. Preços por país: `scripts/store/`.
 
@@ -70,7 +70,7 @@ Decisão de 09/dez/2026: a Adapty só vê a receita. O Superwall continua mostra
 ## Regras
 
 - Ordem no cancelamento: marca o flag → arma a supressão → `dismiss` → pede o downsell.
-- Compare paywalls pelo identifier. Duplicou ou recriou: atualize `PAYWALL_OG_149_IDENTIFIER` e `PAYWALL_CONVIDADA_IDENTIFIER`.
+- Compare paywalls pelo identifier. Duplicou ou recriou: atualize `PAYWALL_OG_149_IDENTIFIER` e `PAYWALL_CONVIDADA_IDENTIFIER` (no Android, os `…_ANDROID`).
 - Nada de estado de paywall, supressão ou `subscriptionVerified` em disco.
 - O downsell é pedido pelo `registerPlacement` da `paywall-soft`, nunca por `Superwall.shared.register`. `registerPlacement` resolve na hora: navegue só nos callbacks.
 - `await syncSuperwallAttributes({ timeoutMs: 1500 })` antes de todo `registerPlacement`.

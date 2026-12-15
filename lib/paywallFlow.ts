@@ -64,7 +64,18 @@ export const PAYWALL_OG_149_IDENTIFIER = 'example-paywall-2ac3-2026-11-24';
 // `paywall_downsell_149` — a convidada que recusa no onboarding passa pelo mesmo funil do
 // padrão. Mesmo aviso do OG 149: paywall duplicado ou recriado = outro identifier.
 export const PAYWALL_CONVIDADA_IDENTIFIER = 'example-paywall-f1b2-2026-11-13';
-const PAYWALLS_DOWNSELL_149: ReadonlySet<string> = new Set([PAYWALL_OG_149_IDENTIFIER, PAYWALL_CONVIDADA_IDENTIFIER]);
+// Android (app novo, 15/dez/2026): o app Android do Superwall tem os próprios paywalls, cópias
+// do "Paywall OG 149" e do "Novo Convidada" com OUTRO identifier. Preencher aqui com o
+// `identifier` das cópias quando forem criadas no Superwall (não inventar). Enquanto estiverem
+// vazios, quem sai desses paywalls no Android vai para o `paywall_downsell` (outro paywall, nunca
+// acesso). Os identifiers não se repetem entre os apps, então um conjunto só serve às duas
+// plataformas, e o iPhone continua igual.
+export const PAYWALL_OG_149_IDENTIFIER_ANDROID: string | null = null;
+export const PAYWALL_CONVIDADA_IDENTIFIER_ANDROID: string | null = null;
+const PAYWALLS_DOWNSELL_149: ReadonlySet<string> = new Set(
+  [PAYWALL_OG_149_IDENTIFIER, PAYWALL_CONVIDADA_IDENTIFIER, PAYWALL_OG_149_IDENTIFIER_ANDROID, PAYWALL_CONVIDADA_IDENTIFIER_ANDROID]
+    .filter((id): id is string => !!id),
+);
 
 /** O placement de downsell que corresponde ao paywall de onde ela saiu. */
 export function downsellPlacementPara(paywallIdentifier?: string | null): string {
