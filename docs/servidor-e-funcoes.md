@@ -136,7 +136,30 @@ Publicar uma dessas leva junto tudo o que o repo tem a mais nela. Confira o diff
 
 **Scan (v55), o que mais mudou.** Nota estável: mesmo produto (`produto_chave`, marca + nome) com o mesmo perfil (`perfil_hash`) nos últimos 90 dias devolve a análise guardada, sem IA (`cache_de` aponta o scan de origem; `novaAnalise: true` pede uma nova). O `resultado` gravado leva `tempo_ms` (da identificação até gravar) e `ident_modelo` (quem identificou; null = ninguém). A conferência usa o mesmo salicilato de filtro solar e a mesma regra de remédio de receita do lote (`_shared/motor/remedio.ts`): com gravidez (retinoide, peróxido, hidroquinona) ou isotretinoína (retinoide, peróxido), evitaria; sem contraindicação, nunca "pode usar" (ressalva `medicamento`).
 
-**`analisar-produto` v70 no ar (15/dez/2026, ~01:53 UTC, OK do Felipe): chave da nota estável sem ordem das palavras.** v70 = v69 do ar + só `cache.ts`, `index.ts` e `_shared/ingredientes.ts`, publicada sem `deno.json` pelo `scripts/publicar-funcao.sh`: antes e depois OPTIONS 200 e POST sem login 401, verify_jwt desligado como antes, pacote baixado igual ao preparado. **Quem for mexer no `analisar-produto` parte da v70.** A chave passa a ser a marca pelos apelidos da tabela de ingredientes (`normMarca`) + as palavras do nome com os sinônimos e sem as vazias (`palavraCanonica`), sem repetir e em ordem alfabética. Continuam separando produtos o texto entre parênteses, a concentração ("0,25mg/g", "20%"), o FPS e "plus". O tamanho da embalagem não separa mais. A busca procura a chave nova e a antiga, para não perder as análises guardadas. Simulação nos 28.489 scans ok dos 30 dias até 14/dez: repetidos da mesma pessoa reconhecidos passam de 1.015 para 1.108 (94 pares novos, todos o mesmo produto na conferência). Testes das funções: 456 passam. Mesmos 7 erros de tipo da v69 (`EdgeRuntime`). Pasta, patch e backup do ar: `~/Developer/niks-ai-backups/2026-12-14_nota_estavel_ordem/` (`ar` e `backup` = v69, `pub` = o publicado, `v70.patch`, `publicacao.log`). Voltar, só com OK: publicar a pasta `ar` sem o `deno.json`, partindo da v70.
+**`analisar-produto` v71 no ar (15/dez/2026, 02:46 UTC, OK do Felipe): FPS na chave da nota estável.** v71 = v70 do ar + só `cache.ts` e `index.ts`. Publicada sem `deno.json` pelo `scripts/publicar-funcao.sh`:
+- antes e depois: OPTIONS 200 e POST sem login 401;
+- verify_jwt desligado, como antes;
+- pacote baixado igual ao preparado.
+
+**Quem for mexer no `analisar-produto` parte da v71.**
+
+O que muda:
+- Quando a identificação vem sem o FPS, a chave gravada em `product_scans.produto_chave` (e a que vai ao app) leva o FPS do nome completo da análise, `resultado.produto.nome` (`chaveComFps`).
+- A busca só devolve análise guardada com o mesmo FPS da chave procurada (`mesmoFps`). Chave sem FPS com nome salvo com FPS vira análise nova.
+- Antes disso, nos 30 dias até 15/dez, 9 das 166 análises devolvidas pelo cache eram de protetor com o FPS fora da chave (ex.: Principia PS-01 FPS 60 e FPS 99 na mesma chave).
+
+Testes: 98 passam; mesmos 7 erros de tipo da v70 (`EdgeRuntime`).
+
+Conferência pelo banco até 02:53 UTC:
+- 2 chamadas ao `analisar-produto`, ambas 200;
+- 2 scans gravados com chave, hash e análise ok (nenhum protetor ainda);
+- nenhum erro de tela.
+
+Os outros scans do período, sem `produto_chave` nem `perfil_hash`, não vêm desta função. Eles já eram 35% a 50% por hora antes da publicação.
+
+Pasta: `~/Developer/niks-ai-backups/2026-12-15_chave_fps/`, com `analisar-produto` (backup = v70 do ar), `pub` (o publicado), `v71.patch` e `publicacao.log`. Voltar, só com OK: publicar o backup sem o `deno.json`, partindo da v71.
+
+**`analisar-produto` v70 no ar (15/dez/2026, ~01:53 UTC, OK do Felipe): chave da nota estável sem ordem das palavras.** v70 = v69 do ar + só `cache.ts`, `index.ts` e `_shared/ingredientes.ts`, publicada sem `deno.json` pelo `scripts/publicar-funcao.sh`: antes e depois OPTIONS 200 e POST sem login 401, verify_jwt desligado como antes, pacote baixado igual ao preparado. A chave passa a ser a marca pelos apelidos da tabela de ingredientes (`normMarca`) + as palavras do nome com os sinônimos e sem as vazias (`palavraCanonica`), sem repetir e em ordem alfabética. Continuam separando produtos o texto entre parênteses, a concentração ("0,25mg/g", "20%"), o FPS e "plus". O tamanho da embalagem não separa mais. A busca procura a chave nova e a antiga, para não perder as análises guardadas. Simulação nos 28.489 scans ok dos 30 dias até 14/dez: repetidos da mesma pessoa reconhecidos passam de 1.015 para 1.108 (94 pares novos, todos o mesmo produto na conferência). Testes das funções: 456 passam. Mesmos 7 erros de tipo da v69 (`EdgeRuntime`). Pasta, patch e backup do ar: `~/Developer/niks-ai-backups/2026-12-14_nota_estavel_ordem/` (`ar` e `backup` = v69, `pub` = o publicado, `v70.patch`, `publicacao.log`). Voltar, só com OK: publicar a pasta `ar` sem o `deno.json`, partindo da v70.
 
 Ordem em `ia_config.criterio_contas` = `ciclo_termina_antes`: gasta primeiro a que vence antes. Sem crédito ou com chave inválida, a mesma pergunta vai à próxima; sem nenhuma, vai para o gpt. Leituras ficam 60 s em memória. Depois de recarregar: `update anthropic_contas set sem_credito_em = null where id = <n>;`
 
