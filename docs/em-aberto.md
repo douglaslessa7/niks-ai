@@ -63,6 +63,13 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
 ## Planejado
 
+- **Completar perfil não grava (achado em 15/dez/2026, 1.70 na loja; a 1.71 (1) tem o mesmo código).** `salvarPerfilCompletado` (`lib/completarPerfil.ts`) faz `upsert` em `users` só com `id` e as respostas. Como `users.email` é NOT NULL, o Postgres recusa a linha antes de resolver o conflito: "null value in column \"email\" … violates not-null constraint". Resultado: ninguém conclui o "Completar perfil" (7 dias no Mixpanel: 1 conta viu a tela, 12 erros, nenhum `completar_perfil_concluido`). A trava continua tratando o perfil incompleto como gestante, então não há risco de segurança, mas a conta fica presa na tela de erro. Conserto proposto: trocar o `upsert` por `update(campos).eq('id', uid)`, porque a linha já existe. Precisa de build nova. CONFIRMAR COM FELIPE.
+
+- **Para a 1.72 (pedidos do Felipe em 15/dez/2026):**
+  1. O pós-compra termina em "Fazer minha primeira rotina agora", que abre a sessão do período certo (manhã ou noite), em vez de ir para a Home.
+  2. No scan dos produtos, "Não tenho produtos agora" vira "Escanear depois": mantém o modo escolhido (casa ou misto) em vez de trocar para zero e lembra de escanear no dia seguinte. Em 15/dez, das contas novas com modo gravado, 9 estavam em `zero`, 7 em `misto` e 1 em `casa`.
+  3. Nome legível no Mixpanel para as telas do "Completar perfil" (hoje o `Screen Viewed` mostra `/completar-perfil`, `/completar-pergunta` e `/completar-salvando`).
+
 - **Adapty em modo observador (09/dez/2026), esperando o Felipe** ([monetizacao.md](monetizacao.md#adapty-modo-observador)):
   1. Feito em 10/dez/2026: conta e app na Adapty, `ADAPTY_APPLE_URL` gravado, `apple-notificacoes` com o repasse no ar (00:17 UTC), status "Active" no painel e os 13 produtos criados.
   2. PR #31 entrou na 1.68, enviada à Apple em 10/dez/2026. Roteiro de compra Sandbox da checklist feito? CONFIRMAR COM FELIPE.
