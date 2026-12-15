@@ -42,7 +42,7 @@ cd ios && pod install             # sempre de dentro de ios/
 - `npx expo install --fix` sobe o React Native: não usar.
 - `ios/.xcode.env.local`: `export ENTRY_FILE=node_modules/expo-router/entry.js` e, sem conta do Sentry, `export SENTRY_DISABLE_AUTO_UPLOAD=true`.
 - Nunca ative "User Script Sandboxing" no Xcode.
-- Android: para remover permissão, `npx expo prebuild -p android --clean` é obrigatório.
+- Android: para remover permissão, `npx expo prebuild -p android --clean` é obrigatório. Permissão nova de biblioteca que o app não usa: bloquear em `android.blockedPermissions` do `app.json` e, se a biblioteca pedir a permissão em tempo de execução, conferir que o pedido não depende dela (ex.: `MediaLibrary.requestPermissionsAsync(true)` só para gravar).
 
 ## Versão
 

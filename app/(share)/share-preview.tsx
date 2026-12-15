@@ -2,7 +2,7 @@ import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import Sensivel from '../../components/Sensivel';
 import {
   View, Text, Image, TouchableOpacity, useWindowDimensions, Alert,
-  ActivityIndicator, PixelRatio,
+  ActivityIndicator, PixelRatio, Platform,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -443,7 +443,9 @@ export default function SharePreview() {
     setBusy('save');
     try {
       // Permissão pedida NO TOQUE, não antes.
-      const perm = await MediaLibrary.requestPermissionsAsync();
+      // Android: só gravar (`writeOnly`). Pedir leitura exigiria READ_MEDIA_* no manifesto, que o app
+      // bloqueia (app.json); no iPhone, o pedido de sempre.
+      const perm = await MediaLibrary.requestPermissionsAsync(Platform.OS === 'android');
       if (!perm.granted) {
         Alert.alert(t('Sem permissão'), t('Permita o acesso às fotos para salvar sua colagem.'));
         return;
