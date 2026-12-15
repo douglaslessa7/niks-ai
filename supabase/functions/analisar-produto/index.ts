@@ -8,7 +8,7 @@ import { aplicarRegua, notaDoScan } from './regua.ts'
 import { usaRegua } from '../_shared/motor/regua-config.ts'
 import { estanteTenho, usaSemReacaoNaEstante } from '../_shared/motor/regua-dados.ts'
 import { INSTRUCAO_EN, idiomaDoCorpo } from './idioma.ts'
-import { buscarNoCache, pediuAnaliseNova, perfilHash, produtoChave } from './cache.ts'
+import { buscarNoCache, chavesDoCache, pediuAnaliseNova, perfilHash, produtoChave } from './cache.ts'
 import { aplicarOrigem, blocoDaLista, buscarEmSegundoPlano, gravar, identificar, procurarNaTabela, transcreverRotulo } from './ingredientes.ts'
 
 const corsHeaders = {
@@ -237,7 +237,7 @@ Deno.serve(async (req) => {
     const chaveIdent = produtoChave(ident?.marca, ident?.nome)
     const hash = await perfilHash(context, idioma).catch((e) => { console.error('analisar-produto: CACHE_HASH', e); return null })
     const guardado = chaveIdent && hash && !pediuAnaliseNova(body)
-      ? await buscarNoCache(supabase, userId, chaveIdent, hash)
+      ? await buscarNoCache(supabase, userId, chavesDoCache(ident?.marca, ident?.nome), hash)
       : null
     if (guardado) console.log('analisar-produto: CACHE', userId, JSON.stringify({ chave: chaveIdent, de: guardado.id }))
 
