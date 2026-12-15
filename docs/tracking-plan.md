@@ -117,7 +117,8 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 | `boas_vindas_creditada` | O servidor creditou os NIKS Points das boas-vindas (uma vez por conta) | `pontos`, `produtos` (escaneados no pós-compra), `origem` (ex.: `tela_espera`) | `lib/boasVindas.ts` |
 | `boas_vindas_recusada` | O servidor recusou o crédito | `motivo`: `ja_recebeu` (trava contra crédito em dobro) \| `conta_antiga` \| …, `produtos`, `origem` | `lib/boasVindas.ts` |
 | `produtos_casa_descartados` | A fila de produtos de casa (pós-compra) foi descartada sem enviar | `motivo`: `outra_conta` \| `vencida`, `tentativas` (vencida) | `lib/filaProdutosCasa.ts` |
-| `boas_vindas_foto` | Foto tirada ou pulada | `tirou` | `bv-foto.tsx` |
+| `boas_vindas_foto` | Foto tirada ou pulada | `tirou`; no pós-compra v2: `fluxo: 'pos_compra_v2'` e, se tocou em "Pular por agora" (1.71), `pulou: true`, `motivo_pular` (`erro` \| `tempo`) e `erros_camera` | `bv-foto.tsx`, `pc-foto.tsx` |
+| `pc_foto_erro` | A câmera da foto de partida falhou (1.71); também vai para `erros_app` com a tela `pc-foto` | `etapa` (`disparo` \| `montagem`), `nome`, `mensagem` (até 200), `pronta` (a câmera já tinha avisado que estava pronta), `tentativa` | `pc-foto.tsx` |
 | `boas_vindas_pacto` | Pacto selado | `selado_em` | `bv-pacto.tsx` |
 | `boas_vindas_lembrete` | Liga/desliga lembrete | `ativo` | `bv-sequencia.tsx` |
 | `boas_vindas_concluidas` | Fim das boas-vindas | — | `bv-nivel.tsx` |
