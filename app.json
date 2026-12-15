@@ -42,7 +42,7 @@
         "foregroundImage": "./assets/android-icon-foreground-rosa.png",
         "backgroundColor": "#FF7EB9"
       },
-      "package": "br.com.niksai.app",
+      "package": "com.niksaiapp.app",
       "versionCode": 1,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",

@@ -226,7 +226,7 @@ Telas órfãs: `(app)/skin-result`; em `(scan)`: `camera-multi`, `loading`, `res
 
 ## Android
 
-**Pausado**, ainda não está ativo. Preparado em parte: sem Share Extension, sem login Apple, sem módulos nativos de câmera. As 6 assinaturas de Android no banco são de antes de 03/nov.
+**Em preparação como app novo** (decisão de 15/dez/2026), pacote `com.niksaiapp.app` (`app.json` → `android.package`), no branch `android-lancamento`. O iOS continua `br.com.niksai.app`. Ainda sem build. Sem Share Extension, sem login Apple (o botão só aparece no iOS), sem os módulos nativos de câmera (guia do rosto, espelho, MediaPipe) e sem Stories do Instagram, que são só do iOS. As 6 assinaturas de Android no banco são do app antigo, de antes de 03/nov. O que falta para a primeira build: [em-aberto.md](em-aberto.md#android-lançamento-como-app-novo).
 
 ## Design
 

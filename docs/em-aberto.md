@@ -221,6 +221,15 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 - **Correção (opção A), do branch `renovar-sessao-401` (12/dez/2026), entra na 1.71 (junto no `fix/1-71-suporte` em 14/dez, com OK do Felipe).** Teste do relógio atrasado: `lib/relogioAtrasado_test.ts` (servidor com a hora certa, aparelho 2 h atrasado). Com 401 e usuária logada, o app renova a sessão uma vez e repete o pedido: banco, funções, os `fetch` manuais (o scan inclusive) e o chat. Detalhes em `docs/fluxos-do-app.md` (Abertura e portão). Teste no simulador: ver `docs/operacao.md`.
   - A outra opção (alterar 1 linha do `@supabase/auth-js` para calcular o vencimento pelo relógio do aparelho) não foi feita.
 
+## Android: lançamento como app novo
+
+Pacote `com.niksaiapp.app` (decisão de 15/dez/2026, ver [decisoes.md](decisoes.md)). Trabalho de código no branch `android-lancamento`.
+
+- **Falta para a primeira build (não inventar valores):**
+  - `androidClientId` do login Google (`app.json`, plugin `@react-native-google-signin/google-signin`): o valor atual é o cliente Android do pacote antigo. Criar os clientes Android de `com.niksaiapp.app` no projeto do Google Cloud do login, com o SHA-1 da chave de upload (EAS) e o da chave de assinatura do Google Play. Vem depois da chave do EAS.
+- `google-services.json` (raiz): desde 15/dez/2026, o do Firebase `niks-ai-bd969` com os dois pacotes (o antigo e `com.niksaiapp.app`), só no branch `android-lancamento`.
+- **Uma assinatura do Google libera mais de uma conta do NIKS (aceito no lançamento, 15/dez/2026).** No Android o portão não tem a prova da Apple (`comprovanteApple` devolve vazio), então não existe a checagem "essa assinatura é de outra conta" nem a pergunta "Usar nesta conta". Uma assinatura de uma conta Google, ativa no Superwall, libera qualquer conta do NIKS entrada naquele aparelho.
+
 ## Segurança (prioridade alta)
 
 - **LGPD: quem tem conta sem assinatura não consegue se apagar sozinha.** Sem assinatura, o app abre no paywall (`paywall-soft`), que não tem "Apagar minha conta"; a convidada sem grupo cai em `sem-grupo`, que só tem "Sair da conta". "Apagar minha conta" existe só em Perfil (`app/(app)/(abas)/perfil.tsx`), que exige assinatura (ou convidada com grupo). Essas contas nascem pelo cadastro da convidada ou pelo "Já tenho conta" com Apple/Google, que cria a conta se ela não existir (29/nov a 04/dez/2026: 280 contas sem registro de assinatura). Hoje o pedido delas é atendido à mão, pela exclusão por id. Proposta, a decidir com o Felipe: "Apagar minha conta" no paywall e no `sem-grupo` (pede build e texto aprovado).
