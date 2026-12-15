@@ -96,6 +96,15 @@ xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Releas
 
 `CoreDeviceError 1002` é inofensivo. `console.log` de Release aparece no Console do Mac (subsistema `com.facebook.react.log`).
 
+## Build 1.71 (3), enviada ao TestFlight em 15/dez/2026
+
+- **Enviada ao TestFlight em 15/dez/2026** (archive do `newdesign3` em `7848f74` + troca para 1.71 (3) em `572f025`; Xcode 26.4, pasta `~/Developer/niks-ai`), só para testadores internos, com pedido do Felipe. Substitui a 1.71 (2). **Não enviada para revisão da Apple.** Tag `v1.71-build3` no commit do archive.
+- Entraram: o conserto do "Completar perfil" (o mesmo da 1.71 (2)), o tutorial da Home v2 com a tela "Por que essa rotina é sua" e o passeio do app (`tour_v2`), e o Compartilhar a estante.
+- Mudança nativa: `npx expo prebuild -p ios` (sem `--clean`) e `pod install`, para o módulo `niks-instagram-stories` voltar ao `Podfile.lock`. Podfile e entitlements (In-App Purchase) iguais aos de antes. `tsc`, 158 testes do `lib/`, 466 das funções e i18n limpos.
+- No archive: 1.71 (3) no app e nas duas extensões, `NSPrivacyTracking` em `false`; no bundle, token do Mixpanel, chave da Adapty, chave do Paywallo, App ID da Meta e Supabase de produção, sem `PAYWALL_REAL`; o atalho de dev "Primeira entrada (tutorial v2)" e os outros do Perfil (só `__DEV__`) e os logs de teste do tutorial não estão no bundle; textos do passeio e da tela "Por que essa rotina" presentes.
+- Aviso da Apple no envio: a partir de abril de 2027, só builds com o SDK do iOS 27 (Xcode 27).
+- Envio para revisão da Apple: só com OK do Felipe.
+
 ## Build 1.71 (2), enviada ao TestFlight em 15/dez/2026
 
 - **Enviada ao TestFlight em 15/dez/2026** (archive do branch `fix/1-71-completar-perfil`, que parte da tag `v1.71-build1`; Xcode 26.4), só para testadores internos, com OK do Felipe. **Não enviada para revisão da Apple.** Tag `v1.71-build2` no commit do archive.
