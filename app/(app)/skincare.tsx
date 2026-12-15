@@ -18,13 +18,13 @@ import {
 import { getRoutineHistory, sessionDate, dateKey, type RoutinePeriod } from '../../lib/routineProgress';
 import { tipoDoPasso } from '../../lib/tipoPasso';
 import { diasDoPasso, seloFrequencia } from '../../lib/frequencia';
-import { janelaDoSkincare, SKINCARE_SEMPRE_DISPONIVEL } from '../../lib/concluirSkincare';
+import { janelaDoSkincare, noiteAntesDoHorario, periodoDoMomento, SKINCARE_SEMPRE_DISPONIVEL } from '../../lib/concluirSkincare';
 import { comecarSessao } from '../../lib/sessaoSkincare';
 import { useContaTeste } from '../../lib/contaTeste';
 import { trackFora } from '../../lib/mixpanel/MixpanelProvider';
 import StepIcon from '../../components/rotina/StepIcon';
 import AlvoGuia from '../../components/coach/AlvoGuia';
-import { encerrarGuia, irParaGuia, useGuia } from '../../lib/guia';
+import { encerrarGuia } from '../../lib/guia';
 import { voltar as voltarOu } from '../../lib/navegar';
 import { t } from '../../lib/i18n';
 
@@ -173,7 +173,7 @@ export default function Skincare() {
   const fetcher = useCallback(() => buscarMinhaRotina(), []);
   const { data: minha } = useCachedQuery<MinhaRotina>(uid ? `minharotina:${uid}` : null, fetcher, { enabled: Boolean(uid), staleMs: 0 });
 
-  // Relógio (o botão acende sozinho quando chega a hora) e se a rotina já foi feita hoje.
+  // Relógio (o aviso da noite antecipada some sozinho quando chega a hora) e se a rotina já foi feita hoje.
   const [agora, setAgora] = useState(() => new Date());
   const [feitaHoje, setFeitaHoje] = useState(false);
   const indo = useRef(false);
@@ -189,23 +189,13 @@ export default function Skincare() {
   const dia = diaDaSemana(sessionDate(agora));
   const passos = minha ? minha[periodo].filter((p) => passoValeNoDia(p, dia)) : null;
   const contaTeste = useContaTeste();
-  // ⚠️ Modo de teste (`SKINCARE_SEMPRE_DISPONIVEL`, temporário): só a lista vazia trava.
-  // Conta de teste (20261207, `lib/contaTeste`): como o modo de teste — só a lista vazia trava.
+  // Sem trava de horário desde a 1.71 (14/dez/2026): só a lista vazia e a rotina já feita
+  // hoje apagam o botão. Modo de teste (`SKINCARE_SEMPRE_DISPONIVEL`) e conta de teste
+  // (20261207, `lib/contaTeste`): também repetem a rotina feita.
   const livre = SKINCARE_SEMPRE_DISPONIVEL || contaTeste;
-  const pode = livre
-    ? !!passos?.length
-    : janelaDoSkincare(periodo, agora, amTime, pmTime) && !!passos?.length && !feitaHoje;
-
-  // Dica do desafio 4 (lib/guia.ts): fora do horário, o botão fica apagado — o balão diz
-  // quando abre ("Seu skincare abre às HH:MM.").
-  const guia = useGuia();
-  const foraDoHorario = !livre && !!passos?.length && !feitaHoje
-    && !janelaDoSkincare(periodo, agora, amTime, pmTime);
-  useEffect(() => {
-    if (guia?.passo !== 'd4-concluir' || !foraDoHorario) return;
-    const min = periodo === 'pm' ? pmTime : amTime;
-    irParaGuia('d4-fora', { hora: `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}` });
-  }, [guia?.passo, foraDoHorario, periodo, amTime, pmTime]);
+  const pode = !!passos?.length && (livre || !feitaHoje);
+  // Noite antes do horário dela: aviso leve, sem bloquear.
+  const noiteCedo = pode && noiteAntesDoHorario(periodo, agora, pmTime);
 
   const voltar = () => { haptics.tap(); voltarOu('/home'); };
   // "Iniciar skincare" (12/nov/2026, build 1.62): não conclui mais aqui — abre a sessão com o
@@ -236,7 +226,14 @@ export default function Skincare() {
       };
     });
     void comecarSessao(periodo, passosSessao).then(() => {
-      trackFora('skincare_iniciado', { periodo, passos: passosSessao.length });
+      trackFora('skincare_iniciado', {
+        periodo,
+        passos: passosSessao.length,
+        // 1.71: o período que o app mostra agora (04:00–17:00 manhã, senão noite) e se foi
+        // fora do horário da rotina dela (antes, o botão ficava travado nesse caso).
+        periodo_mostrado: periodoDoMomento(new Date()),
+        fora_do_horario: !janelaDoSkincare(periodo, new Date(), amTime, pmTime),
+      });
       router.push('/skincare-sessao' as any);
     });
   };
@@ -294,6 +291,7 @@ export default function Skincare() {
             <Text style={styles.heroBtnText}>{t('Iniciar skincare')}</Text>
           </TouchableOpacity>
         </AlvoGuia>
+        {noiteCedo ? <Text style={styles.nota}>{t('Ideal à noite, mas você pode fazer agora.')}</Text> : null}
       </View>
     </View>
     </View>
@@ -330,6 +328,7 @@ const styles = StyleSheet.create({
   // "Concluir skincare" = a pílula rosa de 48 do herói da home.
   veu: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   cta: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  nota: { marginTop: 10, paddingHorizontal: 32, textAlign: 'center', fontSize: 14, lineHeight: 19, letterSpacing: -0.1, color: MUTED },
   heroBtn: {
     height: 48, minWidth: 220, paddingHorizontal: 28, borderRadius: 100, backgroundColor: PINK,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,

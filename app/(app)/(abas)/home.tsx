@@ -24,7 +24,7 @@ import { haptics } from '../../../lib/haptics';
 import { useCachedQuery, writeCache } from '../../../lib/cache';
 import { usePuxarParaAtualizar } from '../../../hooks/usePuxarParaAtualizar';
 import { contarPassosMinhaRotina, diaDaSemana } from '../../../lib/minhaRotina';
-import { SKINCARE_SEMPRE_DISPONIVEL } from '../../../lib/concluirSkincare';
+import { periodoDoMomento, SKINCARE_SEMPRE_DISPONIVEL } from '../../../lib/concluirSkincare';
 import { useContaTeste } from '../../../lib/contaTeste';
 import { BG_STOPS, homeTheme, isNightTheme } from '../../../lib/homeTheme';
 
@@ -36,7 +36,7 @@ import { onCoachPrepare, setCoachStageReady, useCoachMark } from '../../../lib/c
 import BolhaMissoes from '../../../components/missoes/BolhaMissoes';
 import type { MissaoId } from '../../../components/missoes/CardMissoes';
 import { cardVisivel, periodoDaRotina, proximoNaoPulado, useMissoes } from '../../../lib/missoes';
-import { iniciarGuia, irParaGuia, onProximoDesafio, useGuia } from '../../../lib/guia';
+import { iniciarGuia, onProximoDesafio, useGuia } from '../../../lib/guia';
 import { useMeusGrupos } from '../../../lib/gruposServidor';
 import { MiniBanner } from '../../../components/grupos/FolhaCompartilhar';
 import Avatar from '../../../components/grupos/Avatar';
@@ -82,8 +82,6 @@ const LET = emIngles ? DIAS_INICIAIS_EN : ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 const DEFAULT_AM = 7 * 60;
 const DEFAULT_PM = 21 * 60;
-const AM_WINDOW_END = 12 * 60; // a "hora" da rotina da manhã vai até o meio-dia
-const NIGHT_WINDOW_END = 4 * 60; // a da noite, até as 04:00 (mesma virada da sessão)
 const MIN_PER_STEP = 3; // mesma conta da Rotina (~3 min por passo)
 
 // Aviso "Sua sequência agora conta dias" (79l): visto uma vez só.
@@ -128,39 +126,26 @@ function fmtDuration(min: number): string {
   return m === 0 ? t('{{h}}h', { h }) : t('{{h}}h {{m}}min', { h, m });
 }
 
-// Minutos de agora até `target` (minuto do dia), sempre no futuro.
-function minutesUntil(target: number, nowMin: number): number {
-  const d = target - nowMin;
-  return d > 0 ? d : d + 24 * 60;
-}
-
 // ── Herói: "hora" (74a) e "feita" (74b) ─────────────────────────────────────
-// Antes do horário fica no layout "hora" com a contagem e o botão apagado (40%, sem toque).
+// Sem trava de horário desde a 1.71: o botão só apaga com a rotina do período feita.
 // Na home NUNCA "rotina da manhã/noite": sempre "skincare matinal/noturno".
 type Hero = { label: string; num: string; done: boolean; focus: RoutinePeriod; locked: boolean };
 
 function heroFor(now: Date, d: HomeData, hist: RoutineHistory): Hero {
+  // 1.71 (14/dez/2026): o período é o de agora (04:00–17:00 manhã, senão noite) e o botão
+  // nunca trava por horário. Antes do horário dela, o rótulo fica sem o "Hora do…".
   const agoraMin = now.getHours() * 60 + now.getMinutes();
   const day = hist[dateKey(sessionDate(now))] ?? {};
-  const amEnd = Math.min(AM_WINDOW_END, d.pmTime);
   const dur = (n: number) => fmtDuration(Math.max(n, 1) * MIN_PER_STEP);
 
-  if (agoraMin >= d.pmTime || agoraMin < NIGHT_WINDOW_END) {
+  if (periodoDoMomento(now) === 'pm') {
     if (day.pm) return { label: t('Skincare noturno concluído'), num: '', done: true, focus: 'pm', locked: false };
-    return { label: t('Hora do seu skincare noturno'), num: dur(d.pmCount), done: false, focus: 'pm', locked: false };
+    const naHora = agoraMin >= d.pmTime || agoraMin < 4 * 60;
+    return { label: naHora ? t('Hora do seu skincare noturno') : t('Skincare noturno'), num: dur(d.pmCount), done: false, focus: 'pm', locked: false };
   }
-  if (agoraMin >= d.amTime && agoraMin < amEnd) {
-    if (day.am) return { label: t('Skincare matinal concluído'), num: '', done: true, focus: 'am', locked: false };
-    return { label: t('Hora do seu skincare matinal'), num: dur(d.amCount), done: false, focus: 'am', locked: false };
-  }
-  if (agoraMin < d.amTime) {
-    return { label: t('Seu skincare matinal em'), num: fmtDuration(minutesUntil(d.amTime, agoraMin)), done: false, focus: 'am', locked: true };
-  }
-  if (day.am && agoraMin < d.pmTime) {
-    // Entre o fim da janela da manhã e a noite, com a manhã feita: segue "concluído".
-    return { label: t('Skincare matinal concluído'), num: '', done: true, focus: 'am', locked: false };
-  }
-  return { label: t('Seu skincare noturno em'), num: fmtDuration(minutesUntil(d.pmTime, agoraMin)), done: false, focus: 'pm', locked: true };
+  if (day.am) return { label: t('Skincare matinal concluído'), num: '', done: true, focus: 'am', locked: false };
+  const naHora = agoraMin >= d.amTime;
+  return { label: naHora ? t('Hora do seu skincare matinal') : t('Skincare matinal'), num: dur(d.amCount), done: false, focus: 'am', locked: false };
 }
 
 // ── Semana (domingo → sábado da sessão de hoje) ─────────────────────────────
@@ -637,15 +622,6 @@ export default function Home() {
   const tutRowTitle = useCoachMark('home-rowTitle');
   const tutRow = useCoachMark('home-row');
 
-  // Dica do desafio 4 com o botão apagado (fora do horário): o balão diz quando abre.
-  const botaoApagado = !livre && (hero.locked || hero.done);
-  useEffect(() => {
-    if (guia?.passo !== 'd4-iniciar' || !botaoApagado) return;
-    const min = hero.focus === 'pm' ? d.pmTime : d.amTime;
-    const hora = `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
-    irParaGuia('d4-fora', { hora });
-  }, [guia?.passo, botaoApagado, hero.focus, d.amTime, d.pmTime]);
-
   // Scan de rosto a cada 7 dias: o card abre o scan só quando libera.
   // Poder "Scan antecipado" armado: o próximo scan já está liberado.
   const scanDays = estado?.poderes.scan_antecipado || contaTeste ? 0 : scanDaysLeft(d.lastScanAt, now);
@@ -830,8 +806,8 @@ export default function Home() {
                 activeOpacity={convidada ? 0.4 : 0.85}
                 // "Iniciar skincare" abre a lista de produtos do período (`(app)/skincare`, 05/nov/2026):
                 // Concluir skincare → "Compartilhar com o grupo?" → câmera → Novo check-in → carta →
-                // mural. Antes ia para o guia passo a passo da aba Rotina. Antes da hora fica apagado e
-                // não responde — menos no modo de teste (`SKINCARE_SEMPRE_DISPONIVEL`), sempre disponível.
+                // mural. Antes ia para o guia passo a passo da aba Rotina. Desde a 1.71 não trava por
+                // horário; só apaga com a rotina do período feita (o modo de teste deixa repetir).
                 disabled={!convidada && !livre && (hero.locked || hero.done)}
                 accessibilityState={{ disabled: !livre && hero.locked }}
                 onPress={() => {

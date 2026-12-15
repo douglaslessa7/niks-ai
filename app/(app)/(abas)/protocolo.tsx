@@ -82,7 +82,7 @@ import { useEstadoCartas, concluirRotina } from '../../../lib/cartasServidor';
 import FolhaCompartilhar from '../../../components/grupos/FolhaCompartilhar';
 import BalancedText from '../../../components/BalancedText';
 import { trackFora } from '../../../lib/mixpanel/MixpanelProvider';
-import { SKINCARE_SEMPRE_DISPONIVEL } from '../../../lib/concluirSkincare';
+import { noiteAntesDoHorario, periodoDoMomento } from '../../../lib/concluirSkincare';
 import { useContaTeste } from '../../../lib/contaTeste';
 import AlvoGuia from '../../../components/coach/AlvoGuia';
 import { avancarGuiaDe, onAtalhoGuia, useGuia } from '../../../lib/guia';
@@ -216,13 +216,6 @@ function parseTime(v: unknown, fallback: number): number {
   const m = v.match(/^(\d{1,2}):(\d{2})/);
   return m ? Number(m[1]) * 60 + Number(m[2]) : fallback;
 }
-function fmtDuration(min: number): string {
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  if (h === 0) return t('{{m}} min', { m });
-  return m === 0 ? t('{{h}}h', { h }) : t('{{h}}h {{m}}min', { h, m });
-}
-
 // ── Ícones ───────────────────────────────────────────────────────────────────
 function Chevron({ open, size = 18, color = '#A39A9F' }: { open: boolean; size?: number; color?: string }) {
   const rot = useRef(new Animated.Value(open ? 1 : 0)).current;
@@ -434,11 +427,9 @@ export default function Protocolo() {
   // 112 fixo, que no iPhone com a barra de gestos deixava o último passo encostado na barra.
   const fimDaLista = Math.max(16, insets.bottom - 8) + 64 + 32;
 
-  // Abre na rotina que importa agora — mesma regra da home: manhã até o meio-dia.
-  const [period, setPeriod] = useState<'am' | 'pm'>(() => {
-    const h = new Date().getHours();
-    return h >= 4 && h < 12 ? 'am' : 'pm';
-  });
+  // Abre no período de agora (1.71, mesma regra da home): das 04:00 às 17:00, manhã; das
+  // 17:00 às 04:00, noite. O seletor troca para o outro, que também pode ser feito.
+  const [period, setPeriod] = useState<'am' | 'pm'>(() => periodoDoMomento(new Date()));
   const am = period === 'am';
 
   // A navbar desta tela é sempre clara (o design não tem versão escura).
@@ -1064,14 +1055,18 @@ export default function Protocolo() {
   const agoraMin = now.getHours() * 60 + now.getMinutes();
   const amTime = extras?.amTime ?? DEFAULT_AM;
   const pmTime = extras?.pmTime ?? DEFAULT_PM;
-  const start = am ? amTime : pmTime;
-  // Janela em que a rotina pode ser feita: a da manhã vai do horário dela até o
-  // horário da noite (dá para fazer atrasada); a da noite vai do horário dela até as
-  // 04:00 (a virada da sessão-do-dia). Fora da janela o botão fica bloqueado.
-  const windowOpen = (p: 'am' | 'pm') => (p === 'am' ? (agoraMin >= amTime && agoraMin < pmTime) : (agoraMin >= pmTime || agoraMin < 4 * 60));
-  const inWindow = windowOpen(period);
-  // Modo de teste (`SKINCARE_SEMPRE_DISPONIVEL`, temporário): o botão funciona fora da janela.
-  const canStart = (SKINCARE_SEMPRE_DISPONIVEL || contaTeste || inWindow) && !finToday;
+  // Sem trava de horário desde a 1.71 (14/dez/2026): os dois períodos podem ser feitos a
+  // qualquer hora; só a rotina já feita hoje não reabre. O horário dela vira informação:
+  // a noite antes do horário ganha um aviso leve ("Ideal à noite…"); a manhã antes do
+  // horário mostra só "Lembrete às H:MM".
+  const canStart = !finToday;
+  const noiteCedo = noiteAntesDoHorario(period, now, pmTime);
+  const manhaCedo = am && agoraMin >= 4 * 60 && agoraMin < amTime;
+  const fmtHora = (min: number) => {
+    const h = Math.floor(min / 60) % 24;
+    const m = min % 60;
+    return emIngles ? horaEn(h, m) : `${h}:${String(m).padStart(2, '0')}`;
+  };
 
   // Reabre o fluxo que estava ABERTO quando a tela foi recriada / o app morreu — uma
   // vez, quando a rotina já carregou. Checklist/guia só se a rotina daquele período
@@ -1125,7 +1120,7 @@ export default function Protocolo() {
       for (const [p, s] of cands) {
         if (!s?.open) continue;
         const len = (minha?.[p]?.length || (p === 'am' ? amRaw : pmRaw).length);
-        const ok = s.step === 'cam' ? p === 'am' && !!today.am : !today[p] && windowOpen(p) && len > 0;
+        const ok = s.step === 'cam' ? p === 'am' && !!today.am : !today[p] && len > 0;
         if (!ok) continue;
         if (p !== period) setPeriod(p);
         setLit(s.lit.filter((i) => i < len));
@@ -1141,12 +1136,9 @@ export default function Protocolo() {
     });
     return () => { alive = false; };
   }, [loadState]);
-  const untilStart = start - agoraMin > 0 ? start - agoraMin : start - agoraMin + 24 * 60;
   const hero = finToday
     ? { label: am ? t('Rotina da manhã concluída') : t('Rotina da noite concluída'), big: t('Concluída') }
-    : inWindow
-      ? { label: am ? t('Rotina da manhã') : t('Rotina da noite'), big: n === 1 ? t('{{n}} passo', { n }) : t('{{n}} passos', { n }) }
-      : { label: t('Sua rotina começa em'), big: fmtDuration(untilStart) };
+    : { label: am ? t('Rotina da manhã') : t('Rotina da noite'), big: n === 1 ? t('{{n}} passo', { n }) : t('{{n}} passos', { n }) };
 
   // ── Recomendações ──────────────────────────────────────────────────────────
   const marcos = [
@@ -1366,20 +1358,24 @@ export default function Protocolo() {
               </View>
             ) : (
               <View style={{ marginTop: 26, alignItems: 'center' }}>
-                {/* Só dá para iniciar a partir do horário da rotina (antes disso o botão
-                    fica rosa-claro, bloqueado). */}
+                {/* Nunca trava por horário (1.71); só some quando a rotina de hoje já foi feita. */}
                 <TouchableOpacity
                   activeOpacity={0.85}
                   disabled={!canStart}
                   onPress={startRun}
                   accessibilityState={{ disabled: !canStart }}
-                  style={[styles.heroBtn, !inWindow && !SKINCARE_SEMPRE_DISPONIVEL && !contaTeste && styles.heroBtnLocked]}
+                  style={styles.heroBtn}
                 >
                   <Svg width={13} height={14} viewBox="0 0 13 14">
                     <Path d="M1 1.6v10.8c0 .8.9 1.3 1.6.9l9-5.4c.6-.4.6-1.3 0-1.7l-9-5.4C1.9.4 1 .8 1 1.6z" fill="#fff" />
                   </Svg>
                   <Text style={styles.heroBtnText}>{t('Iniciar skincare')}</Text>
                 </TouchableOpacity>
+                {noiteCedo ? (
+                  <Text style={styles.heroNota}>{t('Ideal à noite, mas você pode fazer agora.')}</Text>
+                ) : manhaCedo ? (
+                  <Text style={styles.heroNota}>{t('Lembrete às {{hora}}', { hora: fmtHora(amTime) })}</Text>
+                ) : null}
               </View>
             )}
 
@@ -2055,7 +2051,7 @@ const styles = StyleSheet.create({
   idealLink: { fontSize: 17, fontWeight: '500', letterSpacing: -0.3, color: PINK_TEXT },
   stepCardOpen: { shadowColor: '#783C48', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.1, shadowRadius: 9 },
   stepCardClosed: { shadowColor: '#783C48', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 1 },
-  heroBtnLocked: { backgroundColor: '#FFD3E5', shadowOpacity: 0 },
+  heroNota: { marginTop: 12, paddingHorizontal: 32, textAlign: 'center', fontSize: 14, lineHeight: 19, letterSpacing: -0.1, color: MUTED },
   tile: { width: 52, height: 52, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   stepName: { fontSize: 17, fontWeight: '600', lineHeight: 21, letterSpacing: -0.4, color: INK },
   // Dias da semana do passo (Fase 3) — "Ter · Qui · Sáb" / "Hoje não · …".

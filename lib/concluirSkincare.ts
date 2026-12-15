@@ -16,24 +16,14 @@ import { soltarPontos } from './pontosAnimacao';
 import { marcarCartaAberta } from './cartaDoDia';
 
 /**
- * Modo de teste, desligado para o lançamento (09/nov/2026): `true` deixa os botões
- * "Iniciar skincare" (home e aba Rotina) disponíveis a qualquer hora — sem a trava de horário;
- * na home o herói ignora as rotinas já feitas hoje — e o "Concluir skincare" funcionando a
- * qualquer hora, mesmo com a rotina do período já feita. Com `false`, valem a trava de horário
- * dos botões e a regra da rotina feita.
+ * Modo de teste, desligado para o lançamento (09/nov/2026). Constante do código: não é
+ * remota. Desde a 1.71 não há mais trava de horário; com `true`, sobra o efeito de deixar
+ * repetir a rotina do período já feita hoje (na home o herói ignora as rotinas feitas).
  */
 export const SKINCARE_SEMPRE_DISPONIVEL = false;
 
-/**
- * A rotina do período pode ser concluída agora? MESMA regra do `windowOpen` da aba Rotina
- * (`app/(app)/protocolo.tsx`): a manhã vai do horário dela até o horário da noite (dá
- * para fazer atrasada); a noite vai do horário dela até as 04:00 (a virada da
- * sessão-do-dia). Horários em minutos do dia. Mudou lá, muda aqui.
- */
-export function janelaDoSkincare(periodo: RoutinePeriod, agora: Date, amTime: number, pmTime: number): boolean {
-  const t = agora.getHours() * 60 + agora.getMinutes();
-  return periodo === 'am' ? t >= amTime && t < pmTime : t >= pmTime || t < 4 * 60;
-}
+// Horário ideal e período mostrado: funções puras em `lib/periodoSkincare.ts` (testadas).
+export { janelaDoSkincare, noiteAntesDoHorario, periodoDoMomento } from './periodoSkincare';
 
 export type ResultadoSkincare = { carta: CartaGanha | null; pontos: PontosGanhos | null } | null;
 
