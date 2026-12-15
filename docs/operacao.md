@@ -96,6 +96,14 @@ xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Releas
 
 `CoreDeviceError 1002` é inofensivo. `console.log` de Release aparece no Console do Mac (subsistema `com.facebook.react.log`).
 
+## Build 1.71 (1), enviada ao TestFlight em 15/dez/2026
+
+- **Enviada ao TestFlight em 15/dez/2026, 02:48 UTC** (archive do `newdesign3` em `8871159` + troca para 1.71 (1), que está no commit deste registro; Xcode 26.4), só para testadores internos, com OK do Felipe depois do teste no iPhone. **Não enviada para revisão da Apple.** A loja está na 1.69; a 1.70 (1) só foi ao TestFlight.
+- Entraram: "Iniciar skincare" sem trava de horário (`4adc7df`), "Pular por agora" na foto de partida e câmera com tempo máximo (`300e3f3`), conta paga sem scan nem rotina indo ao scan do rosto (`b3dff85`), renovar a sessão no 401 (`a7e632e`, `7675482`), além dos commits de docs do `newdesign3` desde a 1.70 (1). O Compartilhar estante (`feature/compartilhar-estante`) ficou de fora.
+- Mudança nativa: `pod install` antes do archive, porque o `Podfile.lock` ainda apontava para `modules/niks-instagram-stories` (saiu com o Compartilhar). `tsc`, 154 testes do `lib/` e i18n limpos.
+- No archive: 1.71 (1) no app e nas duas extensões, `NSPrivacyTracking` em `false`; no bundle, token do Mixpanel, chave da Adapty, chave do Paywallo e Supabase de produção, sem `PAYWALL_REAL` e sem o App ID da Meta (o botão do Instagram não existe sem o módulo); textos da Rotina sem trava, "Pular por agora" e a propriedade `periodo_mostrado` presentes.
+- Envio para revisão da Apple: só com OK do Felipe.
+
 ## Build 1.70 (1), enviada ao TestFlight em 14/dez/2026
 
 - **Enviada ao TestFlight em 14/dez/2026, 21:35 UTC** (archive do commit `846613a`, Xcode 26.4), só para testadores internos, com OK do Felipe. **Não enviada para revisão da Apple.** A 1.69 já está na loja, por isso a versão subiu para 1.70 (a Apple não aceita build nova de versão aprovada).
