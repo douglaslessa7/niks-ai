@@ -229,6 +229,19 @@ Sem o lembrete, nada se perde: o `PENDENTE` guarda os resumos até alguém ler.
 
 Não religar (terminam antes de 21:30 de Brasília de 10/dez/2026): o vigia do scan (`vigia-scan.sh`) e o da reserva da busca (`vigia-busca.sh`), ambos até 21:00 UTC. Os vigias do luna e da régua são de outras sessões, ficam em `~/Developer/niks-ai-backups/` e também terminam antes (luna 21:00 UTC; régua 11/dez 00:24 UTC).
 
+## Checagem da Adapty (15/dez/2026, só leitura)
+
+Feita às ~20 h UTC, sem mudar nada. Fontes: CLI da Adapty (`analytics chart`, `stores status`), ClickHouse do Superwall (app 40128, `integration = 'app_store_connect'`, `isSandbox = 0`), `apple_notificacoes`, `loja_eventos` e `assinaturas_loja`. Dias em UTC. Saídas da Adapty em `~/Developer/niks-ai-backups/2026-12-09_adapty/checagem-15dez/`.
+
+- **Versões com o SDK:** 1.68 (2) (`eeb039f`, em uso na loja desde 11/dez), 1.69 (`eb68a6c`, desde 12–13/dez) e 1.70 (`846613a`, desde 15/dez). Nas três: `observerMode`, `activateUi: false`, sem IP e sem IDFA, `iniciarAdapty` no layout raiz, `identificarAdapty` no identify do Mixpanel, `sairAdapty` no logout, `reportarCompraAdapty` no `transactionComplete`. Chave do `.env` = `public_live_`, mesmo hash da de `adapty.env`. Instalações contadas pela Adapty: 40 (10/dez), depois de 1.264 a 2.798 por dia.
+- **Notificações da Apple:** chegam à Adapty pelo repasse da `apple-notificacoes` (a URL no App Store Connect é a nossa). Última na Adapty às 19:36:15 UTC, a mesma registrada pela função. Repasse ao Superwall em 200 em 100% dos dias, de 09 a 15/dez. O RevenueCat não recebe as notificações da Apple (desde 19/nov); segue sabendo das compras pelo SDK dele, manda ao Superwall (integração `revenue_cat`) e ao `revenuecat-webhook`.
+- **Compras novas, por dia (Apple `SUBSCRIBED/INITIAL_BUY` · Superwall · Adapty):** 10/dez 168 · 168 · 167; 11/dez 99 · 99 · 99; 12/dez 129 · 129 · 129; 13/dez 181 · 181 · 181; 14/dez 147 · 146 · 147; 15/dez (parcial) 177 · 175 · 172. No dia 10, antes do SDK na loja, a Adapty já contava as compras: as notificações bastam, inclusive para quem está em versão sem o SDK.
+- **Receita bruta em USD, 10 a 15/dez:** Superwall US$ 18.931 (compras e renovações; R$ 108.707) com US$ 1.810 de reembolsos (89, igual à Apple). Adapty US$ 16.866 de receita bruta, que já desconta os reembolsos no dia da compra (US$ 1.729 de reembolsos de verdade e US$ 305 de troca de plano, que ela conta como reembolso). Somando os reembolsos de volta, cada dia fica a menos de 1% do Superwall (14/dez +0,9%, 15/dez parcial −1,3%). Adapty depois da comissão: US$ 14.336; depois de impostos: US$ 11.709. A Adapty só mostra USD.
+- **Assinaturas ativas:** Adapty 1.427 (MRR US$ 3.779) × nossa base 3.610 com acesso (1.782 renovando). A diferença é o histórico de antes de 10/dez, que ainda não foi importado.
+- **Erros:** nenhum erro com "adapty" em `erros_app`; o SDK não manda erro ao Mixpanel (falha fica em silêncio, por desenho); Sentry sem DSN. Sem compra em dobro (contagens iguais à Apple). Nenhuma conta de `contas-teste.txt` com compra de produção desde 10/dez; as compras de sandbox não entram nos números da Adapty.
+- **Não conferido:** o `customer_user_id` dos perfis na Adapty (o CLI não lê perfis) e o relatório de vendas da App Store Connect (falta o número de vendedor).
+- **Histórico:** nenhuma migração criada na Adapty; o arquivo de 09/dez (3.503 linhas) não foi enviado. Falta decidir entre o Cloud Export do RevenueCat e o arquivo.
+
 ## Quando o build falha
 
 | Sintoma | Causa e saída |
