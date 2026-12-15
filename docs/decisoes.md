@@ -131,6 +131,7 @@ Só a decisão que vale hoje, com a data e o motivo. Quando uma for revertida, t
 | 01/dez/2026 | Oficial é o `newdesign3` do GitHub, na pasta `~/Developer/niks-ai`; uma sessão gera builds por vez; worktrees são temporárias | Builds de bases diferentes |
 | 01/dez/2026 | Quem aprova textos e publicações é o Felipe | Decisão do dono |
 | 15/dez/2026 | Android volta como app NOVO, pacote `com.niksaiapp.app`, em conta de organização nova na Google Play; o app Android antigo (`br.com.niksai.app`) é abandonado. iOS não muda. Android igual ao iOS (telas, textos, paywalls e preços do Superwall); só muda o obrigatório do Android. 4 produtos no Android: mensal 59,90, anual 149,90, anual 129,90 e anual 99,90 (o mensal 39,90 do downsell fica só no iOS). Adapty só no iOS; RevenueCat não muda | Decisão do Felipe |
+| 15/dez/2026 | Android: textos próprios aprovados; convite entre plataformas por link único no site (ainda não feito); versão mínima separada aprovada como proposta (ainda não aplicada) | Decisão do Felipe |
 | 01/dez/2026 | Trava de contraindicação no banco; perfil incompleto conta como gestante | Caso de suporte de 30/nov |
 | 01/dez/2026 | Docs curtos por assunto no lugar do README único | O README tinha 1 MB e estava desatualizado |
 | 23/nov/2026 | Todo custo de IA em `ia_custos`, separado por parte | Saber onde se gasta |
