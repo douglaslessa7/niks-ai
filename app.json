@@ -177,6 +177,7 @@
           "faceIDPermission": false
         }
       ],
+      "./plugins/withBackupRulesNiks",
       "@sentry/react-native"
     ],
     "fonts": [
