@@ -283,9 +283,13 @@ Nenhum evento leva o texto da mensagem, da resposta nem as fotos — só tipo, c
 
 | Evento | Quando dispara | Propriedades | Arquivo |
 |---|---|---|---|
-| `tutorial_visto` | Tutorial começou (paradas com alvo na tela) | `qual`: `home` \| `produtos` \| `grupos` \| `rotina` \| `scan_app`, `paradas` | `components/coach/TutorialOverlay.tsx` (`qual`), `components/rotina/RotinaTutorial.tsx`, `app/(scan)/scan-prep-app.tsx` |
-| `tutorial_concluido` | Última parada (no dos grupos, o último trecho) / escolha na intro da Rotina / "Abrir câmera" do tutorial do scan | `qual`, `paradas`, `escolha?` (rotina: `escanear` \| `sem_produtos`) | idem |
-| `tutorial_pulado` | "Pular" / "Fazer isso depois" (rotina) / voltar no 1º passo do tutorial do scan | `qual`, `parada?`, `paradas`, `escolha?` | idem |
+| `tutorial_visto` | Tutorial começou (paradas com alvo na tela). `rotina` e `home_v2`: uma vez por pessoa (marca no aparelho, por conta). `tour_v2`: a cada parada mostrada do passeio do app | `qual`: `home` \| `home_v2` \| `tour_v2` \| `produtos` \| `grupos` \| `rotina` \| `scan_app`, `paradas`, `parada?`, `caminho?` (`home_v2`: `fazer`, paradas 1–2, ou `conhecer`, paradas 1–3; `tour_v2`: paradas 1–5, `caminho` do balão 1) | `components/coach/TutorialOverlay.tsx` (`qual`), `components/coach/TutorialHomeV2.tsx`, `components/rotina/RotinaTutorial.tsx`, `app/(scan)/scan-prep-app.tsx` |
+| `tutorial_concluido` | Última parada (no dos grupos, o último trecho) / escolha na intro da Rotina / "Abrir câmera" do tutorial do scan / `home_v2`: botão principal do balão (e "Outro horário" no balão 2 do `fazer`, e o toque no 1º passo no balão 2 do `conhecer`) / `tour_v2`: "Entendi" na 5ª parada | `qual`, `paradas`, `parada?`, `escolha?` (rotina: `escanear` \| `sem_produtos`), `periodo?` (`home_v2`), `caminho?`, `acao?` (`lembrete` \| `outro_horario` \| `proximo` \| `passo`), `permissao?` (no `lembrete`: `concedida` \| `negada` \| `ajustes`), `pedido?` (o pop-up do sistema apareceu agora) | idem |
+| `tutorial_pulado` | "Pular" / "Fazer isso depois" (rotina) / voltar no 1º passo do tutorial do scan / `home_v2`: "Fazer depois" (balão 1), "Agora não" (balão 2 do `fazer`, balão 3 do `conhecer`) / `tour_v2`: "Pular", com a `parada` em que saiu | `qual`, `parada?`, `paradas`, `escolha?`, `periodo?`, `caminho?` | idem |
+| `tutorial_interrompido` | O tutorial saiu da tela sem resposta (trocou de aba, a tela mudou de estado, fechou o app). Só `rotina`, `home_v2` e `tour_v2` | `qual`, `parada`, `paradas`, `caminho?` | `components/rotina/RotinaTutorial.tsx`, `components/coach/TutorialHomeV2.tsx` |
+| `por_que_rotina_visto` | Abriu "Por que essa rotina é sua" (dados carregados) | `origem`: `tutorial` (caminho `conhecer`) \| `primeira` (1ª visita à Rotina nos outros caminhos) \| `link`, `caminho`, `paginas` | `app/(app)/por-que-rotina.tsx` |
+| `por_que_rotina_concluido` | Tocou no botão da última página | `origem`, `caminho`, `paginas` | idem |
+| `por_que_rotina_fechado` | Saiu sem concluir (X ou a tela fechou) | `origem`, `caminho`, `pagina` (1…), `paginas` | idem |
 
 ### Grupos
 

@@ -25,6 +25,10 @@ import type { View } from 'react-native';
 // Nomes = `data-tut` dos designs (NiksHomeFlo / NiksProductsShelf).
 export type CoachTargetKey =
   | 'home-cnt' | 'home-cnt2' | 'home-rot' | 'home-week' | 'home-streak'
+  // Tutorial da Home v2 (1.72): o cartão da rotina de hoje inteiro (rótulo, minutos e botão).
+  | 'home-hero'
+  // Caminho "conhecer" do tutorial v2 (modo zero): o 1º passo e o "Iniciar skincare" da aba Rotina.
+  | 'rot-passo1' | 'rot-iniciar'
   | 'home-scan' | 'home-rowTitle' | 'home-row'
   | 'prod-shelf' | 'prod-recTitle' | 'prod-recRow' | 'prod-scanBtn'
   // Tour novo + dicas das missões (06/nov/2026): linha do nível, carta do dia, "Seu grupo" /

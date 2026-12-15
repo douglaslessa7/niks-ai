@@ -163,7 +163,7 @@ export default function Skincare() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const rm = useReducedMotion();
-  const params = useLocalSearchParams<{ periodo?: string; am?: string; pm?: string }>();
+  const params = useLocalSearchParams<{ periodo?: string; am?: string; pm?: string; auto?: string }>();
   const periodo: RoutinePeriod = params.periodo === 'pm' ? 'pm' : 'am';
   const amTime = minutos(params.am, DEFAULT_AM);
   const pmTime = minutos(params.pm, DEFAULT_PM);
@@ -176,12 +176,13 @@ export default function Skincare() {
   // Relógio (o aviso da noite antecipada some sozinho quando chega a hora) e se a rotina já foi feita hoje.
   const [agora, setAgora] = useState(() => new Date());
   const [feitaHoje, setFeitaHoje] = useState(false);
+  const [historicoPronto, setHistoricoPronto] = useState(false);
   const indo = useRef(false);
   useFocusEffect(useCallback(() => {
     setTabBarVisible(false);
     indo.current = false;
     setAgora(new Date());
-    getRoutineHistory().then((h) => setFeitaHoje(Boolean(h[dateKey(sessionDate())]?.[periodo])));
+    getRoutineHistory().then((h) => { setFeitaHoje(Boolean(h[dateKey(sessionDate())]?.[periodo])); setHistoricoPronto(true); });
     const id = setInterval(() => setAgora(new Date()), 30_000);
     return () => { clearInterval(id); setTabBarVisible(true); };
   }, [setTabBarVisible, periodo]));
@@ -237,6 +238,15 @@ export default function Skincare() {
       router.push('/skincare-sessao' as any);
     });
   };
+
+  // `auto=1` (balão 1 do tutorial da Home v2, 1.72): começa a sessão sozinha assim que a lista
+  // e o histórico chegam, uma vez por abertura da tela. Sem passos (ou já feita), fica na lista.
+  const autoFeito = useRef(params.auto !== '1');
+  useEffect(() => {
+    if (autoFeito.current || !historicoPronto || passos == null) return;
+    autoFeito.current = true;
+    if (pode) iniciar();
+  }); // eslint-disable-line react-hooks/exhaustive-deps
 
   const titulo = periodo === 'am' ? t('Skincare matinal') : t('Skincare noturno');
   return (

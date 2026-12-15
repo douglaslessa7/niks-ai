@@ -61,6 +61,18 @@ export async function marcarProdutosTutorialVisto(): Promise<void> {
   }
 }
 
+/**
+ * Só `__DEV__` (Perfil → "Primeira entrada (tutorial v2)"): arma o tutorial de novo nesta conta
+ * como se fosse a primeira vez, SEM ler nem gravar o banco. Marca a conta como já consultada (não
+ * lê a coluna) e como já gravada (o fim do tutorial não escreve nada). Vale até fechar o app.
+ */
+export function reiniciarProdutosTutorialDev(userId: string): void {
+  if (!__DEV__) return;
+  checked.add(userId);
+  gravouVisto = userId;
+  setPending(true);
+}
+
 export function useProdutosTutorialPending(): boolean {
   const [v, setV] = useState(pending);
   useEffect(() => {

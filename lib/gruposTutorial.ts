@@ -288,6 +288,7 @@ async function marcar(uid: string, campos: Record<string, string | null>) {
       grupoVisto: 'grupos_tutorial_grupo_visto_em' in campos ? campos.grupos_tutorial_grupo_visto_em != null : antes.grupoVisto,
     });
   }
+  if (__DEV__ && ensaioDev === uid) return; // ensaio de dev: só a memória, nada no banco
   try {
     const { error } = await supabase.from('users').update(campos).eq('id', uid);
     if (error) throw error;
@@ -349,6 +350,23 @@ export function saiuDaTelaDoTutorialGrupos(rotaAtual: string) {
   if (!p) { definirEtapa(null); return; }
   if (blocos(p)[p.bloco + 1]?.rota === rotaAtual) { void avancarTutorialGrupos(); return; }
   void concluir(p);
+}
+
+/** Só `__DEV__`: conta em ensaio (o "já viu" fica só na memória, sem ler nem gravar o banco). */
+let ensaioDev: string | null = null;
+
+/**
+ * Só `__DEV__` (Perfil → "Primeira entrada (tutorial v2)"): o tutorial dos Grupos volta a valer
+ * para esta conta como se ela nunca o tivesse visto, SEM ler nem gravar o banco. As colunas ficam
+ * em memória como "não viu" e o fim do tutorial só atualiza essa memória. Vale até fechar o app.
+ */
+export async function reiniciarTutorialGruposDev(uid: string): Promise<void> {
+  if (!__DEV__) return;
+  ensaioDev = uid;
+  progresso = null;
+  definirEtapa(null);
+  colunas.set(uid, { visto: false, grupoVisto: false });
+  await apagar(uid);
 }
 
 /** Só para o atalho de desenvolvimento do Perfil. */

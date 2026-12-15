@@ -1,3 +1,4 @@
+import { emEnsaioDev, publicarHomeLivre, publicarInfoHome, useTutorialHomeV2, type ModoRotina } from '../../../lib/tutorialHomeV2';
 import { useAbaVista } from '../../../lib/mixpanel/useScreenTracking';
 import { marcarOrigem } from '../../../lib/mixpanel/origem';
 import { erroDaAba } from '../../../components/ErroAba';
@@ -102,6 +103,8 @@ type HomeData = {
   homeTutorialSeenAt: string | null;
   /** created_at do último scan de rosto — conta os 7 dias até o próximo. */
   lastScanAt: string | null;
+  /** `users.modo_rotina` — decide o caminho do tutorial v2. */
+  modoRotina?: ModoRotina | null;
 };
 
 // Scan de rosto de 7 em 7 dias: dias que faltam a partir do último scan, contados em
@@ -319,7 +322,7 @@ export default function Home() {
       // CONTA já viu o tutorial" (ver lib/homeTutorial.ts).
       supabase
         .from('users')
-        .select('nome, foto_home_url, home_tutorial_seen_at, rotina_manha_horario, rotina_noite_horario, rotina_intro_status')
+        .select('nome, foto_home_url, home_tutorial_seen_at, rotina_manha_horario, rotina_noite_horario, rotina_intro_status, modo_rotina')
         .eq('id', uid)
         .maybeSingle(),
       supabase
@@ -409,6 +412,7 @@ export default function Home() {
       products: { am: resolve(raw.am), pm: resolve(raw.pm) },
       homeTutorialSeenAt: (user?.home_tutorial_seen_at ?? null) as string | null,
       lastScanAt: (scan?.created_at ?? null) as string | null,
+      modoRotina: (['casa', 'misto', 'zero'].includes(user?.modo_rotina) ? user?.modo_rotina : null) as ModoRotina | null,
     };
   }, []);
 
@@ -442,7 +446,7 @@ export default function Home() {
   const homeTutorialSeenAt = cached?.homeTutorialSeenAt;
   const markHomeTutorialSeen = useAppStore((s) => s.markHomeTutorialSeen);
   useEffect(() => {
-    if (homeTutorialSeenAt) markHomeTutorialSeen();
+    if (homeTutorialSeenAt && !emEnsaioDev()) markHomeTutorialSeen();
     setCoachStageReady('home', !loading && homeTutorialSeenAt !== undefined);
     return () => setCoachStageReady('home', false);
   }, [loading, homeTutorialSeenAt, markHomeTutorialSeen]);
@@ -602,6 +606,29 @@ export default function Home() {
     return () => clearTimeout(t);
   }, [raraMissoes, cartaPendente, avisoResolvido, tutorialPendente, router]));
 
+  // Tutorial da Home v2 (lib/tutorialHomeV2.ts): o que os balões precisam saber da Home. O
+  // período é o do cartão (04:00–17:00 manhã); "feita" vem do histórico real (sem o modo livre).
+  const hoje = hist[dateKey(sessionDate(now))] ?? {};
+  const modoDev = useTutorialHomeV2((s) => s.modoDev);
+  useEffect(() => {
+    if (loading) { publicarInfoHome(null); return; }
+    publicarInfoHome({
+      periodo: hero.focus,
+      passos: hero.focus === 'am' ? d.amCount : d.pmCount,
+      amTime: d.amTime,
+      pmTime: d.pmTime,
+      feitaAm: !!hoje.am,
+      feitaPm: !!hoje.pm,
+      modo: (__DEV__ && modoDev) || (cached?.modoRotina ?? null),
+    });
+  }, [loading, hero.focus, d.amCount, d.pmCount, d.amTime, d.pmTime, hoje.am, hoje.pm, modoDev, cached?.modoRotina]);
+  // Home livre para o balão 2: nada por cima nem a caminho (aviso 79l, carta ou rara que
+  // abririam sozinhas).
+  const homeLivreAgora = !loading && avisoResolvido && !aviso
+    && !(cartaPendente && !cartaJaAberta(cartaPendente)) && !(raraMissoes && !cartaJaAberta(raraMissoes));
+  useEffect(() => { publicarHomeLivre(homeLivreAgora); }, [homeLivreAgora]);
+  useEffect(() => () => { publicarHomeLivre(false); publicarInfoHome(null); }, []);
+
   const go = (path: string) => {
     haptics.tap();
     const trava = convidada ? ROTAS_TRANCADAS[path] : undefined;
@@ -616,6 +643,7 @@ export default function Home() {
   const tutCnt = useCoachMark('home-cnt');
   const tutCnt2 = useCoachMark('home-cnt2');
   const tutRot = useCoachMark('home-rot', { enabled: !hero.done });
+  const tutHero = useCoachMark('home-hero');
   const tutWeek = useCoachMark('home-week');
   const tutStreak = useCoachMark('home-streak');
   const tutScan = useCoachMark('home-scan');
@@ -797,7 +825,7 @@ export default function Home() {
         </View>
 
         {/* ── Herói: "hora" / "feita" ───────────────────────────────────── */}
-        <View style={styles.hero}>
+        <View style={styles.hero} {...tutHero}>
           <Animated.View style={[styles.heroLayer, hora.style]} pointerEvents={hora.pointerEvents}>
             <Text style={styles.heroLabel} {...tutCnt}>{hero.done ? '' : hero.label}</Text>
             <Text style={styles.heroNum} {...tutCnt2}>{hero.done ? '' : hero.num}</Text>

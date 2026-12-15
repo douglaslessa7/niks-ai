@@ -2,7 +2,7 @@
 // Tutorial de primeira entrada — réplica do overlay dos designs NiksHomeTutorial
 // (58a–58d) e NiksProductsTutorial (59a–59d) do Claude Design (projeto "NIKS home
 // redesign — rotina skincare"). Os dois arquivos têm o MESMO overlay; só mudam as
-// paradas (ver `HomeCoachMarks.tsx` e `ProdutosCoachMarks.tsx`).
+// paradas (ver `ProdutosCoachMarks.tsx`; a Home usa o `BalaoAcao` desde a 1.72).
 //
 // A tela escurece (rgba(26,8,18,.74)), um ou dois elementos ficam recortados com
 // contorno rosa, e um balão branco com seta traz a frase, "N de 4" e "Toque para
@@ -44,12 +44,12 @@ export type TutStop = { t: string; a: TutSpec; b?: TutSpec; anchor?: 'b'; scroll
 
 const rolagem = (st?: TutStop) => (st?.scroll === 'mural' ? 'mural' : st?.scroll ? 'end' : 'top');
 
-type Box = { x: number; y: number; w: number; h: number; r: number };
+export type Box = { x: number; y: number; w: number; h: number; r: number };
 
-const SCRIM = 'rgba(26,8,18,0.74)';
+export const SCRIM = 'rgba(26,8,18,0.74)';
 const PINK = '#FF5EA8';
 const EASE = Easing.bezier(0.2, 0.8, 0.2, 1);
-const REASE = REasing.bezier(0.2, 0.8, 0.2, 1);
+export const REASE = REasing.bezier(0.2, 0.8, 0.2, 1);
 const HALO = 'rgba(255,94,168,0.22)';
 
 // ── SÓ ANDROID: medida real do próprio overlay ────────────────────────────────
@@ -93,12 +93,12 @@ export function boxOf(spec: TutSpec, targets: CoachTargets, W: number, off: Fram
 }
 
 /** Valores animados de uma caixa (x, y, w, h, r) — transição de .45 s do design. */
-function useBoxAnim() {
+export function useBoxAnim() {
   const x = useSharedValue(0), y = useSharedValue(0), w = useSharedValue(0), h = useSharedValue(0), r = useSharedValue(0);
   return useMemo(() => ({ x, y, w, h, r }), [x, y, w, h, r]);
 }
-type BoxAnim = ReturnType<typeof useBoxAnim>;
-function moveBox(v: BoxAnim, to: Box, instant: boolean) {
+export type BoxAnim = ReturnType<typeof useBoxAnim>;
+export function moveBox(v: BoxAnim, to: Box, instant: boolean) {
   const pairs: [SharedValue<number>, number][] = [[v.x, to.x], [v.y, to.y], [v.w, to.w], [v.h, to.h], [v.r, to.r]];
   pairs.forEach(([a, n]) => a.set(instant ? n : withTiming(n, { duration: 450, easing: REASE })));
 }
@@ -112,7 +112,7 @@ function useRRect(v: BoxAnim, d: number) {
 }
 
 /** Recorte (`clear`) + os dois traços do contorno: `border:2px #FF5EA8` + halo de 5 pt. */
-function Furo({ v, opacity }: { v: BoxAnim; opacity?: SharedValue<number> }) {
+export function Furo({ v, opacity }: { v: BoxAnim; opacity?: SharedValue<number> }) {
   const furo = useRRect(v, 0);
   const halo = useRRect(v, 2.5);
   const traco = useRRect(v, -1);

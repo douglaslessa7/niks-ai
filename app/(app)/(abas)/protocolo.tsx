@@ -1,3 +1,6 @@
+import { aoTocarPasso1, publicarRotinaLivre, useTutorialHomeV2 } from '../../../lib/tutorialHomeV2';
+import { useCoachMark } from '../../../lib/coachMarks';
+import { preCarregarPorQue } from '../../../lib/porQueRotina';
 import { useAbaVista } from '../../../lib/mixpanel/useScreenTracking';
 // ─────────────────────────────────────────────────────────────────────────────
 // Rotina de Skincare — réplica do design 41d do Claude Design (projeto "NIKS home
@@ -888,8 +891,11 @@ export default function Protocolo() {
   const introConhecido = introEscolhida !== null || introState !== 'loading';
   const avisoSemFotosVisivel = semFotos === true && introEscolhida === null && introDb != null && introDb.status === null
     && !editando && !guia && !montandoCasa;
+  // Quem passou pelo balão 1 do tutorial da Home v2 (1.72) já começou a rotina por lá: não vê
+  // este tutorial (a pergunta "Quer usar o que já tem em casa?" saiu do caminho dela).
+  const homeV2 = useTutorialHomeV2((s) => !!(userId && s.porConta[userId]?.b1));
   const tutorialVisivel = introEscolhida === null && introDb != null && introDb.status === null
-    && !editando && !guia && !montandoCasa && semFotos === false;
+    && !editando && !guia && !montandoCasa && semFotos === false && !homeV2;
   useEffect(() => {
     if (!avisoSemFotosVisivel || !userId) return;
     trackFora('aviso_sem_fotos_visto', {});
@@ -1287,6 +1293,45 @@ export default function Protocolo() {
 
   const rs = flow === 'guide' ? steps[Math.min(run, n - 1)] : null;
   const modalVisible = flow != null;
+
+  // Caminho "conhecer" do tutorial v2 (modo zero, lib/tutorialHomeV2.ts): alvos dos balões 2
+  // (1º passo) e 3 ("Iniciar skincare"), o toque no 1º passo vindo do balão e o sinal de que a
+  // aba está livre (lista pronta, nada por cima).
+  const tutPasso1 = useCoachMark('rot-passo1');
+  const tutIniciar = useCoachMark('rot-iniciar', { enabled: !finToday });
+  const tocarPasso1Ref = useRef<() => void>(() => {});
+  tocarPasso1Ref.current = () => {
+    const p = stepsAll[0];
+    if (!p) return;
+    if (p.hasProd && usandoMinha) { abrirFichaDoPasso(p.i); return; }
+    haptics.tap(); setOpenStep(p.i);
+  };
+  useEffect(() => aoTocarPasso1(() => tocarPasso1Ref.current()), []);
+  // "Por que essa rotina é sua" (1.72): abre sozinha na 1ª visita depois do balão 1 do tutorial v2
+  // (uma vez por pessoa); os balões 2 e 3 do caminho "conhecer" esperam ela fechar.
+  const contaV2 = useTutorialHomeV2((st) => (userId ? st.porConta[userId] : undefined));
+  const porQuePendente = !!contaV2?.b1 && !contaV2.porQueVisto;
+  const podeAbrirPorQue = focada && loadState === 'ready' && stepsAll.length > 0 && !editando && !guia
+    && !montandoCasa && !avisoSemFotosVisivel && !tutorialVisivel && !modalVisible && !passoModo && !folhaGrupo;
+  const abriuPorQue = useRef(false);
+  // Pré-carrega assim que a tela está pendente: ela abre já com os dados, animando de primeira.
+  useEffect(() => { if (porQuePendente && focada) void preCarregarPorQue().catch(() => {}); }, [porQuePendente, focada]);
+  useEffect(() => {
+    if (!porQuePendente || !podeAbrirPorQue || abriuPorQue.current) return;
+    abriuPorQue.current = true;
+    const id = setTimeout(() => {
+      router.push({ pathname: '/por-que-rotina', params: { origem: contaV2?.caminho === 'conhecer' ? 'tutorial' : 'primeira' } } as any);
+    }, 350);
+    return () => { clearTimeout(id); abriuPorQue.current = false; };
+  }, [porQuePendente, podeAbrirPorQue]); // eslint-disable-line react-hooks/exhaustive-deps
+  const abrirPorQue = () => {
+    haptics.tap();
+    void preCarregarPorQue().catch(() => {});
+    router.push({ pathname: '/por-que-rotina', params: { origem: 'link' } } as any);
+  };
+  const rotinaLivreAgora = podeAbrirPorQue && !porQuePendente;
+  useEffect(() => { publicarRotinaLivre(rotinaLivreAgora); }, [rotinaLivreAgora]);
+  useEffect(() => () => publicarRotinaLivre(false), []);
   const doneSub = photoUri ? t('Foto do dia salva') : (am ? t('Sem foto hoje') : t('Até amanhã de manhã'));
   // Linha da sequência na 45c. Qualquer rotina concluída já vale o dia, então hoje
   // sempre conta. Inclui a rotina recém-concluída mesmo antes de o histórico
@@ -1326,6 +1371,12 @@ export default function Protocolo() {
           </View>
           {/* O foguinho da sequência saiu da Rotina (12/nov/2026, pedido do produto). Na home ele
               fica — lá abre as conquistas. */}
+          {/* Link discreto para rever "Por que essa rotina é sua" (1.72). */}
+          {loadState === 'ready' && n > 0 && (
+            <TouchableOpacity onPress={abrirPorQue} hitSlop={10} activeOpacity={0.6} accessibilityRole="button">
+              <Text style={{ fontSize: 14, fontWeight: '600', letterSpacing: -0.2, color: PINK_TEXT }}>{t('Por que essa rotina?')}</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* ── Manhã / Noite ─────────────────────────────────────────────── */}
@@ -1359,6 +1410,7 @@ export default function Protocolo() {
             ) : (
               <View style={{ marginTop: 26, alignItems: 'center' }}>
                 {/* Nunca trava por horário (1.71); só some quando a rotina de hoje já foi feita. */}
+                <View {...tutIniciar}>
                 <TouchableOpacity
                   activeOpacity={0.85}
                   disabled={!canStart}
@@ -1371,6 +1423,7 @@ export default function Protocolo() {
                   </Svg>
                   <Text style={styles.heroBtnText}>{t('Iniciar skincare')}</Text>
                 </TouchableOpacity>
+                </View>
                 {noiteCedo ? (
                   <Text style={styles.heroNota}>{t('Ideal à noite, mas você pode fazer agora.')}</Text>
                 ) : manhaCedo ? (
@@ -1431,7 +1484,7 @@ export default function Protocolo() {
                       )}
                       <DottedLine color={done.includes(s.key) ? PINK : 'rgba(192,32,106,0.28)'} hidden={s.i === stepsAll.length - 1} />
                     </View>
-                    <View style={[styles.stepCard, open ? styles.stepCardOpen : styles.stepCardClosed, !s.hoje && { opacity: 0.5 }]}>
+                    <View style={[styles.stepCard, open ? styles.stepCardOpen : styles.stepCardClosed, !s.hoje && { opacity: 0.5 }]} {...(s.i === stepsAll[0]?.i ? tutPasso1 : {})}>
                       <TouchableOpacity
                         activeOpacity={0.85}
                         onPress={() => {

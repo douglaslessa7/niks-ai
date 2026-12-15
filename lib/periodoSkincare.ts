@@ -35,3 +35,18 @@ export function noiteAntesDoHorario(periodo: Periodo, agora: Date, pmTime: numbe
   const t = agora.getHours() * 60 + agora.getMinutes();
   return periodo === 'pm' && t >= VIRADA_MANHA_MIN && t < pmTime;
 }
+
+/**
+ * Próximo lembrete (balão 2 do tutorial da Home, `lib/tutorialHomeV2.ts`): o primeiro horário
+ * (manhã ou noite) depois de agora cujo período ainda não foi feito hoje; passou dos dois, a manhã de amanhã.
+ */
+export function proximoLembrete(info: { amTime: number; pmTime: number; feitaAm: boolean; feitaPm: boolean }, agora: Date): { periodo: Periodo; minutos: number } {
+  const t = agora.getHours() * 60 + agora.getMinutes();
+  const ordem: { periodo: Periodo; minutos: number; feita: boolean }[] = [
+    { periodo: 'am' as Periodo, minutos: info.amTime, feita: info.feitaAm },
+    { periodo: 'pm' as Periodo, minutos: info.pmTime, feita: info.feitaPm },
+  ].sort((a, b) => a.minutos - b.minutos);
+  const hoje = ordem.find((o) => o.minutos > t && !o.feita);
+  if (hoje) return { periodo: hoje.periodo, minutos: hoje.minutos };
+  return { periodo: 'am', minutos: info.amTime };
+}

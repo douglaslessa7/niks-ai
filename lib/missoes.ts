@@ -258,7 +258,7 @@ export function textoProgressoRotina(_e: EstadoMissoes | null | undefined): stri
  * (`users.rotina_intro_status = 'guiado'`, só se ela ainda não viu a intro).
  * Depois disso, os desafios seguem pelo card. Falha não trava nada.
  */
-export async function comecarDesafios(): Promise<void> {
+export async function comecarDesafios(opcoes: { ensaio?: boolean } = {}): Promise<void> {
   try {
     const uid = await getUserId();
     if (!uid) return;
@@ -266,10 +266,16 @@ export async function comecarDesafios(): Promise<void> {
       peekCache<EstadoMissoes>(chaveMissoes(uid))?.data ?? estadoMissoes(),
       temCasa === null ? conferirProdutoDeCasa() : Promise.resolve(),
     ]);
-    if (!e || e.guia_visto_em) return;
+    if (!e) return;
     // O primeiro da ordem (1.64): sem produto de casa, o skincare; senão, o scan.
     const primeiro = ordemDesafios(e)[0];
-    if (e[primeiro]) return;
+    // Ensaio de dev (Perfil → "Primeira entrada (tutorial v2)"): abre a dica mesmo com os
+    // desafios já vistos ou feitos, sem gravar nada no banco.
+    if (__DEV__ && opcoes.ensaio) {
+      iniciarGuia(primeiro === 'd4' ? { passo: 'd4-iniciar', guiado: true } : { passo: 'd1-aba', guiado: true });
+      return;
+    }
+    if (e.guia_visto_em || e[primeiro]) return;
     iniciarGuia(primeiro === 'd4' ? { passo: 'd4-iniciar', guiado: true } : { passo: 'd1-aba', guiado: true });
     void marcarGuiaVisto();
     const { error } = await supabase.from('users').update({ rotina_intro_status: 'guiado' }).eq('id', uid).is('rotina_intro_status', null);

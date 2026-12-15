@@ -509,3 +509,20 @@ export async function usarNoPasso(passoId: string, produto: ProdutoDoPasso): Pro
     catalogoId: produto.origem === 'catalogo' ? produto.id : produto.catalogoId ?? null,
   };
 }
+
+/**
+ * Tela "Por que essa rotina é sua" (1.72, `app/(app)/por-que-rotina.tsx`): os textos que a ficha
+ * já tem, separados em "para que serve" (o que o produto faz: `o_que_faz` do scan ou "por que é
+ * especial" do catálogo) e "por que escolhemos" (as linhas do "Por que" da ficha, sem repetir o
+ * primeiro). Nada é escrito aqui: sem dado, o campo fica vazio.
+ */
+export function textosDoProduto(b: BaseProdutos, passo: PassoRotina, produto: ProdutoDoPasso): { paraQueServe: string | null; porque: LinhaPorque[]; faixa: FaixaPreco | null } {
+  const id = identificar(b, produto);
+  const scan: any = id.scanId ? b.scans.find((x) => x.id === id.scanId)?.result ?? null : null;
+  const cat: any = id.catId ? b.prodPorId.get(id.catId) ?? null : null;
+  const serve = texto(scan?.o_que_faz) || texto(cat?.porque_e_especial) || null;
+  const porque = montarFicha(b, passo, produto).porque.filter((l) => l.texto !== serve);
+  // Faixa de preço: só produto do catálogo (direto ou pela estante), a de `produtos.faixa_preco`.
+  const faixa = id.catId ? b.faixas.get(id.catId) ?? null : null;
+  return { paraQueServe: serve, porque, faixa };
+}

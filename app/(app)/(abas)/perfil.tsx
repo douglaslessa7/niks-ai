@@ -1,3 +1,4 @@
+import { zerarContaDev, type ModoRotina } from '../../../lib/tutorialHomeV2';
 import { useAbaVista } from '../../../lib/mixpanel/useScreenTracking';
 // ─────────────────────────────────────────────────────────────────────────────
 // Perfil — na identidade da home nova (38e/51a, alarme 44a, progresso 43d):
@@ -17,7 +18,7 @@ import { useAbaVista } from '../../../lib/mixpanel/useScreenTracking';
 import Sensivel from '../../../components/Sensivel';
 import { erroDaAba } from '../../../components/ErroAba';
 import { useEhConvidada } from '../../../lib/acesso';
-import { useUserId } from '../../../lib/currentUser';
+import { getUserId, useUserId } from '../../../lib/currentUser';
 import { useEstadoCartas } from '../../../lib/cartasServidor';
 import { sessionDate } from '../../../lib/routineProgress';
 import { mesKey } from '../../../components/grupos/CalendarioCheckins';
@@ -55,7 +56,8 @@ import { useCachedQuery } from '../../../lib/cache';
 import { haptics } from '../../../lib/haptics';
 import { usePickProfilePhoto } from '../../../lib/profilePhoto';
 import { clearHomeTutorialSeenOnServer } from '../../../lib/homeTutorial';
-import { reverTutorialGrupos } from '../../../lib/gruposTutorial';
+import { reiniciarTutorialGruposDev, reverTutorialGrupos } from '../../../lib/gruposTutorial';
+import { reiniciarProdutosTutorialDev } from '../../../lib/produtosTutorial';
 import { t } from '../../../lib/i18n';
 import { registrarAceiteTermosTeste } from '../../../lib/aceiteTermos';
 import { pedirReembolsoDeTeste } from '../../../lib/reembolsoTeste';
@@ -432,6 +434,38 @@ export default function Perfil() {
                   await clearHomeTutorialSeenOnServer().catch(() => {});
                   replayHomeTutorial();
                   router.push('/home' as any); // mesma forma de trocar de aba que a navbar usa
+                }}
+              />
+              {/* Tutorial da Home v2 (1.72): a 1ª entrada na Home de novo, SEM escrever no banco
+                  (a Home ignora o "já viu" do servidor até fechar o app). Começa na Home: o
+                  pós-compra regravaria perfil, rotina e foto da conta. */}
+              <Row
+                icon={<Sparkles {...ICON} />}
+                label="Primeira entrada (tutorial v2)"
+                onPress={() => {
+                  haptics.tap();
+                  // Modo da rotina só para o ensaio (não grava em users.modo_rotina):
+                  // casa/misto = caminho "fazer", zero = caminho "conhecer".
+                  const ensaiar = async (modo: ModoRotina) => {
+                    const uidDev = userIdC ?? (await getUserId());
+                    if (uidDev) {
+                      zerarContaDev(uidDev, modo);
+                      // Todos os outros tutoriais também, só no aparelho e sem gravar no banco:
+                      // Produtos e Grupos ficam "não vistos" em memória até fechar o app; o do
+                      // Scan é um flag local do aparelho; a dica dos desafios já abre em ensaio.
+                      reiniciarProdutosTutorialDev(uidDev);
+                      await reiniciarTutorialGruposDev(uidDev);
+                      useAppStore.getState().setScanTutorialSeen(false);
+                    }
+                    replayHomeTutorial();
+                    router.push('/home' as any);
+                  };
+                  Alert.alert('Primeira entrada (tutorial v2)', 'Modo da rotina para o ensaio (só no aparelho):', [
+                    { text: 'Casa', onPress: () => { void ensaiar('casa'); } },
+                    { text: 'Misto', onPress: () => { void ensaiar('misto'); } },
+                    { text: 'Zero', onPress: () => { void ensaiar('zero'); } },
+                    { text: 'Cancelar', style: 'cancel' },
+                  ]);
                 }}
               />
               <Row
