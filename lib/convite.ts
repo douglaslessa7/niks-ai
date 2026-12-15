@@ -4,15 +4,20 @@
 // Canais da folha (80u) e do menu "Convidar amigas" (80b): WhatsApp, Instagram (folha
 // de compartilhar do sistema — o Instagram não aceita texto por link) e Copiar link.
 // ─────────────────────────────────────────────────────────────────────────────
-import { Linking, Share } from 'react-native';
+import { Linking, Platform, Share } from 'react-native';
 import { conviteDoGrupo } from './gruposServidor';
 import { trackFora } from './mixpanel/MixpanelProvider';
 import { t } from './i18n';
+import { LINK_GOOGLE_PLAY } from './linksLoja';
 
 export type Canal = 'whatsapp' | 'instagram' | 'copiar';
 const APP_STORE = 'https://apps.apple.com/app/id6760590018';
 
 export function mensagemConvite(nome: string, codigo: string) {
+  // Android: quem recebe pode ter iPhone, então vão os dois links (Google Play e App Store).
+  if (Platform.OS === 'android') {
+    return t('Entra no meu grupo "{{nome}}" no NIKS para a gente fazer skincare juntas! Baixe no Android: {{android}}\nNo iPhone: {{iphone}}\nSeu código: {{codigo}}', { nome, android: LINK_GOOGLE_PLAY, iphone: APP_STORE, codigo });
+  }
   return t('Entra no meu grupo "{{nome}}" no NIKS para a gente fazer skincare juntas! Baixe aqui: {{link}}\nSeu código: {{codigo}}', { nome, link: APP_STORE, codigo });
 }
 

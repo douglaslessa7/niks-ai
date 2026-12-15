@@ -232,6 +232,7 @@ O que é diferente no Android (tudo atrás de `Platform.OS === 'android'` ou em 
 
 - Grupo, Denunciar/Bloquear/Remover integrante: folha própria (`components/grupos/EscolherIntegrante.android.tsx`) no lugar da `ActionSheetIOS`.
 - Compartilhar a estante: a imagem vai pela folha do sistema (`expo-sharing`), sem o texto com o link; sem o botão do Instagram.
+- Links da loja (`lib/linksLoja.ts`): a tela "Atualize" abre o Google Play; o convite de grupo leva os dois links (Google Play e App Store), porque quem recebe pode ter iPhone. A imagem da estante diz "Baixe o NIKS no Google Play". Os links só funcionam depois que o app estiver publicado.
 - Textos que citam Apple, Apple ID, App Store ou iPhone têm versão Android em português e inglês ("Voltar para o Google", "Baixe o NIKS no Google Play", confirmação e assinatura "do Google Play", apagar conta com o caminho do Google Play, "Abrir configurações"). **Aguardam aprovação do Felipe.**
 
 ## Design
