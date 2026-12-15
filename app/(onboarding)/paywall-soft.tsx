@@ -401,6 +401,21 @@ export default function PaywallSoft() {
   const handlingCoupon = useRef(false);
   useSuperwallEvents({
     onCustomPaywallAction: async (name) => {
+      // Android: ação `apagarConta` (link nos paywalls do Android no Superwall, exigência do Google
+      // Play para quem tem conta e não assina). Mesma sequência do cupom: suprime a reapresentação,
+      // fecha e abre a tela. Voltando de lá, o paywall aparece de novo. No iPhone, ignorada.
+      if (name === 'apagarConta' && Platform.OS === 'android') {
+        if (handlingCoupon.current) return;
+        handlingCoupon.current = true;
+        try {
+          armSuppressReapresentar();
+          try { await Superwall.shared.dismiss(); } catch {}
+          router.push('/(onboarding)/apagar-conta' as any);
+        } finally {
+          handlingCoupon.current = false;
+        }
+        return;
+      }
       if (name !== 'showPromoRedeem' || handlingCoupon.current) return;
       handlingCoupon.current = true;
       try {

@@ -234,6 +234,7 @@ O que é diferente no Android (tudo atrás de `Platform.OS === 'android'` ou em 
 - Compartilhar a estante: a imagem vai pela folha do sistema (`expo-sharing`), sem o texto com o link; sem o botão do Instagram.
 - Links da loja (`lib/linksLoja.ts`): a tela "Atualize" abre o Google Play; o convite de grupo leva os dois links (Google Play e App Store), porque quem recebe pode ter iPhone. A imagem da estante diz "Baixe o NIKS no Google Play". Os links só funcionam depois que o app estiver publicado.
 - Paywall do onboarding (`paywall-soft`): o voltar do sistema não faz nada, como no iPhone, onde o onboarding não tem gesto de voltar. O voltar dentro do paywall do Superwall (tela nativa por cima) ainda precisa ser conferido na primeira build: deve contar como fechar (downsell e depois o paywall de novo).
+- Apagar conta sem assinatura (`app/(onboarding)/apagar-conta.tsx`, só no Android; no iPhone a rota volta para o início): com sessão, confirma e apaga pela mesma `delete-account` do Perfil; sem sessão, pede para entrar (Google ou e-mail) e depois confirma. Entradas: "Quero apagar minha conta" no login, "Apagar minha conta" na tela "sem grupo" e a ação `apagarConta` dos paywalls do Android (o link no Superwall ainda não existe).
 - Textos que citam Apple, Apple ID, App Store ou iPhone têm versão Android em português e inglês ("Voltar para o Google", "Baixe o NIKS no Google Play", confirmação e assinatura "do Google Play", apagar conta com o caminho do Google Play, "Abrir configurações"). **Aguardam aprovação do Felipe.**
 
 ## Design

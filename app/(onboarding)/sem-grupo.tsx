@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Platform, Pressable, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { OB, ObScreen, ObTitle, ObPillButton } from '../../components/onboarding/kit';
 import BotaoColarCodigo from '../../components/grupos/BotaoColarCodigo';
@@ -60,6 +60,12 @@ export default function SemGrupo() {
         <TouchableOpacity activeOpacity={0.6} onPress={() => { haptics.tap(); void signOut().then(() => router.replace('/' as any)); }} style={{ alignSelf: 'center', marginTop: 8, height: 44, justifyContent: 'center' }}>
           <Text style={{ fontSize: 15, color: OB.sub }}>{t('Sair da conta')}</Text>
         </TouchableOpacity>
+        {/* Android: apagar a conta sem assinatura (exigência do Google Play; `apagar-conta`). */}
+        {Platform.OS === 'android' && (
+          <TouchableOpacity activeOpacity={0.6} onPress={() => { haptics.tap(); router.push('/(onboarding)/apagar-conta' as any); }} style={{ alignSelf: 'center', height: 44, justifyContent: 'center' }}>
+            <Text style={{ fontSize: 15, color: OB.sub }}>{t('Apagar minha conta')}</Text>
+          </TouchableOpacity>
+        )}
       </Pressable>
     </ObScreen>
   );

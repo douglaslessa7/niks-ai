@@ -320,6 +320,12 @@ export default function Login() {
             </Text>
             {t('. Não toleramos conteúdo ofensivo nem abuso.')}
           </Text>
+          {/* Android: apagar a conta sem assinatura (exigência do Google Play; `apagar-conta`). */}
+          {Platform.OS === 'android' && (
+            <TouchableOpacity activeOpacity={0.6} onPress={() => { haptics.tap(); router.push('/(onboarding)/apagar-conta' as any); }} style={{ alignSelf: 'center', marginTop: 8, height: 44, justifyContent: 'center' }}>
+              <Text style={{ fontSize: 13, color: OB.sub, textDecorationLine: 'underline' }}>{t('Quero apagar minha conta')}</Text>
+            </TouchableOpacity>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </ObScreen>
