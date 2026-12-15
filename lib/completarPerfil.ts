@@ -19,6 +19,7 @@ import { supabase } from './supabase';
 import { useAppStore } from '../store/onboarding';
 import { gravarRespostasDoAparelho } from './respostasDoAparelho';
 import { type PerguntaCompletar, camposDasRespostas, perguntasQueFaltam, precisaCompletarPerfil } from './perfilSeguranca';
+import { contaSemScanNemRotina } from './regraContaVazia';
 
 const COLUNAS = 'pregnancy_status, concerns, tipo_pele, idade, birthday, allergy_type, isotretinoina';
 
@@ -61,5 +62,26 @@ export function limparRespostasPerguntadas(perguntas: PerguntaCompletar[]): void
     if (p === 'queixas') set('concerns', []);
     if (p === 'alergia') { set('allergy_type', null); set('allergy_description', null); }
     if (p === 'isotretinoina') set('isotretinoina', null);
+  }
+}
+
+/** Depois de completar (1.71): a conta não tem scan do rosto nem rotina nenhuma? Falha de
+ *  leitura → false (segue para a Home, como antes). Regra em `lib/regraContaVazia.ts`. */
+export async function contaPagaVazia(uid: string): Promise<boolean> {
+  try {
+    const [scans, urow, protos] = await Promise.all([
+      supabase.from('skin_scans').select('id', { count: 'exact', head: true }).eq('user_id', uid),
+      supabase.from('users').select('minha_rotina_criada_em').eq('id', uid).maybeSingle(),
+      supabase.from('protocolos').select('id', { count: 'exact', head: true }).eq('user_id', uid),
+    ]);
+    if (scans.error || urow.error || protos.error) return false;
+    return contaSemScanNemRotina({
+      scans: scans.count ?? null,
+      protocolos: protos.count ?? null,
+      minhaRotinaCriadaEm: urow.data?.minha_rotina_criada_em ?? null,
+    });
+  } catch (e) {
+    console.warn('[completarPerfil] leitura da conta vazia falhou; segue para a Home:', e);
+    return false;
   }
 }

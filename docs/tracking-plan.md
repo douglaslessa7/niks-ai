@@ -99,6 +99,7 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 | `proposta_rotina_usada` / `proposta_rotina_mantida` | "Usar a nova rotina" / "Manter a atual" | `entram`, `saem` | `lib/propostaRotina.ts` |
 | `proposta_rotina_descartada` | Proposta descartada sem ela escolher | `motivo` (`vencida`, `rotina_mais_nova`, `outra_conta`) | `lib/propostaRotina.ts` |
 | `completar_perfil_concluido` / `completar_perfil_erro` | Perfil gravado e conferido / gravação falhou | `perguntas`, `lista` / `erro` | `app/(completar)/completar-salvando.tsx` |
+| `completar_perfil_sem_scan` | 1.71: depois de completar, a conta não tinha scan do rosto nem rotina; vai ao scan do rosto (`scan_started` com `origem: 'completar_perfil_sem_scan'`) | — | `app/(completar)/completar-salvando.tsx` |
 | `onboarding_refeito_concluido` | Fim das boas-vindas já logada | — | `lib/onboardingObrigatorio.ts` |
 | `rotina_tentou_de_novo` / `rotina_seguiu_para_o_app` | Tela de espera da rotina | `tentativa`, `motivo(s)`, `tentativas` | `app/(onboarding)/loading-rotina.tsx` |
 | `compra_sem_scan` | O scan da compra se perdeu antes do cadastro e a conta não tem scan: ela é levada ao scan do rosto | — | `lib/concluirCompra.ts` |
