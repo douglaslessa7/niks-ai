@@ -20,7 +20,8 @@
       "distribution": "internal",
       "environment": "production",
       "android": { "buildType": "apk" },
-      "autoIncrement": false
+      "autoIncrement": false,
+      "env": { "SENTRY_DISABLE_AUTO_UPLOAD": "true" }
     }
   },
   "submit": {
