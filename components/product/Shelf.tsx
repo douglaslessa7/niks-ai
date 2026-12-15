@@ -9,7 +9,6 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { captureRef } from 'react-native-view-shot';
-import * as Sharing from 'expo-sharing';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { setShelfPos, STATUS_COLECAO, type ColecaoItem, type ColecaoStatus, type ShelfPos } from '../../lib/colecao';
 import type { RetanguloOrigem } from './ProdutoEstanteOverlay';
@@ -278,7 +277,9 @@ function DropMark({ m }: { m: Marca }) {
   return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: 100, height: 10, borderRadius: 999, backgroundColor: 'rgba(255,94,168,0.28)', transformOrigin: '0% 50%' }, style]} />;
 }
 
-export type ShelfHandle = { share: () => Promise<void> };
+/** `capturar`: foto só da estante, sobre o rosa do fundo (PNG temporário). Usada pela tela de
+ *  compartilhar (`CompartilharEstante`, 1.72), que monta a imagem final em volta dela. */
+export type ShelfHandle = { capturar: () => Promise<{ uri: string; width: number; height: number } | null> };
 
 type Props = {
   items: ColecaoItem[];
@@ -433,11 +434,10 @@ const ShelfBase = forwardRef<ShelfHandle, Props>(function Shelf({ items, loaded,
     if (editing) { haptics.warning(); onRemove(c); } else { haptics.tap(); onPick(c, origem); }
   }, [itemById, editing, onPick, onRemove]);
 
-  // Compartilhar: foto só da estante, sobre o rosa do fundo.
+  // Foto só da estante, sobre o rosa do fundo (sem o convite nem o modo Editar).
   useImperativeHandle(ref, () => ({
-    share: async () => {
-      if (!stageRef.current) return;
-      haptics.tap();
+    capturar: async () => {
+      if (!stageRef.current) return null;
       setCapturing(true);
       try {
         await new Promise((r) => setTimeout(r, 60)); // deixa o frame sem o convite renderizar
@@ -447,13 +447,10 @@ const ShelfBase = forwardRef<ShelfHandle, Props>(function Shelf({ items, loaded,
         const cropped = await ImageManipulator.manipulateAsync(uri, [{
           crop: { originX: 0, originY: 0, width: info.width, height: Math.min(info.height, Math.round((boxH + 26) * px)) },
         }], { format: ImageManipulator.SaveFormat.PNG });
-        setCapturing(false);
-        if (await Sharing.isAvailableAsync()) {
-          await Sharing.shareAsync(cropped.uri, { mimeType: 'image/png', dialogTitle: t('Minha estante'), UTI: 'public.png' });
-        }
+        return { uri: cropped.uri, width: cropped.width, height: cropped.height };
       } catch (e) {
-        console.warn('[estante] falha ao compartilhar', e);
-        haptics.error();
+        console.warn('[estante] falha ao capturar', e);
+        return null;
       } finally {
         setCapturing(false);
       }

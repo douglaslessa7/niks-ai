@@ -26,7 +26,7 @@ import type { View } from 'react-native';
 export type CoachTargetKey =
   | 'home-cnt' | 'home-cnt2' | 'home-rot' | 'home-week' | 'home-streak'
   | 'home-scan' | 'home-rowTitle' | 'home-row'
-  | 'prod-shelf' | 'prod-edit' | 'prod-recTitle' | 'prod-recRow' | 'prod-scanBtn'
+  | 'prod-shelf' | 'prod-recTitle' | 'prod-recRow' | 'prod-scanBtn'
   // Tour novo + dicas das missões (06/nov/2026): linha do nível, carta do dia, "Seu grupo" /
   // "Criar grupo" da home, os 3 itens da barra, o 1º passo vazio da Rotina, "Concluir
   // skincare".

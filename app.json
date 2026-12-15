@@ -27,7 +27,8 @@
         "NSUserTrackingUsageDescription": "Usamos isso para mostrar anúncios mais relevantes e medir a eficácia das campanhas.",
         "ITSAppUsesNonExemptEncryption": false,
         "LSApplicationQueriesSchemes": [
-          "whatsapp"
+          "whatsapp",
+          "instagram-stories"
         ]
       },
       "privacyManifests": {
