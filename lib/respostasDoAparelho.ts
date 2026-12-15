@@ -22,6 +22,7 @@ import { useAppStore } from '../store/onboarding';
 import { trackFora } from './mixpanel/MixpanelProvider';
 import { ORDEM_COMPLETAR, camposDasRespostas, decidirUsoDasRespostas, respostaVazia, semRespostasVazias, type MotivoRespostas } from './perfilSeguranca';
 import { lerCompraPendente } from './compraPendente';
+import { gravarCamposDoPerfil } from './gravarPerfil';
 
 /**
  * Grava as respostas do aparelho na conta, se a regra deixar. Nunca lança: falha vira 'erro'
@@ -41,8 +42,8 @@ export async function gravarRespostasDoAparelho(
     // são dela. Caso da compra retomada em segundo plano — a Home abre antes de a conclusão gravar
     // o perfil, e sem isto o portão perguntaria de novo o que ela já respondeu.
     if (daCompra && respostaVazia(data?.pregnancy_status)) {
-      const { error: e2 } = await supabase.from('users').upsert({ id: user.id, ...semRespostasVazias(camposDasRespostas(reg!.onboarding, ORDEM_COMPLETAR)) });
-      if (e2) throw e2;
+      // `update`, não `upsert`: o upsert sem e-mail esbarra no NOT NULL (ver lib/gravarPerfil.ts).
+      await gravarCamposDoPerfil(supabase as any, user.id, semRespostasVazias(camposDasRespostas(reg!.onboarding, ORDEM_COMPLETAR)));
       trackFora('respostas_aparelho_conta', { resultado: 'gravar_compra' });
       return 'gravar';
     }

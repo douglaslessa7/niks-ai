@@ -64,6 +64,10 @@ const SCREEN_NAMES: Record<string, string> = {
   '/pc-sequencia': 'Pós-compra 110 · Sequência',
   '/pc-tudo-pronto': 'Pós-compra 111 · Tudo pronto',
   '/pc-exclusivos': 'Pós-compra 112 · Exclusivos',
+  // Completar perfil (portão da assinante sem gravidez; nomes desde a 1.71 (2)). A pergunta vai no `q`.
+  '/completar-perfil': 'Completar perfil · Início',
+  '/completar-pergunta': 'Completar perfil · Pergunta',
+  '/completar-salvando': 'Completar perfil · Salvando',
 
   // Onboarding — telas fora do caminho (arquivos no repo)
   '/ola': 'Olá',

@@ -10,8 +10,9 @@
 // Leitura que falha → segue para a Home (nunca prende quem está sem internet; a trava do banco
 // continua tratando o perfil incompleto como gestante). Na próxima abertura, confere de novo.
 //
-// Gravação: só as colunas perguntadas, por `upsert` no `id` (nunca o `saveToSupabase`, que leva o
-// resto do onboarding junto). Depois relê: se a conta continuar sem gravidez, é erro (sem isso, a
+// Gravação: só as colunas perguntadas, por `update` no `id` (`gravarCamposDoPerfil`; o `upsert` da
+// 1.70 esbarrava no NOT NULL do e-mail e nunca gravou) — nunca o `saveToSupabase`, que leva o
+// resto do onboarding junto. Depois relê: se a conta continuar sem gravidez, é erro (sem isso, a
 // Home mandaria de volta para cá sem fim).
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -20,6 +21,7 @@ import { useAppStore } from '../store/onboarding';
 import { gravarRespostasDoAparelho } from './respostasDoAparelho';
 import { type PerguntaCompletar, camposDasRespostas, perguntasQueFaltam, precisaCompletarPerfil } from './perfilSeguranca';
 import { contaSemScanNemRotina } from './regraContaVazia';
+import { gravarCamposDoPerfil } from './gravarPerfil';
 
 const COLUNAS = 'pregnancy_status, concerns, tipo_pele, idade, birthday, allergy_type, isotretinoina';
 
@@ -43,8 +45,7 @@ export async function conferirPerfilDaAssinante(
 export async function salvarPerfilCompletado(uid: string, perguntas: PerguntaCompletar[]): Promise<void> {
   const campos = camposDasRespostas(useAppStore.getState().onboarding, perguntas);
   if (!campos.pregnancy_status) throw new Error('sem resposta de gravidez');
-  const { error } = await supabase.from('users').upsert({ id: uid, ...campos });
-  if (error) throw error;
+  await gravarCamposDoPerfil(supabase as any, uid, campos);
   const { data, error: erroLeitura } = await supabase.from('users').select(COLUNAS).eq('id', uid).maybeSingle();
   if (erroLeitura) throw erroLeitura;
   if (precisaCompletarPerfil(data)) throw new Error('perfil continua sem gravidez depois de gravar');

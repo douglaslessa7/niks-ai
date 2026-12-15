@@ -247,7 +247,7 @@ supabase db query --linked -f supabase/migrations/<arquivo>.sql
 supabase migration repair --status applied <timestamp>
 ```
 
-1. Teste antes em PGlite: `cd supabase/tests/pglite && npm install && node produtos_casa_ex_convidada.mjs`. A da trava: ver o cabeçalho de `supabase/tests/rotina_trava_test.mjs`. Aplique 2 vezes para provar que é idempotente.
+1. Teste antes em PGlite: `cd supabase/tests/pglite && npm install && node produtos_casa_ex_convidada.mjs`. Gravação do "Completar perfil" contra o Postgres: `deno test --no-lock --no-config --no-check -A supabase/tests/completar_perfil_test.ts`. A da trava: ver o cabeçalho de `supabase/tests/rotina_trava_test.mjs`. Aplique 2 vezes para provar que é idempotente.
 2. Backup das definições e arquivo de volta em `~/Developer/niks-ai-backups/<data>_<tema>/`.
 3. DDL que pode falhar vai em `begin … commit`.
 
