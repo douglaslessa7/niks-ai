@@ -3,6 +3,7 @@
 Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
 - **Compartilhar a estante (1.72): App ID da Meta no archive e link com rastreio.** O App ID da Meta (app publicado, com iOS `br.com.niksai.app` / `6760590018`) foi passado pelo Felipe em 14/dez e está no `.env` da pasta principal como `EXPO_PUBLIC_META_APP_ID`; o `.env` não vai para o git, então precisa continuar lá no archive da 1.72, senão o botão do Instagram some. Conferido no app de desenvolvimento do iPhone em 14/dez: módulo presente e Instagram aceitando o Stories. Sem link com rastreio: o texto usa o link simples da App Store; para medir, link de campanha da Apple (`pt` + `ct=estante`), com o provider token do App Store Connect. CONFIRMAR COM FELIPE.
+- **Faixa 3 do catálogo quase vazia (15/dez/2026):** só 1 dos 326 produtos está na faixa 3 (180 na 1, 145 na 2). As faixas vêm da marca (`marcas_faixa_preco`), então "Posso investir um pouco mais" (2) e "Dinheiro não importa" (3) têm o mesmo teto na prática; a 3 só muda a ordem (fórmula mais completa, ícones). Rever as faixas das marcas ou os cortes de preço? CONFIRMAR COM FELIPE.
 ## Antes de trabalhar no repo
 
 - **Atualize o `newdesign3` antes de começar** (`git pull --ff-only`; worktree nova a partir de `origin/newdesign3`). Os PRs #11 a #15 entraram em 09/dez/2026 (ordem #12, #11, #15, #14, #13): branch antigo daqueles PRs está atrás.

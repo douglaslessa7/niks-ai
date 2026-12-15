@@ -16,7 +16,7 @@ import { manterEstaveis, registroDaTroca, type PassoRecomendado } from './estabi
 import { montarPlano } from './plano.ts'
 import { ativoLegivelEn, PEDIDO_COPIES_EN, SEM_PRODUTO_EN, type Idioma } from './ingles.ts'
 import {
-  ativosDoScan, escolherProdutos, fortesDaRotina, listaDoCatalogo, notaSalva, passosVazios, tipoDoPasso,
+  ativosDoScan, avisoOrcamento, escolherProdutos, excessoDoOrcamento, fortesDaRotina, listaDoCatalogo, notaSalva, passosVazios, tipoDoPasso,
   type Escolha, type ItemCasa, type ProdutoCatalogo, type ResultadoProdutos, type TipoPasso, produtosQueNaoBatem, produtoBateComPasso,
 } from './produtos.ts'
 import { ehModoRotina, type ContextoCasa, type ResultadoCasa } from './casa.ts'
@@ -162,24 +162,32 @@ async function usaGravador(db: any, uid: string): Promise<boolean> {
  * Etapa 4: a decisão da estante no formato da escolha de sempre (`recomendacoes_produtos`,
  * cópias, estabilidade). `extras`: passos fora da rotina ideal (sem `passo_ideal`).
  */
-function escolhasDaEstante(d: ResultadoCasa, produtoDe: Map<string, string | null>, forteSemLista: string[]): ResultadoProdutos & { extras: Set<Escolha> } {
+function escolhasDaEstante(
+  d: ResultadoCasa, produtoDe: Map<string, string | null>, forteSemLista: string[],
+  orcamento: number | null = null, idioma: Idioma = 'pt',
+): ResultadoProdutos & { extras: Set<Escolha> } {
   const extras = new Set<Escolha>()
+  // Aviso de orçamento (dez/2026): o passo sem produto dela cujo produto do catálogo passa do
+  // orçamento (nenhum aprovado cabia). Antes, o caminho da estante nunca avisava.
+  const avisos: string[] = []
   const escolhas = d.passos.map((x) => {
     const c = x.casa
+    const fora = !c && !!x.principal && excessoDoOrcamento(x.principal, orcamento) > 0
+    if (fora) avisos.push(avisoOrcamento(x.passo.name, idioma))
     const e: Escolha = {
       passo: x.passo, periodo: x.periodo, ativo: x.ativo,
       casa: c && c.colecaoId ? {
         colecaoId: c.colecaoId, produtoId: produtoDe.get(c.colecaoId) ?? null, nome: c.nome, marca: c.marca, categoria: c.categoria,
         ativos: [...new Set([...c.papel, ...c.seguranca.filter((a) => ATIVOS[a].forte)])], alergenos: [], seguroGestante: null,
       } : null,
-      principal: c ? null : x.principal, alternativas: x.alternativas, foraDoOrcamento: false,
+      principal: c ? null : x.principal, alternativas: x.alternativas, foraDoOrcamento: fora,
     }
     if (x.extra) extras.add(e)
     return e
   })
   const casaFora = d.fora.filter((x) => x.ficha.colecaoId).map((x) => ({ colecaoId: x.ficha.colecaoId!, motivo: x.motivo.texto }))
   for (const id of forteSemLista) if (!casaFora.some((x) => x.colecaoId === id)) casaFora.push({ colecaoId: id, motivo: FORTE_SEM_LISTA.pt })
-  return { escolhas, casaFora, avisos: [], extras }
+  return { escolhas, casaFora, avisos: [...new Set(avisos)], extras }
 }
 
 // Rotina do motor novo tem "ativo" em todo passo.
@@ -343,7 +351,7 @@ export async function montarProdutosV2(db: any, uid: string | null, op: OpcoesRe
       for (const f of fichas) { const id = f.colecaoId ? produtoDe.get(f.colecaoId) : null; if (id) naoVolta.add(id) }
     }
     decisaoEstante = montarDaEstante(passos, fichas, catalogo, filtros, { ...ctxCasa, acneInflamada: acneInflamada(scan) })
-    const x = escolhasDaEstante(decisaoEstante, produtoDe, forteSemLista)
+    const x = escolhasDaEstante(decisaoEstante, produtoDe, forteSemLista, filtros.orcamento, op.idioma ?? 'pt')
     foraDaIdeal = x.extras
     r = x
     log('ESTANTE_DECISAO', {

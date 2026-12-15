@@ -94,6 +94,32 @@ export function notaSalva(produtoId: string, notas?: Map<string, { nota: number;
   return ordem < NOTA_MINIMA_RECOMENDAR ? { compatibilidade: r.nota, reserva: true } : { compatibilidade: r.nota }
 }
 
+/** Quantas faixas o produto passa do orçamento dela (0 = cabe; sem orçamento = 0). */
+export function excessoDoOrcamento(p: { faixa_preco?: number | null }, orcamento: number | null | undefined): number {
+  return orcamento == null ? 0 : Math.max(0, (p.faixa_preco ?? 1) - orcamento)
+}
+
+/**
+ * Orçamento (dez/2026, decisão do produto; preferência, nunca filtro): sobre a lista já pronta
+ * (com a régua: só nota ≥ 75, pela nota), o que cabe no orçamento dela vem primeiro; empate:
+ * a ordem de antes (nota, depois dores tratadas). Nenhum cabe: o que passa menos do orçamento.
+ * Cuidado: o preço não muda o TIPO de produto do passo — só concorrem os da mesma categoria do
+ * primeiro da lista (um creme de tratamento local não vira o "Sérum de Niacinamida" por ser
+ * mais barato). Sem orçamento: a lista como veio.
+ */
+export function peloOrcamento<T extends { categoria?: string | null; faixa_preco?: number | null }>(ordem: T[], orcamento: number | null | undefined): T[] {
+  if (orcamento == null || ordem.length < 2) return ordem
+  const cat = ordem[0].categoria ?? null
+  return ordem.map((p, i) => ({ p, i, c: (p.categoria ?? null) === cat ? 0 : 1, e: excessoDoOrcamento(p, orcamento) }))
+    .sort((a, b) => (a.c - b.c) || (a.e - b.e) || (a.i - b.i))
+    .map((x) => x.p)
+}
+
+/** Aviso quando nenhum produto aprovado para o passo cabe no orçamento dela. */
+export function avisoOrcamento(passo: string, idioma: Idioma = 'pt'): string {
+  return idioma === 'en' ? avisoOrcamentoEn(passo) : `Não achamos um produto para "${passo}" dentro do seu orçamento; escolhemos o mais em conta que serve para a sua pele.`
+}
+
 export type TipoPasso = 'limpeza' | 'tonico' | 'tratamento' | 'olhos' | 'hidratante' | 'protetor'
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -214,9 +240,9 @@ export function candidatos(passo: Passo, ativo: AtivoId | null, catalogo: Produt
   }
   // Passo básico (sem ativo pedido): produto sem ativo forte primeiro — o ativo forte já
   // está no passo de tratamento; repetir no sabonete/hidratante só soma irritação.
-  if (exige) return pelaRegua(ordem, f.notaRegua)
+  if (exige) return peloOrcamento(pelaRegua(ordem, f.notaRegua), f.orcamento)
   const semForte = ordem.filter((p) => !fortesDosCodigos(p.ativos_principais).length)
-  return pelaRegua([...semForte, ...ordem.filter((p) => !semForte.includes(p))], f.notaRegua)
+  return peloOrcamento(pelaRegua([...semForte, ...ordem.filter((p) => !semForte.includes(p))], f.notaRegua), f.orcamento)
 }
 
 function ordenar(pool: ProdutoCatalogo[], f: FiltrosPele, cats: string[]): ProdutoCatalogo[] {
@@ -354,8 +380,8 @@ export function escolherProdutos(
       principal = lista[0] ?? null
       if (principal && ehTrat) usadosTratamento.set(principal.id, chave)
       if (principal) usadosNoPeriodo.set(`${periodo}|${principal.id}`, chave)
-      fora = !!principal && f.orcamento != null && (principal.faixa_preco ?? 1) > f.orcamento
-      if (fora) avisos.push(idioma === 'en' ? avisoOrcamentoEn(passo.name) : `Não achamos um produto para "${passo.name}" dentro do seu orçamento; escolhemos o mais em conta que serve para a sua pele.`)
+      fora = !!principal && excessoDoOrcamento(principal, f.orcamento) > 0
+      if (fora) avisos.push(avisoOrcamento(passo.name, idioma))
     }
     const alternativas = lista.filter((p) => p.id !== principal?.id && p.id !== deCasa?.produtoId).slice(0, 2)
     const e: Escolha = { passo, periodo, ativo, casa: deCasa ?? null, principal, alternativas, foraDoOrcamento: fora }
