@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, ActivityIndicator, InteractionManager } from 'react-native';
+import { View, Text, ActivityIndicator, InteractionManager, BackHandler, Platform } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { usePlacement, useSuperwallEvents } from 'expo-superwall';
 import type { PaywallResult } from 'expo-superwall';
@@ -91,6 +91,16 @@ function propsDoPortao(r: ResultadoPortao) {
 
 export default function PaywallSoft() {
   const router = useRouter();
+  // Android: o voltar do sistema não faz nada nesta tela, como no iPhone (o onboarding não tem o
+  // gesto de voltar). Sem isso, o voltar tirava o paywall de cima e podia levar para fora dele.
+  // Só vale com a tela em foco. O paywall do Superwall abre por cima, numa tela nativa própria, e
+  // trata o próprio voltar; a ideia é que ele conte como fechar (o caminho do X: downsell e depois
+  // o paywall de novo). Conferir na primeira build do Android.
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub.remove();
+  }, []));
   const hasRegistered = useRef(false);
   const { track } = useMixpanel();
   const setSubscriptionVerified = useAppStore((s) => s.setSubscriptionVerified);
