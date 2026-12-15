@@ -131,13 +131,13 @@ Publicar uma dessas leva junto tudo o que o repo tem a mais nela. Confira o diff
 - A resposta das quatro funções leva `ia_modelo` e `ia_reserva`. O app manda os dois para o Mixpanel a partir da build que tiver esta mudança.
 - Leitura da tabela com erro = modelo novo desligado. Voltar tudo: `update ia_modelos_config set percentual = 0;` (vale em até 1 min).
 
-**Contas da Anthropic** (`anthropic_contas`): três, com limite de US$ 99 por ciclo cada (`limite_ciclo_usd`). Estado em 09/dez/2026:
+**Contas da Anthropic** (`anthropic_contas`): três, com limite de US$ 95 por ciclo cada (`limite_ciclo_usd`, desde 15/dez/2026; antes 99), pela estimativa do `ia_custos`. A estimativa não é a fatura: a conta 1 ficou sem crédito com US$ 97,94 estimados e a conta 2 com US$ 100,98, daí a folga. O ciclo começa à 00:00 de Brasília do dia de renovação; nesse momento a conta volta sozinha para a fila (o "sem crédito" só vale para o ciclo em que foi marcado). Estado em 15/dez/2026:
 
 | Conta | Segredo | Renova dia | Situação |
 |---|---|---|---|
-| 1 | `ANTHROPIC_API_KEY` | 17 | sem crédito desde 01/dez |
-| 2 | `ANTHROPIC_API_KEY_2` | 30 | sem crédito desde 01/dez |
-| 3 | `ANTHROPIC_API_KEY_3` | 24 | parada desde 06/dez: atingiu o limite do ciclo |
+| 1 | `ANTHROPIC_API_KEY` | 17 | sem crédito desde 01/dez; volta em 17/dez |
+| 2 | `ANTHROPIC_API_KEY_2` | 18 (até 15/dez estava 30; o dia 18 é o que bate com o consumo) | sem crédito desde 01/dez; volta em 18/dez |
+| 3 | `ANTHROPIC_API_KEY_3` | 24 | no limite do ciclo desde 06/dez; promoção acaba em 24/dez: o cron `desativar-conta3-promo` (24/dez 02:59 UTC, um minuto antes do ciclo novo) põe `ativa = false` e se apaga |
 
 **Desde 07/dez/2026 nenhuma conta atende.** Chat, análise de produto e SOS rodam 100% no `gpt-5.4-mini`. A identificação do scan ficou sem resposta de 07 a 09/dez (nenhum scan recebeu lista de ingredientes). Desde a v55 do `analisar-produto` (09/dez/2026 18:48 UTC) ela tem reserva: Haiku → `gpt-6-luna` (percentual da linha `analisar-produto-identificar` em `ia_modelos_config`) → `gpt-5.4-mini`. O luna e o mini dividem o tempo-limite da linha (8 s); com menos de 1 s sobrando, o mini não é chamado e o scan segue sem identificar. Cada tentativa grava em `ia_custos` com a função `analisar-produto-identificar`.
 

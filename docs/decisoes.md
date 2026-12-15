@@ -118,6 +118,7 @@ Só a decisão que vale hoje, com a data e o motivo. Quando uma for revertida, t
 
 | Data | Decisão | Motivo |
 |---|---|---|
+| 15/dez/2026 | Contas da Anthropic: limite de US$ 95 por ciclo em cada uma (antes 99), conta 2 renovando no dia 18 (antes 30) e conta 3 desligada em 24/dez, quando a promoção acaba | Decisão do Felipe, para o Sonnet só rodar com crédito gratuito. O limite usa a estimativa do `ia_custos`, que não é a fatura (a conta 2 esgotou com US$ 100,98 estimados); o dia 18 é o que explica o consumo da conta 2 |
 | 14/dez/2026 | O código no ar do `analisar-produto` (v69) e do `recomendar-produtos` (v55) entrou no repo por merge de 3 vias (base = a versão antes da régua, guardada nos backups), sem trocar o `_shared` inteiro pelo do ar | Cada função no ar leva um `_shared` diferente; copiar um apagaria código do repo ainda não publicado. Os arquivos da régua ficaram iguais byte a byte aos do ar |
 | 15/dez/2026 | 1.71 (2) só com o conserto do "Completar perfil" (`update` no lugar do `upsert`) e os nomes das telas no Mixpanel, gerada da tag `v1.71-build1` | Na 1.70 na loja ninguém conseguia concluir: o `upsert` sem e-mail esbarra no NOT NULL de `users.email`. O `newdesign3` já tem o Compartilhar da 1.72 |
 | 12/dez/2026 | 401 com usuária logada: renovar a sessão uma vez e repetir o pedido (opção A), em banco, funções, `fetch` manuais e chat. Entra na 1.71 (branch `renovar-sessao-401`, junto em 14/dez) | Decisão do Felipe. Caso de 12/dez: relógio do aparelho 2 h atrasado deixava tudo com 401 (ver em-aberto) |
