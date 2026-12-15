@@ -5,12 +5,17 @@ import { RespostaInvalida } from '../_shared/modelo-novo.ts'
 const cfg = (percentual: number, timeoutMs = 200) => ({ modelo: 'gpt-6-luna', percentual, timeoutMs })
 const ident = (marca: string, nome: string) => ({ marca, nome, tem_lista: false, ms: 1 })
 
-Deno.test('fora do percentual (0%): nenhuma chamada, sem identificação (como antes)', async () => {
-  const chamados: string[] = []
-  const r = await identificarReserva(cfg(0), 'u:1', async (m) => { chamados.push(m); return ident('A', 'B') })
-  assertEquals(r, null)
-  assertEquals(chamados, [])
-  assertEquals(await identificarReserva(null, 'u:1', async () => ident('A', 'B')), null)
+Deno.test('fora do percentual (0%) ou sem config: o mini direto (15/dez/2026; antes null)', async () => {
+  const chamados: { m: string; motivo: string | null }[] = []
+  const r = await identificarReserva(cfg(0), 'u:1', async (m, _s, motivo) => { chamados.push({ m, motivo }); return ident('A', 'B') })
+  assertEquals(r?.marca, 'A')
+  assertEquals(chamados, [{ m: 'gpt-5.4-mini', motivo: 'luna fora do percentual' }])
+  chamados.length = 0
+  const r2 = await identificarReserva(null, 'u:1', async (m, _s, motivo) => { chamados.push({ m, motivo }); return ident('C', 'D') })
+  assertEquals(r2?.nome, 'D')
+  assertEquals(chamados, [{ m: 'gpt-5.4-mini', motivo: 'sem config do luna' }])
+  // O mini também falhou → null (o scan segue sem lista).
+  assertEquals(await identificarReserva(null, 'u:1', async () => { throw new Error('fora do ar') }), null)
 })
 
 Deno.test('sorteada: o luna identifica e o mini não é chamado', async () => {

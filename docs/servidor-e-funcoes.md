@@ -10,7 +10,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 | Função | Versão | JWT | Repo × ar | O que faz |
 |---|---|---|---|---|
-| `analisar-produto` | 69 | não | difere | Analisa um produto escaneado |
+| `analisar-produto` | 72 (15/dez/2026) | não | difere | Analisa um produto escaneado |
 | `analise-rapida` | 16 | sim | igual | Análise leve antes da compra |
 | `analyze-food` | 44 | não | difere | Refeição (aposentada) |
 | `analyze-skin` | 64 | não | difere | Análise completa do onboarding, depois da compra |
@@ -30,10 +30,10 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `generate-protocol` | 74 (14/dez/2026) | sim | difere | Gera a rotina ideal |
 | `generate-skin-preview` | 31 | sim | igual | Preview de pele; o app atual não chama (builds antigas) |
 | `grupos` | 26 | não | igual | Tudo dos grupos, moderação e `convidada_status` |
-| `identificar-produto-casa` | 4 | sim | igual | Identifica produto de casa no pós-compra |
-| `montar-rotina-com-produtos` | 54 (15/dez/2026) | não | difere | Monta a rotina com os produtos dela |
+| `identificar-produto-casa` | 7 (15/dez/2026) | sim | igual | Identifica produto de casa no pós-compra |
+| `montar-rotina-com-produtos` | 55 (15/dez/2026) | não | difere | Monta a rotina com os produtos dela |
 | `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
-| `niks-chat` | 83 | não | difere | Chat |
+| `niks-chat` | 84 (15/dez/2026) | não | difere | Chat |
 | `recomendar-produtos` | 61 (15/dez/2026) | não | difere | Produtos por passo da rotina |
 | `recortar-catalogo` | 21 | não | igual | Recorta fotos do catálogo |
 | `recortar-produto` | 33 | não | difere | Recorta foto de produto sob demanda |
@@ -139,9 +139,35 @@ Publicar uma dessas leva junto tudo o que o repo tem a mais nela. Confira o diff
 | 2 | `ANTHROPIC_API_KEY_2` | 18 (até 15/dez estava 30; o dia 18 é o que bate com o consumo) | sem crédito desde 01/dez; volta em 18/dez |
 | 3 | `ANTHROPIC_API_KEY_3` | 24 | no limite do ciclo desde 06/dez; promoção acaba em 24/dez: o cron `desativar-conta3-promo` (24/dez 02:59 UTC, um minuto antes do ciclo novo) põe `ativa = false` e se apaga |
 
-**Desde 07/dez/2026 nenhuma conta atende.** Chat, análise de produto e SOS rodam 100% no `gpt-5.4-mini`. A identificação do scan ficou sem resposta de 07 a 09/dez (nenhum scan recebeu lista de ingredientes). Desde a v55 do `analisar-produto` (09/dez/2026 18:48 UTC) ela tem reserva: Haiku → `gpt-6-luna` (percentual da linha `analisar-produto-identificar` em `ia_modelos_config`) → `gpt-5.4-mini`. O luna e o mini dividem o tempo-limite da linha (8 s); com menos de 1 s sobrando, o mini não é chamado e o scan segue sem identificar. Cada tentativa grava em `ia_custos` com a função `analisar-produto-identificar`.
+**Desde 07/dez/2026 nenhuma conta atende.** Chat, análise de produto e SOS rodam 100% no `gpt-5.4-mini`. A identificação do scan ficou sem resposta de 07 a 09/dez (nenhum scan recebeu lista de ingredientes). Desde a v55 do `analisar-produto` (09/dez/2026 18:48 UTC) ela tem reserva: Haiku → `gpt-6-luna` (percentual da linha `analisar-produto-identificar` em `ia_modelos_config`) → `gpt-5.4-mini`. O luna e o mini dividem o tempo-limite da linha (8 s); com menos de 1 s sobrando, o mini não é chamado e o scan segue sem identificar. Desde a v72, quem fica fora do percentual do luna, ou sem a linha da config, vai direto para o mini (8 s). Cada tentativa grava em `ia_custos` com a função `analisar-produto-identificar`.
 
 **Busca da lista de ingredientes (09/dez/2026, `analisar-produto` v56 e `montar-rotina-com-produtos` v39).** Produto sem lista na tabela: Haiku com busca web; sem conta da Anthropic, reserva pela OpenAI (`analisar-produto/busca_reserva.ts`, Responses API com `web_search` e `max_tool_calls` 2): `gpt-6-luna` pelo percentual da linha `ingredientes-busca` (tempo-limite 30 s), depois `gpt-5.4-mini` (40 s). Mesmo texto da busca e mesma `conferirLista`; a linha gravada leva `conferencias.busca_modelo`. Tetos: 100 buscas por dia (todas as tentativas com IA) e `teto_reserva_usd_dia` (US$ 3) em `ingredientes_config`, conferido por `reserva_busca_liberada()` antes de cada busca. Busca que não chamou IA devolve a reserva (`liberar_busca`); linha em "buscando" parada há mais de 1 h volta para a fila. Custo medido: US$ 0,011 a 0,032 por busca (o `max_tool_calls` não impede uma 3ª busca interna). Cada tentativa grava em `ia_custos` com a função `ingredientes-busca`.
+
+**Qualquer falha da Anthropic vai para a OpenAI (15/dez/2026, OK do Felipe).** Publicadas uma de cada vez, cada uma = a versão do ar + só este diff (branch `fix/anthropic-falha-vai-openai`), com o `verify_jwt` de antes:
+
+| Função | Versão (UTC) | JWT |
+|---|---|---|
+| `identificar-produto-casa` | v7 (21:00) | sim |
+| `analisar-produto` | v72 (21:00) | não |
+| `montar-rotina-com-produtos` | v55 (21:08) | não |
+| `niks-chat` | v84 (21:20) | não |
+
+Conferido em cada uma: versão no ar igual à baixada antes, pacote baixado depois igual ao preparado, OPTIONS 200, POST sem login 401, e uso real logo depois (scans, identificação de produto de casa, um lote pronto e conversas do chat, todos pela reserva). Backup das versões anteriores, pacotes e diffs em `~/Developer/niks-ai-backups/2026-12-15_falha_anthropic/`. Volta: republicar a pasta `ar/` da função.
+
+Conta sem crédito, chave inválida (depois das outras contas), 429, 500/529, fora do ar, tempo esgotado e resposta vazia, cortada (`max_tokens`) ou ilegível passam a ir para a OpenAI em:
+- identificação do scan: Haiku → `gpt-6-luna` → `gpt-5.4-mini` (fora do percentual do luna, direto no mini);
+- leitura do rótulo (`transcreverRotulo`, scan e lote): Sonnet → `gpt-5.4-mini` (`analisar-produto/rotulo_reserva.ts`); antes não tinha reserva;
+- busca de ingredientes: Haiku → a reserva da busca (luna → mini); antes só "sem crédito" ia;
+- identificação da rotina e do produto de casa (`identificarParaRotina`): Haiku → `gpt-5.4-mini`; antes só "sem crédito" ia. Marca e nome vazios ("não consegui ler") continuam valendo como resposta;
+- chat: falha antes do texto já ia para o `gpt-5.4-mini`; falha ou corte no meio do texto agora faz o mini continuar do ponto em que parou, no mesmo balão (`notaContinuacao`, `roteador.ts`).
+
+Scan, SOS e conversa do SOS já mandavam qualquer falha para a OpenAI; não mudaram (testes em `_shared/falha_anthropic_roteadores_test.ts`).
+
+Registro: o tipo da falha sai de `_shared/anthropic-falha.ts` (`sem_credito`, `chave_invalida`, `limite_429`, `sobrecarga_529`, `erro_servidor`, `timeout`, `fora_do_ar`, `vazia`, `cortada`, `json_ilegivel`, `erro`) e vai no `fallback_motivo` da linha da OpenAI em `ia_custos`, no formato `<modelo da Anthropic>: <tipo>: <detalhe>` (ex.: `haiku: sobrecarga_529: …`, `sonnet: timeout: …`). Sem nenhuma conta, o motivo segue `sem_conta_anthropic: 1=…,2=…,3=…`. No chat interrompido, a linha do Sonnet leva `interrompida: <tipo> → gpt-5.4-mini` e a do mini `continuacao: <tipo>`. O mesmo texto sai no log (`console.warn`).
+
+Continua sem ir para a OpenAI: a busca de ingredientes depois dos tetos do dia (100 buscas e US$ 3); a recusa de segurança do Sonnet no chat depois que o texto começou. Se a OpenAI também falha, o scan segue sem lista e o chat mostra o aviso de instabilidade.
+
+Testes: `analisar-produto/falha_anthropic_test.ts` (32), `niks-chat/falha_anthropic_test.ts` (7) e `_shared/falha_anthropic_roteadores_test.ts` (24), cada tipo de falha simulado em cada função. Dentro dos pacotes publicados: 22, 7, 21 e 7 passam; erros de tipo iguais aos do ar.
 
 **Scan (v55), o que mais mudou.** Nota estável: mesmo produto (`produto_chave`, marca + nome) com o mesmo perfil (`perfil_hash`) nos últimos 90 dias devolve a análise guardada, sem IA (`cache_de` aponta o scan de origem; `novaAnalise: true` pede uma nova). O `resultado` gravado leva `tempo_ms` (da identificação até gravar) e `ident_modelo` (quem identificou; null = ninguém). A conferência usa o mesmo salicilato de filtro solar e a mesma regra de remédio de receita do lote (`_shared/motor/remedio.ts`): com gravidez (retinoide, peróxido, hidroquinona) ou isotretinoína (retinoide, peróxido), evitaria; sem contraindicação, nunca "pode usar" (ressalva `medicamento`).
 
@@ -150,7 +176,7 @@ Publicar uma dessas leva junto tudo o que o repo tem a mais nela. Confira o diff
 - verify_jwt desligado, como antes;
 - pacote baixado igual ao preparado.
 
-**Quem for mexer no `analisar-produto` parte da v71.**
+**Quem for mexer no `analisar-produto` parte da v72** (abaixo).
 
 O que muda:
 - Quando a identificação vem sem o FPS, a chave gravada em `product_scans.produto_chave` (e a que vai ao app) leva o FPS do nome completo da análise, `resultado.produto.nome` (`chaveComFps`).

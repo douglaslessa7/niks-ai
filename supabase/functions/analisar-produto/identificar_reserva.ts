@@ -11,10 +11,23 @@ const SOBRA_MINIMA_MS = 1_000
 
 export type ChamarIdentOpenAI = (modelo: string, signal: AbortSignal, motivo: string | null) => Promise<IdentificacaoLida>
 
-/** Haiku não respondeu: luna se sorteada (com o mini de reserva); fora do percentual → null. */
+// Sem a linha da config (ilegível ou desligada): o mini sozinho, com este tempo-limite.
+export const TEMPO_MINI_SEM_CONFIG_MS = 8_000
+
+/**
+ * Haiku não respondeu: luna se sorteada (com o mini de reserva). 15/dez/2026: fora do percentual
+ * ou sem config → o mini direto (antes: null, e o scan seguia sem identificar).
+ */
 export async function identificarReserva(cfg: ConfigModelo | null, chave: string, chamar: ChamarIdentOpenAI): Promise<IdentificacaoLida | null> {
   const novo = await sortear(cfg, chave)
-  if (!novo) return null
+  if (!novo) {
+    try {
+      return await chamar(MINI_IDENT, AbortSignal.timeout(cfg?.timeoutMs ?? TEMPO_MINI_SEM_CONFIG_MS), cfg ? 'luna fora do percentual' : 'sem config do luna')
+    } catch (e) {
+      console.error('ingredientes: identificar (mini direto)', (e as Error)?.message ?? e)
+      return null
+    }
+  }
   const fim = Date.now() + novo.timeoutMs
   try {
     const d = await comReserva<IdentificacaoLida>({
