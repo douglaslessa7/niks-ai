@@ -147,6 +147,74 @@ Tudo certo: `gravador = 'todas'`. Os eventos `rotina_substituida` de menos de 1 
   - chave por conta (novas, depois 10%, depois todas).
 - **7. Limpeza:** aposentar `criar_minha_rotina`, `montar_minha_rotina_v2`, as RPCs de lote, a escrita em `protocolos` e o cache de `recomendacoes_produtos`. Só depois da versão mínima que tira as builds antigas.
 
+## Fluxo guiado (10/dez/2026)
+
+Origem: pedidos de reembolso com a mesma queixa ("eu que praticamente monto minha rotina"). O motor da estante (etapa 4) já está no ar para todas (`gravador = 'todas'`). O que falta é a ordem do fluxo e as telas.
+
+Situação em 10/dez/2026 (últimos 30 dias, conferida no banco e no Mixpanel):
+
+- O lote do pós-compra leva 20 s na mediana, 29 s no p90 e 47 s no máximo. Os lotes da aba Rotina são raros: 49 em 30 dias.
+- No pós-compra, a mediana é de 7 fotos por lote.
+- Das que viram "Vamos ver o que você já tem", 63% abriram a câmera e 55% enviaram o lote. Cerca de 37% seguiram sem fotos.
+- A primeira Minha rotina é gravada pelo `recomendar-produtos` com a estante ainda vazia. O lote chega depois e troca a rotina.
+- Das contas novas pagas sem lote, 37% ficaram com todos os passos com produto do catálogo.
+- Nenhum lote virou proposta até agora. O `base_em` só chega com a build 1.68.
+
+Tamanho: **P** = até 1 dia, **M** = 2 a 3 dias, **G** = mais de 3 dias. Os textos novos dependem do OK do Felipe.
+
+### Onda 1: parar de mandar ela escolher
+
+| Item | Arquivos | Onde | Tamanho | Visual |
+|---|---|---|---|---|
+| Produto do catálogo no passo aparece como "tenho" e esconde a tag "Quero comprar" | `lib/minhaRotina.ts` (mapeamento do `produto_catalogo_id`, hoje `status: 'tenho'`), `TagStatusProduto`, card do passo em `app/(app)/(abas)/protocolo.tsx` | App | P | Sim (tag) |
+| Ordem do `EscolherProdutoSheet`: estante → escaneados → catálogo do passo → todos os recomendados | `components/rotina/EscolherProdutoSheet.tsx` (montagem dos dados e ordem das seções) | App | P | Sim |
+| Textos que mandam escolher: tutorial ("Falta só escolher os produtos de cada passo…"), "Escolher produto" do card e do guia, desafio d3 "Colocar os produtos na rotina" | `components/rotina/RotinaTutorial.tsx`, `app/(app)/(abas)/protocolo.tsx` (card e guia), `components/missoes/CardMissoes.tsx`, `components/coach/GuiaHost.tsx`, `lib/missoes.ts` | App | P (só texto); M se o d3 mudar de regra | Sim (texto). CONFIRMAR COM FELIPE os textos |
+| Quem enviou fotos nunca vê "falta escolher": sem o d3 de escolher e sem o chamado de "Escolher produto" (passo sem produto vira "sugestão" ou some) | `lib/missoes.ts`, `components/missoes/CardMissoes.tsx`, `app/(app)/(abas)/protocolo.tsx`; condição: `users.rotina_intro_status = 'escanear'` ou lote existente | App | P–M | Sim |
+
+### Onda 2: a primeira rotina sai pronta e explicada
+
+| Item | Arquivos | Onde | Tamanho | Visual |
+|---|---|---|---|---|
+| `pc-rotina-pronta` (e as frases do `pc-gerando`) sem prometer rotina pronta para quem fotografou: "vamos montar com os seus N produtos" | `app/(onboarding)/pc-rotina-pronta.tsx`, `app/(onboarding)/pc-gerando.tsx` | App | P | Sim (texto e lista) |
+| Primeira rotina = resultado do lote para quem mandou fotos. O `loading-rotina` espera o lote (até ~45 s, perto do máximo visto) e abre o `lote-resultado` em modo "primeira rotina". Estourou ou deu erro: vai à Home como hoje, e o `AvisoLote` e o push levam ao resultado. O cache de `recomendacoes_produtos` (feito com a estante vazia) é refeito depois do lote | `lib/concluirCompra.ts` e `lib/filaProdutosCasa.ts` (devolver o `lote_id`), `app/(onboarding)/loading-rotina.tsx`, `app/(scan)/lote-resultado.tsx`, `lib/rotinaLotes.ts` (`buscarLote`); servidor opcional: o lote apaga ou refaz a recomendação | Ambos | M | Sim |
+| Uma linha de "por que" por passo, por código, sem IA. Tratamento: "Entrou para {{dor}}" pelo `plano.ativos[].dores`. Básicos: frase fixa por tipo, ligada ao tipo de pele ou à barreira do scan. Fica gravada no passo | Novo `_shared/motor/porque.ts` (puro); `lote.ts` (`passosDaMinhaRotina`) e `recomendar.ts`; migration: coluna `minha_rotina_passos.porque` e repasse em `aplicar_rotina`, `aplicar_lote_rotina_v2`, `montar_minha_rotina_v2`, `regenerar_minha_rotina`; app: `lib/minhaRotina.ts`, card em `protocolo.tsx`, `lote-resultado.tsx` | Ambos | M (G com os básicos ligados ao scan) | Sim. CONFIRMAR COM FELIPE os textos |
+| "Ficou de fora porque…" na estante, lendo `colecao_produtos.motivo_fora_rotina` (já gravado pelo lote e pela geração; nenhuma tela lê hoje) | `lib/colecao.ts` (select), `components/product/ProdutoEstanteOverlay.tsx`, card da estante em `app/(app)/(abas)/recomendacao-produtos.tsx` | App | P–M | Sim |
+| Botão principal "Montar minha rotina com o que eu tenho" na aba Rotina. Com fotos novas, é o lote (teto de 1 por dia). Só com a estante, remonta pela geração (`recomendar-produtos` com `regenerate`, sem teto) | `app/(app)/(abas)/protocolo.tsx`, `lib/abrirMontarRotina.ts`; servidor se a remontagem pela estante virar proposta em vez de aplicar | Ambos | M | Sim |
+| **3 modos de montagem** (casa / melhores / auto), ver abaixo | ver abaixo | Ambos | G no total | **Mexe no visual: tela nova** |
+
+#### 3 modos de montagem (viabilidade, 10/dez/2026)
+
+Antes de montar, ela escolhe o modo. Quem tocar "Não tenho produtos agora" não vê a escolha. As travas de segurança do `casa.ts` (`corteDeSeguranca`) continuam antes de qualquer modo.
+
+- **casa**: o comportamento atual do `montarDaEstante`. O produto dela vem primeiro, e o catálogo só entra no passo vazio.
+- **melhores**: o produto dela só entra com nota ≥ 75 e a no máximo ~10 pontos do melhor do catálogo para aquele passo. Senão, entra o catálogo.
+- **auto**: o modo sai da pergunta do onboarding "Como você quer montar sua rotina?" (`users.orcamento_faixa`, 1 a 3, em `components/onboarding/personalizacao.ts`):
+  - 3 ("Dinheiro não importa, quero minha melhor pele") → melhores;
+  - 1 ("Quero o melhor custo-benefício") → casa, com o catálogo do mais barato com nota boa;
+  - 2 ("Posso investir um pouco mais") → casa.
+  - Nas contas novas de 30 dias: 1.077 escolheram 1; 1.003, 2; 461, 3; 1.404 não responderam (precisa de um padrão: casa).
+
+| Parte | Arquivos | Onde | Tamanho |
+|---|---|---|---|
+| Nota dos produtos dela dentro do montar. A régua (`regua.ts`) é código puro, sem IA: custo zero e milissegundos. O lote já tem a lista de ingredientes (rótulo, tabela ou busca) e a estante tem a da tabela; sem lista, a nota sai "estimada". Hoje o lote não calcula nota (veredito fixo 80/25) e a v48 nem leva `regua.ts` no pacote | `_shared/motor/casa.ts` (adaptar `FichaCasa` → ficha da régua), `regua.ts`, `ficha.ts`, `regua-dados.ts` no pacote do `montar-rotina-com-produtos` | Servidor | M |
+| Parâmetro `modo` em `ContextoCasa`, usado em `decidirCasa` → `opcoesDeCasa` (corte "melhores": nota da casa × melhor nota do `catalogoDoPasso`) e em `escolherEntreDela`. No modo casa com faixa 1, `listaDoCatalogo` ordena pela `faixa_preco` dentro das notas ≥ 75 | `_shared/motor/casa.ts`, `estante.ts` (`montarDaEstante`), `produtos.ts` (`listaDoCatalogo`); quem passa o modo: `montar-rotina-com-produtos/v2.ts` e `_shared/motor/recomendar.ts` (`montarProdutosV2`). O lote também precisa das notas do catálogo (`listasDoCatalogo` + `notasDoCatalogo`, hoje só no `recomendar-produtos`) | Servidor | M |
+| Gravar a escolha: `users.modo_rotina` (casa, melhores ou auto; nulo = auto). Migration pequena, com OK | migration nova; `store/onboarding.ts` ou a tela nova | Ambos | P |
+| Trocar de modo depois: grava `modo_rotina` e remonta pela estante (`recomendar-produtos` com `regenerate`, que chama `regenerar_minha_rotina`, sem foto e sem teto). Com rotina editada por ela, vira proposta | Perfil ou aba Rotina; `lib/regenerateProtocolInApp.ts` | Ambos | M |
+| Tela nova da escolha (pós-compra, depois da câmera, e na aba antes do lote) | nova tela em `(onboarding)` e no fluxo do lote | App | M. **Mexe no visual: tela nova** |
+
+Pontos de atenção:
+
+- **Gestação sem resposta.** A régua trata perfil sem resposta de gestação como "com ressalva", não como gestante, por decisão de 09/dez. O `casa.ts` conta perfil incompleto como gestante (regra 9 do CLAUDE.md). No modo melhores, a nota só ordena; o corte do `casa.ts` continua decidindo quem fica de fora.
+- **Preço.** O catálogo só tem faixa de preço (`produtos.faixa_preco`), não preço. Todos os 325 produtos ativos têm faixa: 179 na 1, 145 na 2 e 1 na 3. "Do mais barato" só separa a faixa 1 da 2.
+
+### Onda 3: decisão melhor e medição
+
+| Item | Arquivos | Onde | Tamanho | Visual |
+|---|---|---|---|---|
+| Nota da régua para desempatar os produtos dela (`escolherEntreDela`), depois da estabilidade e da prioridade | `_shared/motor/casa.ts`, régua no pacote do `montar-rotina-com-produtos` (é a mesma base dos modos) | Servidor | M | Não |
+| Alinhar o `recomendar-produtos` com o `reacoesDoLote` (reação sem "forte" escrito vale como leve). O repo já tem isso; o ar (v53) não. Simular nas contas com reação antes de publicar | `recomendar-produtos` (republicar do repo), script de simulação | Servidor | P (publicação) + M (simulação) | Não |
+| Eventos que faltam: proposta aceita e recusada (Mixpanel no `lote-resultado`; no banco, `aplicar_proposta` sem evento próprio quando ela não tinha rotina), mudança de status Tenho/Quero/Acabou e "Já comprei", toque em recomendado | `app/(scan)/lote-resultado.tsx`, `lib/colecao.ts` (`setColecaoStatus`), `components/product/ProdutoEstanteOverlay.tsx`, `docs/tracking-plan.md` | App (servidor opcional) | P | Não |
+
 ## Riscos
 
 - **Builds antigas gravando direto.** Desde a etapa 1, as RPCs que elas chamam passam pela `aplicar_rotina`. Depois disso, subir a versão mínima.
