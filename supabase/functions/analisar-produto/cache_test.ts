@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertNotEquals } from 'jsr:@std/assert@1'
-import { buscarNoCache, CACHE_DIAS, chavesDoCache, pediuAnaliseNova, perfilHash, produtoChave, produtoChaveAntiga } from './cache.ts'
+import { buscarNoCache, CACHE_DIAS, chaveComFps, chavesDoCache, fpsDoNome, pediuAnaliseNova, perfilHash, produtoChave, produtoChaveAntiga } from './cache.ts'
 import type { ProductContext } from './context.ts'
 
 const ctx = (x: { profile?: Record<string, unknown>; lastScan?: Record<string, unknown> | null; memories?: any[]; protocol?: any } = {}): ProductContext => ({
@@ -29,6 +29,11 @@ function banco() {
         maybeSingle: async () => {
           const ok = linhas.filter((r) => Object.values(f).every((fn) => fn(r))).sort((a, b) => b.created_at.localeCompare(a.created_at))
           return { data: ok[0] ?? null, error: null }
+        },
+        // `await` na consulta sem maybeSingle: a lista inteira, a mais recente primeiro.
+        then: (res: (v: any) => unknown) => {
+          const ok = linhas.filter((r) => Object.values(f).every((fn) => fn(r))).sort((a, b) => b.created_at.localeCompare(a.created_at))
+          return Promise.resolve({ data: ok, error: null }).then(res)
         },
       }
       return q
@@ -170,4 +175,55 @@ Deno.test('cache: acha a análise guardada com a chave antiga e com o nome em ou
   // Gravado com a chave nova, acha em qualquer ordem.
   linhas.push({ id: 'novo', user_id: 'u1', produto_chave: produtoChave('Essential', 'Serum Niacinamida Boost NH+'), perfil_hash: hash, created_at: new Date().toISOString(), resultado: { status: 'ok', compatibilidade: 85 } })
   assertEquals((await buscarNoCache(supabase, 'u1', chaves, hash))?.id, 'novo')
+})
+
+// ── FPS na chave (dez/2026): a identificação rápida às vezes vem sem o FPS ─────────────────────
+
+Deno.test('chave do protetor: FPS 30 e FPS 50 do mesmo produto dão chaves diferentes', () => {
+  // Pelo nome da identificação.
+  assertNotEquals(produtoChave('Principia', 'Protetor Solar PS-01 FPS 30'), produtoChave('Principia', 'Protetor Solar PS-01 FPS 50'))
+  // Identificação sem o FPS: o nome completo salvo da análise decide.
+  const curta = produtoChave('Principia', 'Protetor Solar PS-01')
+  const fps30 = chaveComFps(curta, 'Protetor Solar Facial PS-01 FPS 30')
+  const fps50 = chaveComFps(curta, 'Protetor Solar Facial PS-01 FPS 50')
+  assertNotEquals(fps30, fps50)
+  assertNotEquals(fps30, curta)
+  // A chave gravada com o FPS do nome completo é a mesma de quando a identificação já traz o FPS.
+  assertEquals(fps30, produtoChave('Principia', 'Protetor Solar PS-01 FPS 30'))
+  assertEquals(chaveComFps(curta, 'Protetor Solar PS-01 (SPF50, PA++++)'), produtoChave('Principia', 'Protetor Solar PS-01 SPF 50'))
+})
+
+Deno.test('chave do protetor: sem FPS no nome completo, ou chave que já tem FPS, não muda', () => {
+  const k = produtoChave('CeraVe', 'Loção Hidratante')
+  assertEquals(chaveComFps(k, 'Loção Hidratante Facial'), k)
+  const comFps = produtoChave('ISDIN', 'Fusion Water FPS 50')
+  assertEquals(chaveComFps(comFps, 'Fusion Water Magic FPS 30'), comFps)
+  assertEquals(chaveComFps(null, 'Protetor FPS 50'), null)
+  assertEquals(fpsDoNome('Sun Fresh SPF50+'), 50)
+  assertEquals(fpsDoNome('Gel de limpeza'), null)
+})
+
+Deno.test('cache do protetor: análise guardada de outro FPS não é devolvida', async () => {
+  const { linhas, supabase } = banco()
+  const hash = await perfilHash(ctx(), 'pt')
+  const curta = produtoChave('Principia', 'Protetor Solar PS-01')!
+  // Guardada antes do conserto: chave sem FPS, nome completo com FPS 99.
+  linhas.push({ id: 'fps99', user_id: 'u1', produto_chave: curta, perfil_hash: hash, created_at: new Date(Date.now() - 7_200_000).toISOString(), resultado: { status: 'ok', compatibilidade: 60, produto: { nome: 'Protetor Solar PS-01 FPS 99' } } })
+  // Identificação sem FPS: pode ser o FPS 60 → análise nova.
+  assertEquals(await buscarNoCache(supabase, 'u1', curta, hash), null)
+  // Identificação com FPS 60 → a de FPS 99 não serve.
+  assertEquals(await buscarNoCache(supabase, 'u1', chavesDoCache('Principia', 'Protetor Solar PS-01 FPS 60'), hash), null)
+  // Guardada depois do conserto (chave com o FPS do nome completo) → volta para o mesmo FPS.
+  const k60 = chaveComFps(curta, 'Protetor Solar PS-01 FPS 60')!
+  linhas.push({ id: 'fps60', user_id: 'u1', produto_chave: k60, perfil_hash: hash, created_at: new Date(Date.now() - 3_600_000).toISOString(), resultado: { status: 'ok', compatibilidade: 80, produto: { nome: 'Protetor Solar PS-01 FPS 60' } } })
+  assertEquals((await buscarNoCache(supabase, 'u1', chavesDoCache('Principia', 'Protetor Solar PS-01 FPS 60'), hash))?.id, 'fps60')
+  assertEquals(await buscarNoCache(supabase, 'u1', chavesDoCache('Principia', 'Protetor Solar PS-01 FPS 30'), hash), null)
+})
+
+Deno.test('cache sem FPS (não é protetor) continua igual', async () => {
+  const { linhas, supabase } = banco()
+  const hash = await perfilHash(ctx(), 'pt')
+  const k = produtoChave('CeraVe', 'Loção Hidratante')!
+  linhas.push({ id: 's1', user_id: 'u1', produto_chave: k, perfil_hash: hash, created_at: new Date().toISOString(), resultado: { status: 'ok', compatibilidade: 90, produto: { nome: 'Loção Hidratante Facial' } } })
+  assertEquals((await buscarNoCache(supabase, 'u1', k, hash))?.id, 's1')
 })

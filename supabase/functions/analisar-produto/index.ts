@@ -8,7 +8,7 @@ import { aplicarRegua, notaDoScan } from './regua.ts'
 import { usaRegua } from '../_shared/motor/regua-config.ts'
 import { estanteTenho, usaSemReacaoNaEstante } from '../_shared/motor/regua-dados.ts'
 import { INSTRUCAO_EN, idiomaDoCorpo } from './idioma.ts'
-import { buscarNoCache, chavesDoCache, pediuAnaliseNova, perfilHash, produtoChave } from './cache.ts'
+import { buscarNoCache, chaveComFps, chavesDoCache, pediuAnaliseNova, perfilHash, produtoChave } from './cache.ts'
 import { aplicarOrigem, blocoDaLista, buscarEmSegundoPlano, gravar, identificar, procurarNaTabela, transcreverRotulo } from './ingredientes.ts'
 
 const corsHeaders = {
@@ -407,7 +407,8 @@ Deno.serve(async (req) => {
             resultado: { ...result, tempo_ms: Date.now() - t0, ident_modelo: ident?.modelo ?? null },
             client_scan_id: clientScanId ?? null,
             // Resultado fixo da conta não entra no cache (é texto pronto que pode ser desligado).
-            produto_chave: chaveIdent ?? produtoChave(result?.produto?.marca, result?.produto?.nome),
+            // Com o FPS do nome completo da análise quando a identificação veio sem ele (cache.ts).
+            produto_chave: chaveComFps(chaveIdent ?? produtoChave(result?.produto?.marca, result?.produto?.nome), result?.produto?.nome),
             perfil_hash: fixo ? null : hash,
             cache_de: guardado?.id ?? null,
           })
@@ -470,7 +471,7 @@ Deno.serve(async (req) => {
     // Resposta ao app: análise + scan_id no topo (id da linha salva, ou null se
     // a persistência falhou).
     // veio_do_cache e produto_chave vão para o Mixpanel (product_scan_completed) pelo app.
-    const produtoChaveResposta = chaveIdent ?? produtoChave(result?.produto?.marca, result?.produto?.nome)
+    const produtoChaveResposta = chaveComFps(chaveIdent ?? produtoChave(result?.produto?.marca, result?.produto?.nome), result?.produto?.nome)
     return new Response(JSON.stringify({ scan_id: scanId, ...result, veio_do_cache: !!guardado, produto_chave: produtoChaveResposta }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })

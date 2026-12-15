@@ -60,6 +60,36 @@ export function produtoChaveAntiga(marca: unknown, nome: unknown): string | null
   return `${m}|${semMarca}`
 }
 
+// FPS na chave (dez/2026): a identificação rápida às vezes devolve o nome curto, sem o FPS
+// ("Protetor Solar PS-01"), e o mesmo protetor com FPS 60 e FPS 99 caía na mesma chave. O nome
+// completo da análise (`resultado.produto.nome`) costuma trazer o FPS: a chave gravada leva o FPS
+// dele, e a busca só aceita uma análise guardada cujo FPS seja o mesmo da chave procurada.
+const RE_FPS = /\b(?:spf|fps)\s*(\d{1,3})\b/i
+
+/** FPS escrito num nome ("FPS 50", "SPF50", "fps 50+") → 50; sem FPS → null. */
+export function fpsDoNome(nome: unknown): number | null {
+  const m = RE_FPS.exec(String(nome ?? ''))
+  return m ? Number(m[1]) : null
+}
+
+/** A chave que vai para `product_scans.produto_chave`: a da identificação; se ela não tem FPS e o
+ *  nome completo salvo da análise tem, acrescenta o FPS (na ordem das palavras da chave). */
+export function chaveComFps(chave: string | null, nomeCompleto: unknown): string | null {
+  if (!chave || fpsDoNome(chave) != null) return chave
+  const fps = fpsDoNome(nomeCompleto)
+  if (fps == null) return chave
+  const i = chave.indexOf('|')
+  const palavras = [...new Set([...chave.slice(i + 1).split(' ').filter(Boolean), `fps${fps}`])].sort()
+  return `${chave.slice(0, i)}|${palavras.join(' ')}`
+}
+
+/** A análise guardada serve para esta chave? O FPS do nome completo salvo tem de ser o da chave
+ *  (sem FPS na chave e com FPS no nome salvo = pode ser outro FPS do mesmo produto: não serve). */
+export function mesmoFps(chave: string, resultadoGuardado: any): boolean {
+  const salvo = fpsDoNome(resultadoGuardado?.produto?.nome)
+  return salvo == null || salvo === fpsDoNome(chave)
+}
+
 /** As chaves a procurar no cache: a nova e, se for diferente, a antiga. Vazio → sem cache. */
 export function chavesDoCache(marca: unknown, nome: unknown): string[] {
   const nova = produtoChave(marca, nome)
@@ -127,19 +157,21 @@ export async function buscarNoCache(
   supabase: any, userId: string, chave: string | string[], hash: string, agora = new Date(),
 ): Promise<ScanGuardado | null> {
   const desde = new Date(agora.getTime() - CACHE_DIAS * 86_400_000).toISOString()
+  const chaves = Array.isArray(chave) ? chave : [chave]
+  if (!chaves.length) return null
   const { data, error } = await supabase
     .from('product_scans')
     .select('id, resultado, created_at')
     .eq('user_id', userId)
-    .in('produto_chave', Array.isArray(chave) ? chave : [chave])
+    .in('produto_chave', chaves)
     .eq('perfil_hash', hash)
     .gte('created_at', desde)
     .eq('resultado->>status', 'ok')
     .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
+    .limit(10)
   if (error) { console.error('analisar-produto: CACHE_BUSCA', error); return null }
-  return data ?? null
+  // A mais recente com o mesmo FPS (as chaves de uma busca vêm do mesmo nome: mesmo FPS).
+  return ((data ?? []) as ScanGuardado[]).find((r) => mesmoFps(chaves[0], r.resultado)) ?? null
 }
 
 /** Pedido de análise nova de propósito (botão "Analisar de novo" no app). */
