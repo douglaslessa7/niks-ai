@@ -1,5 +1,8 @@
 import { supabase } from './supabase';
 
+/** fetch com a renovação no 401: use nos fetch manuais que mandam o token de `getAccessToken`. */
+export { fetchComSessao } from './supabase';
+
 /**
  * Token de sessão válido para Edge Functions que verificam o JWT localmente
  * (`analisar-produto`, `extrair-imagem-produto`). Mesmo padrão do niks-chat:

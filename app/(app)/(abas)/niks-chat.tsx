@@ -18,7 +18,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from '../../../components/StatusBarDaTela';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { supabase } from '../../../lib/supabase';
+import { fetchComSessao, supabase, tokenNovoApos401 } from '../../../lib/supabase';
 import { useAppStore } from '../../../store/onboarding';
 import { useCachedQuery, invalidateCache } from '../../../lib/cache';
 import { getUserId, useUserId } from '../../../lib/currentUser';
@@ -314,7 +314,7 @@ async function approveProtocolChange(
   const token = await getAccessToken()
   if (!token) return { ok: false }
   try {
-    const resp = await fetch(APPROVE_URL, {
+    const resp = await fetchComSessao(APPROVE_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -816,94 +816,110 @@ export default function NiksChat() {
       return
     }
 
-    let lastLength = 0
-    const xhr = new XMLHttpRequest()
-    xhr.open('POST', naEspinha ? URL_SOS_ESPINHA : FUNCTION_URL)
-    xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`)
-    xhr.setRequestHeader('apikey', ANON_KEY)
-    xhr.setRequestHeader('Content-Type', 'application/json')
-
-    xhr.onprogress = () => {
-      if (xhr.status !== 200) return
-      const chunk = xhr.responseText.slice(lastLength)
-      lastLength = xhr.responseText.length
-      if (!chunk) return
-      // Texto inteiro sem o marcador da sugestão (nem um pedaço dele no fim).
-      const visivel = semMarcador(xhr.responseText)
+    const mostrarErroHttp = (status: number) => {
+      resposta({ erro: 'http', status })
+      avisarSeSemAssinatura(status);
+      const erro = naEspinha && status === 429
+        ? t('Você já mandou 20 mensagens hoje nesta conversa. Amanhã a gente continua por aqui.')
+        : t('Ocorreu um erro. Tente novamente.')
       setMessages(prev => prev.map(m =>
-        m.id === assistantMsgId ? { ...m, content: visivel } : m
+        m.id === assistantMsgId
+          ? { ...m, content: erro, isStreaming: false }
+          : m
       ))
     }
 
-    xhr.onload = () => {
-      if (xhr.status !== 200) {
-        resposta({ erro: 'http', status: xhr.status })
-        avisarSeSemAssinatura(xhr.status);
-        const erro = naEspinha && xhr.status === 429
-          ? t('Você já mandou 20 mensagens hoje nesta conversa. Amanhã a gente continua por aqui.')
-          : t('Ocorreu um erro. Tente novamente.')
+    // 401 (relógio atrasado: o token venceu no servidor antes de vencer aqui) → renova a
+    // sessão uma vez e reenvia a mesma mensagem (mesmo clientMessageId).
+    const enviar = (token: string, jaRenovou: boolean) => {
+      let lastLength = 0
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', naEspinha ? URL_SOS_ESPINHA : FUNCTION_URL)
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+      xhr.setRequestHeader('apikey', ANON_KEY)
+      xhr.setRequestHeader('Content-Type', 'application/json')
+
+      xhr.onprogress = () => {
+        if (xhr.status !== 200) return
+        const chunk = xhr.responseText.slice(lastLength)
+        lastLength = xhr.responseText.length
+        if (!chunk) return
+        // Texto inteiro sem o marcador da sugestão (nem um pedaço dele no fim).
+        const visivel = semMarcador(xhr.responseText)
+        setMessages(prev => prev.map(m =>
+          m.id === assistantMsgId ? { ...m, content: visivel } : m
+        ))
+      }
+
+      xhr.onload = () => {
+        if (xhr.status === 401 && !jaRenovou) {
+          void tokenNovoApos401(token).then((novo) => {
+            if (novo) enviar(novo, true)
+            else mostrarErroHttp(401)
+          })
+          return
+        }
+        if (xhr.status !== 200) {
+          mostrarErroHttp(xhr.status)
+          return
+        }
+        // Sempre o responseText inteiro — garante que nada fica truncado.
+        const idSugestao = xhr.responseText.match(MARCADOR_SUGESTAO)?.[1] ?? null
+        const visivel = semMarcador(xhr.responseText)
+        resposta({ erro: null, proposta_rotina: Boolean(idSugestao), tamanho: visivel.length })
         setMessages(prev => prev.map(m =>
           m.id === assistantMsgId
-            ? { ...m, content: erro, isStreaming: false }
+            ? { ...m, content: visivel, isStreaming: false }
             : m
         ))
-        return
+        // A conversa cresceu no banco — marca o cache como velho.
+        if (cachedUserId) invalidateCache(`chat:${cachedUserId}`)
+        // A NIKS propôs: o servidor já gravou a sugestão e mandou o id → card na hora.
+        // Sem id (servidor antigo) mas com a frase-gatilho → procura a pendente.
+        if (idSugestao) {
+          void fetchSuggestionById(idSugestao).then((sug) => { if (sug?.status === 'pending') setPendente(sug) })
+        } else if (activeConvId && TRIGGER_PHRASES.some(p => visivel.toLowerCase().includes(p))) {
+          void hydrateSuggestion(activeConvId, assistantMsgId)
+        }
       }
-      // Sempre o responseText inteiro — garante que nada fica truncado.
-      const idSugestao = xhr.responseText.match(MARCADOR_SUGESTAO)?.[1] ?? null
-      const visivel = semMarcador(xhr.responseText)
-      resposta({ erro: null, proposta_rotina: Boolean(idSugestao), tamanho: visivel.length })
-      setMessages(prev => prev.map(m =>
-        m.id === assistantMsgId
-          ? { ...m, content: visivel, isStreaming: false }
-          : m
-      ))
-      // A conversa cresceu no banco — marca o cache como velho.
-      if (cachedUserId) invalidateCache(`chat:${cachedUserId}`)
-      // A NIKS propôs: o servidor já gravou a sugestão e mandou o id → card na hora.
-      // Sem id (servidor antigo) mas com a frase-gatilho → procura a pendente.
-      if (idSugestao) {
-        void fetchSuggestionById(idSugestao).then((sug) => { if (sug?.status === 'pending') setPendente(sug) })
-      } else if (activeConvId && TRIGGER_PHRASES.some(p => visivel.toLowerCase().includes(p))) {
-        void hydrateSuggestion(activeConvId, assistantMsgId)
+
+      xhr.onerror = () => {
+        resposta({ erro: 'rede' })
+        setMessages(prev => prev.map(m =>
+          m.id === assistantMsgId
+            ? { ...m, content: t('Ocorreu um erro. Tente novamente.'), isStreaming: false }
+            : m
+        ))
       }
-    }
 
-    xhr.onerror = () => {
-      resposta({ erro: 'rede' })
-      setMessages(prev => prev.map(m =>
-        m.id === assistantMsgId
-          ? { ...m, content: t('Ocorreu um erro. Tente novamente.'), isStreaming: false }
-          : m
-      ))
-    }
+      // Análise de imagem demora mais (upload + inferência multimodal):
+      // 120s com imagens, 90s só texto.
+      xhr.timeout = images && images.length > 0 ? 120000 : 90000
+      xhr.ontimeout = () => {
+        resposta({ erro: 'timeout' })
+        setMessages(prev => prev.map(m =>
+          m.id === assistantMsgId
+            ? { ...m, content: t('A resposta demorou muito. Tente novamente.'), isStreaming: false }
+            : m
+        ))
+      }
 
-    // Análise de imagem demora mais (upload + inferência multimodal):
-    // 120s com imagens, 90s só texto.
-    xhr.timeout = images && images.length > 0 ? 120000 : 90000
-    xhr.ontimeout = () => {
-      resposta({ erro: 'timeout' })
-      setMessages(prev => prev.map(m =>
-        m.id === assistantMsgId
-          ? { ...m, content: t('A resposta demorou muito. Tente novamente.'), isStreaming: false }
-          : m
-      ))
+      xhr.send(JSON.stringify({
+        ...(naEspinha ? { acao: 'mensagem' } : {}),
+        userId,
+        conversationId: activeConvId,
+        message: text,
+        clientMessageId,
+        images: images?.map(i => ({ base64: i.base64, mimeType: i.mimeType })),
+        supportsProtocolCard: true,
+        // App novo: recebe o id da sugestão no fim da resposta e entende "trocar a rotina
+        // inteira de um período" (replace_period).
+        rotinaV2: true,
+        // Idioma do celular: a NIKS responde nele (sem o campo, servidor antigo → português).
+        idioma,
+      }))
     }
-
-    xhr.send(JSON.stringify({
-      ...(naEspinha ? { acao: 'mensagem' } : {}),
-      userId,
-      conversationId: activeConvId,
-      message: text,
-      clientMessageId,
-      images: images?.map(i => ({ base64: i.base64, mimeType: i.mimeType })),
-      supportsProtocolCard: true,
-      // App novo: recebe o id da sugestão no fim da resposta e entende "trocar a rotina
-      // inteira de um período" (replace_period).
-      rotinaV2: true,
-      // Idioma do celular: a NIKS responde nele (sem o campo, servidor antigo → português).
-      idioma,
-    }))
+    enviar(accessToken, false)
   }
 
   const handleSuggestionPress = async (text: string) => {

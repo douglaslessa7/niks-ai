@@ -114,6 +114,7 @@ Só a decisão que vale hoje, com a data e o motivo. Quando uma for revertida, t
 | Data | Decisão | Motivo |
 |---|---|---|
 | 14/dez/2026 | O código no ar do `analisar-produto` (v69) e do `recomendar-produtos` (v55) entrou no repo por merge de 3 vias (base = a versão antes da régua, guardada nos backups), sem trocar o `_shared` inteiro pelo do ar | Cada função no ar leva um `_shared` diferente; copiar um apagaria código do repo ainda não publicado. Os arquivos da régua ficaram iguais byte a byte aos do ar |
+| 12/dez/2026 | 401 com usuária logada: renovar a sessão uma vez e repetir o pedido (opção A), em banco, funções, `fetch` manuais e chat. Entra na 1.71 (branch `renovar-sessao-401`, junto em 14/dez) | Decisão do Felipe. Caso de 12/dez: relógio do aparelho 2 h atrasado deixava tudo com 401 (ver em-aberto) |
 | 10/dez/2026 | Limpeza de produtos repetidos: só a fase 1 (feita pelo motor). Fases 2 e 3 não serão feitas — escolha das usuárias. | Decisão do Felipe: nas fases 2 e 3 a repetição foi criada ou trocada pela própria usuária no app |
 | 09/dez/2026 | Exclusão de conta tira o id dos registros técnicos (custo de IA, ferramentas, pedidos de reembolso) e apaga o aceite retroativo dos termos, por gatilho no banco | Ficavam com o id da conta apagada. O gatilho cobre também a RPC antiga e o painel. Trilha de compra fica |
 | 09/dez/2026 | Proposta nova do chat avisa que tirou a pendente do lugar; manhã e noite juntas só com a próxima build | Ela perdia a pendente sem saber. O cartão da build da loja mostra um período só |

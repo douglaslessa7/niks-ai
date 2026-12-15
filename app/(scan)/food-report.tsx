@@ -12,7 +12,7 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 import { useFonts } from 'expo-font';
 import { Lato_400Regular_Italic, Lato_400Regular } from '@expo-google-fonts/lato';
 import { Nunito_800ExtraBold, Nunito_700Bold, Nunito_600SemiBold } from '@expo-google-fonts/nunito';
-import { supabase } from '../../lib/supabase';
+import { fetchComSessao, supabase } from '../../lib/supabase';
 import { useAppStore } from '../../store/onboarding';
 import { useMixpanel } from '../../lib/mixpanel/MixpanelProvider';
 import { haptics } from '../../lib/haptics';
@@ -427,7 +427,7 @@ export default function FoodReport() {
 
       for (let attempt = 1; attempt <= 3; attempt++) {
         try {
-          const response = await fetch(
+          const response = await fetchComSessao(
             'https://utpljvwmeyeqwrfulbfr.supabase.co/functions/v1/analyze-food',
             {
               method: 'POST',

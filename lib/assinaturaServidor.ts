@@ -12,7 +12,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { SuperwallExpoModule, useSuperwallStore } from 'expo-superwall';
 import { comprovantesApple } from './comprovanteApple';
-import { supabase } from './supabase';
+import { fetchComSessao, supabase } from './supabase';
 import { transacaoDaCompraRecente } from './transacaoDaCompra';
 import { getCustomerInfo, isPremium } from './revenuecat';
 
@@ -71,8 +71,8 @@ export async function vincularAssinatura(uid: string): Promise<void> {
     const headers = { Authorization: `Bearer ${session.access_token}`, apikey: ANON_KEY, 'Content-Type': 'application/json' };
     // Prova da Apple (0B): vai antes, para o `conferir` já ver a compra ligada.
     const jws = await comprovantesApple();
-    if (jws.length) await fetch(FN_COMPROVANTE, { method: 'POST', headers, body: JSON.stringify({ jws }) }).catch(() => {});
-    await fetch(FN_URL, {
+    if (jws.length) await fetchComSessao(FN_COMPROVANTE, { method: 'POST', headers, body: JSON.stringify({ jws }) }).catch(() => {});
+    await fetchComSessao(FN_URL, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -98,7 +98,7 @@ export async function enviarComprovantes(transferir?: OrigemTransferencia): Prom
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.access_token) return;
     const jws = await comprovantesApple();
-    if (jws.length) await fetch(FN_COMPROVANTE, { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, apikey: ANON_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ jws, transferir }) });
+    if (jws.length) await fetchComSessao(FN_COMPROVANTE, { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, apikey: ANON_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ jws, transferir }) });
   } catch {
     // tenta de novo na próxima abertura
   }
@@ -140,7 +140,7 @@ async function statusSuperwall(): Promise<StatusSuperwall> {
 }
 
 async function servidorConfirma(token: string): Promise<boolean | null> {
-  const resp = await comTeto(fetch(FN_URL, { method: 'POST', headers: cabecalhos(token), body: JSON.stringify({ acao: 'status' }) }));
+  const resp = await comTeto(fetchComSessao(FN_URL, { method: 'POST', headers: cabecalhos(token), body: JSON.stringify({ acao: 'status' }) }));
   if (!resp?.ok) return null;
   const r = await comTeto(resp.json());
   return typeof r?.assinante === 'boolean' ? r.assinante : null;
@@ -162,7 +162,7 @@ async function enviarProvaApple(token: string, transferir?: OrigemTransferencia)
   const nada = { ligadas: 0, conflitos: 0 };
   const jws = await comprovantesApple();
   if (!jws.length) return nada;
-  const resp = await comTeto(fetch(FN_COMPROVANTE, { method: 'POST', headers: cabecalhos(token), body: JSON.stringify({ jws, transferir }) }));
+  const resp = await comTeto(fetchComSessao(FN_COMPROVANTE, { method: 'POST', headers: cabecalhos(token), body: JSON.stringify({ jws, transferir }) }));
   if (!resp?.ok) return nada;
   const r = await comTeto(resp.json());
   return { ligadas: Number(r?.ligadas) || 0, conflitos: Number(r?.conflitos) || 0 };
@@ -226,7 +226,7 @@ export async function conferirPortao(transferir?: OrigemTransferencia): Promise<
 export async function registrarDiscordanciaRc(c: ConferenciaPortao, rc: boolean | null): Promise<void> {
   if (!c.token) return;
   try {
-    await comTeto(fetch(FN_URL, {
+    await comTeto(fetchComSessao(FN_URL, {
       method: 'POST',
       headers: cabecalhos(c.token),
       body: JSON.stringify({ acao: 'discordancia_rc', rc, superwall: c.superwall }),
@@ -272,7 +272,7 @@ export async function compraRecenteNoServidor(transferir?: OrigemTransferencia):
     const [alias, transacao] = await Promise.all([aliasSuperwallDoAparelho(), transacaoDaCompraRecente()]);
     if (!alias && !transacao) return null;
     const { data: { session } } = await supabase.auth.getSession();
-    const resp = await comTeto(fetch(FN_CONFIRMAR_COMPRA, {
+    const resp = await comTeto(fetchComSessao(FN_CONFIRMAR_COMPRA, {
       method: 'POST',
       headers: cabecalhos(session?.access_token ?? ANON_KEY),
       body: JSON.stringify({ superwall_id: alias ?? undefined, transacao: transacao ?? undefined, transferir: session ? transferir : undefined }),
