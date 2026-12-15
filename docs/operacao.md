@@ -96,6 +96,15 @@ xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Releas
 
 `CoreDeviceError 1002` é inofensivo. `console.log` de Release aparece no Console do Mac (subsistema `com.facebook.react.log`).
 
+## Build 1.71 (2), enviada ao TestFlight em 15/dez/2026
+
+- **Enviada ao TestFlight em 15/dez/2026** (archive do branch `fix/1-71-completar-perfil`, que parte da tag `v1.71-build1`; Xcode 26.4), só para testadores internos, com OK do Felipe. **Não enviada para revisão da Apple.** Tag `v1.71-build2` no commit do archive.
+- Entrou só o conserto do "Completar perfil" (`c5dfb7e`): grava com `update` no `id` em vez de `upsert`, que esbarrava no NOT NULL de `users.email` (na 1.70 da loja ninguém concluía); o mesmo no `respostasDoAparelho.ts`; e nomes legíveis das 3 telas no `Screen Viewed`. O Compartilhar (já no `newdesign3`) ficou de fora.
+- Como foi gerada fora da pasta principal: o `ios/` da pasta principal foi movido para a worktree durante o archive e voltou depois, com `-derivedDataPath` apontando para o DerivedData de sempre (disco com 4 GB livres). O script do Expo gera um `ExpoModulesProvider.swift` solto em `../niks-ai/ios` (segue o link do `node_modules`); o build usa o da worktree.
+- Sem mudança nativa desde a 1.71 (1). `tsc`, 157 testes do `lib/` e o teste PGlite `supabase/tests/completar_perfil_test.ts` limpos.
+- No archive: 1.71 (2) no app e nas duas extensões, `NSPrivacyTracking` em `false`; no bundle, token do Mixpanel, chave da Adapty, chave do Paywallo e Supabase de produção, sem `PAYWALL_REAL` e sem o Compartilhar; textos do conserto presentes.
+- Envio para revisão da Apple: só com OK do Felipe.
+
 ## Build 1.71 (1), enviada ao TestFlight em 15/dez/2026
 
 - **Enviada ao TestFlight em 15/dez/2026, 02:48 UTC** (archive do `newdesign3` em `8871159` + troca para 1.71 (1), que está no commit deste registro; Xcode 26.4), só para testadores internos, com OK do Felipe depois do teste no iPhone. **Não enviada para revisão da Apple.** A loja está na 1.69; a 1.70 (1) só foi ao TestFlight.
