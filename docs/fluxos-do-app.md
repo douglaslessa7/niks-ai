@@ -228,6 +228,11 @@ Telas órfãs: `(app)/skin-result`; em `(scan)`: `camera-multi`, `loading`, `res
 
 **Em preparação como app novo** (decisão de 15/dez/2026), pacote `com.niksaiapp.app` (`app.json` → `android.package`), no branch `android-lancamento`. O iOS continua `br.com.niksai.app`. Ainda sem build. Sem Share Extension, sem login Apple (o botão só aparece no iOS), sem os módulos nativos de câmera (guia do rosto, espelho, MediaPipe) e sem Stories do Instagram, que são só do iOS. As 6 assinaturas de Android no banco são do app antigo, de antes de 03/nov. O que falta para a primeira build: [em-aberto.md](em-aberto.md#android-lançamento-como-app-novo).
 
+O que é diferente no Android (tudo atrás de `Platform.OS === 'android'` ou em arquivo `.android.tsx`):
+
+- Grupo, Denunciar/Bloquear/Remover integrante: folha própria (`components/grupos/EscolherIntegrante.android.tsx`) no lugar da `ActionSheetIOS`.
+- Compartilhar a estante: a imagem vai pela folha do sistema (`expo-sharing`), sem o texto com o link; sem o botão do Instagram.
+
 ## Design
 
 Fonte: Claude Design. Os projetos Figma Make são históricos. Cor principal `#FF5EA8`, fonte do sistema (SF Pro), estilos com `StyleSheet`. Kit do onboarding em `components/onboarding/kit.tsx`.

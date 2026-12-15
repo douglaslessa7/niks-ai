@@ -228,6 +228,8 @@ Pacote `com.niksaiapp.app` (decisão de 15/dez/2026, ver [decisoes.md](decisoes.
 - **Falta para a primeira build (não inventar valores):**
   - `androidClientId` do login Google (`app.json`, plugin `@react-native-google-signin/google-signin`): o valor atual é o cliente Android do pacote antigo. Criar os clientes Android de `com.niksaiapp.app` no projeto do Google Cloud do login, com o SHA-1 da chave de upload (EAS) e o da chave de assinatura do Google Play. Vem depois da chave do EAS.
 - `google-services.json` (raiz): desde 15/dez/2026, o do Firebase `niks-ai-bd969` com os dois pacotes (o antigo e `com.niksaiapp.app`), só no branch `android-lancamento`.
+- **Aparência das telas do Android só conferida no aparelho.** Sem build ainda: a folha de escolher integrante do grupo (`components/grupos/EscolherIntegrante.android.tsx`), o compartilhar da estante pelo `expo-sharing`, câmera sem guia do rosto, voltar, teclado e tela inteira (targetSdk 36) precisam de teste na primeira build.
+- No menu de teste do Perfil, "Primeira entrada (tutorial v2)" tem 4 botões num `Alert`; o Android mostra só 3. Só para contas de teste.
 - **Uma assinatura do Google libera mais de uma conta do NIKS (aceito no lançamento, 15/dez/2026).** No Android o portão não tem a prova da Apple (`comprovanteApple` devolve vazio), então não existe a checagem "essa assinatura é de outra conta" nem a pergunta "Usar nesta conta". Uma assinatura de uma conta Google, ativa no Superwall, libera qualquer conta do NIKS entrada naquele aparelho.
 
 ## Segurança (prioridade alta)
@@ -310,7 +312,6 @@ Pacote `com.niksaiapp.app` (decisão de 15/dez/2026, ver [decisoes.md](decisoes.
 - Horário noturno entre 00:00 e 03:59 quebra o herói da Home (a roda do Perfil deixa escolher).
 - Perfil sem Termos e sem "Restaurar compra", que uma mensagem de erro manda usar.
 - Em `loading-rotina`, os botões "Tentar de novo" e "Entrar no app" são código morto.
-- `grupo.tsx` usa `ActionSheetIOS` sem alternativa no Android.
 - A trava de 7 dias do scan não existe no servidor.
 - Telas e componentes órfãos (lista em [fluxos-do-app.md](fluxos-do-app.md#escondido-desligado-ou-sem-entrada)).
 - E-mails ainda em código e migrations: `lib/mixpanel/perfil.ts`, `_shared/scanCutout.ts`, `20261122120000`, `20261210120000`, `20261231150000`.

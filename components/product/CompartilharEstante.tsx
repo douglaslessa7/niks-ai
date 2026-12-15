@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { captureRef } from 'react-native-view-shot';
 import * as MediaLibrary from 'expo-media-library';
+import * as Sharing from 'expo-sharing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ColecaoItem } from '../../lib/colecao';
 import { fonteImagem } from '../../lib/produtosTela';
@@ -292,6 +293,12 @@ export default function CompartilharEstante({ visivel, onFechar, itens, estante,
 
   const compartilhar = () => executar('folha', async () => {
     const uri = await gerar();
+    if (Platform.OS === 'android') {
+      // `Share.share({ url })` só leva arquivo no iOS; no Android iria só o texto. A imagem vai pela
+      // folha do sistema. O Android não diz se ela escolheu um app, então não há evento aqui.
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: t('Compartilhar') });
+      return;
+    }
     const r = await Share.share({
       url: uri,
       message: t('Montei minha rotina de skincare com o NIKS ✨ Baixe: {{link}}', { link: LINK_APP_STORE }),

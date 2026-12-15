@@ -5,7 +5,8 @@ import ConvidarAposCheckin from '../../components/grupos/ConvidarAposCheckin';
 import { ehContaTeste } from '../../lib/contaTeste';
 import FotoComMoldura from '../../components/medalhas/FotoComMoldura';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Image, StyleSheet, Pressable, ActionSheetIOS, Alert, useWindowDimensions } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Image, StyleSheet, Pressable, ActionSheetIOS, Alert, Platform, useWindowDimensions } from 'react-native';
+import EscolherIntegrante, { type Escolha } from '../../components/grupos/EscolherIntegrante';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from '../../components/StatusBarDaTela';
@@ -259,8 +260,11 @@ export default function Grupo() {
   const folhaSt = useAnimatedStyle(() => (rm ? { opacity: sobe.get() } : { transform: [{ translateY: folhaH * (1 - sobe.get()) }] }), [rm, folhaH]);
 
   const outras = (g?.integrantes ?? []).filter((m) => !m.voce);
+  const [escolhaAndroid, setEscolhaAndroid] = useState<Escolha<Integrante> | null>(null);
   const escolher = (titulo: string, lista: Integrante[], fn: (m: Integrante) => void) => {
     if (!lista.length) { Alert.alert(titulo, t('Ainda não tem ninguém além de você no grupo.')); return; }
+    // Android: `ActionSheetIOS` não existe lá. Mesma escolha numa folha própria (EscolherIntegrante.android.tsx).
+    if (Platform.OS === 'android') { setEscolhaAndroid({ titulo, lista, fn }); return; }
     ActionSheetIOS.showActionSheetWithOptions(
       { title: titulo, options: [...lista.map((m) => m.nome), t('Cancelar')], cancelButtonIndex: lista.length },
       (i) => { if (i < lista.length) fn(lista[i]); },
@@ -546,6 +550,7 @@ export default function Grupo() {
       </ScrollView>
 
       <ConvidarAposCheckin aberto={convite} onConvidar={convidarAmigas} onFechar={() => setConvite(false)} />
+      {Platform.OS === 'android' && <EscolherIntegrante escolha={escolhaAndroid} onFechar={() => setEscolhaAndroid(null)} />}
 
       {/* ── Folhas (81g/81h) ─────────────────────────────────────────────── */}
       <Animated.View style={[StyleSheet.absoluteFill, styles.veu, veuSt]} pointerEvents={folha ? 'auto' : 'none'}>
