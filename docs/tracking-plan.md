@@ -99,6 +99,7 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 | `proposta_rotina_usada` / `proposta_rotina_mantida` | "Usar a nova rotina" / "Manter a atual" | `entram`, `saem` | `lib/propostaRotina.ts` |
 | `proposta_rotina_descartada` | Proposta descartada sem ela escolher | `motivo` (`vencida`, `rotina_mais_nova`, `outra_conta`) | `lib/propostaRotina.ts` |
 | `completar_perfil_concluido` / `completar_perfil_erro` | Perfil gravado e conferido / gravação falhou | `perguntas`, `lista` / `erro` | `app/(completar)/completar-salvando.tsx` |
+| `completar_perfil_sem_scan` | 1.71: depois de completar, a conta não tinha scan do rosto nem rotina; vai ao scan do rosto (`scan_started` com `origem: 'completar_perfil_sem_scan'`) | — | `app/(completar)/completar-salvando.tsx` |
 | `onboarding_refeito_concluido` | Fim das boas-vindas já logada | — | `lib/onboardingObrigatorio.ts` |
 | `rotina_tentou_de_novo` / `rotina_seguiu_para_o_app` | Tela de espera da rotina | `tentativa`, `motivo(s)`, `tentativas` | `app/(onboarding)/loading-rotina.tsx` |
 | `compra_sem_scan` | O scan da compra se perdeu antes do cadastro e a conta não tem scan: ela é levada ao scan do rosto | — | `lib/concluirCompra.ts` |
@@ -117,7 +118,8 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 | `boas_vindas_creditada` | O servidor creditou os NIKS Points das boas-vindas (uma vez por conta) | `pontos`, `produtos` (escaneados no pós-compra), `origem` (ex.: `tela_espera`) | `lib/boasVindas.ts` |
 | `boas_vindas_recusada` | O servidor recusou o crédito | `motivo`: `ja_recebeu` (trava contra crédito em dobro) \| `conta_antiga` \| …, `produtos`, `origem` | `lib/boasVindas.ts` |
 | `produtos_casa_descartados` | A fila de produtos de casa (pós-compra) foi descartada sem enviar | `motivo`: `outra_conta` \| `vencida`, `tentativas` (vencida) | `lib/filaProdutosCasa.ts` |
-| `boas_vindas_foto` | Foto tirada ou pulada | `tirou` | `bv-foto.tsx` |
+| `boas_vindas_foto` | Foto tirada ou pulada | `tirou`; no pós-compra v2: `fluxo: 'pos_compra_v2'` e, se tocou em "Pular por agora" (1.71), `pulou: true`, `motivo_pular` (`erro` \| `tempo`) e `erros_camera` | `bv-foto.tsx`, `pc-foto.tsx` |
+| `pc_foto_erro` | A câmera da foto de partida falhou (1.71); também vai para `erros_app` com a tela `pc-foto` | `etapa` (`disparo` \| `montagem`), `nome`, `mensagem` (até 200), `pronta` (a câmera já tinha avisado que estava pronta), `tentativa` | `pc-foto.tsx` |
 | `boas_vindas_pacto` | Pacto selado | `selado_em` | `bv-pacto.tsx` |
 | `boas_vindas_lembrete` | Liga/desliga lembrete | `ativo` | `bv-sequencia.tsx` |
 | `boas_vindas_concluidas` | Fim das boas-vindas | — | `bv-nivel.tsx` |

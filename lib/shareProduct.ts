@@ -3,6 +3,7 @@ import { idioma } from './i18n';
 import { File, Paths } from 'expo-file-system';
 import { Skia, ImageFormat } from '@shopify/react-native-skia';
 import type { PendingShare } from '../store/onboarding';
+import { fetchComSessao } from './sessionToken';
 
 // Helpers da feature "Compartilhar com o NIKS" (Share Extension iOS).
 
@@ -188,7 +189,7 @@ export type ExtractResult =
 
 /** Chama a Edge Function `extrair-imagem-produto` (fetch direto, nunca `functions.invoke`). */
 export async function extractProductImage(sourceUrl: string, accessToken: string): Promise<ExtractResult> {
-  const response = await fetch(`${SUPABASE_URL}/functions/v1/extrair-imagem-produto`, {
+  const response = await fetchComSessao(`${SUPABASE_URL}/functions/v1/extrair-imagem-produto`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

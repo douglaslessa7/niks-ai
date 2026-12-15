@@ -5,7 +5,7 @@ import { avisarSeSemAssinatura } from './respostaIA';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 import { idioma } from './i18n';
-import { getAccessToken } from './sessionToken';
+import { fetchComSessao, getAccessToken } from './sessionToken';
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
@@ -53,7 +53,7 @@ export async function analisarEspinha(): Promise<ResultadoSos> {
   try {
     const token = await getAccessToken();
     if (!token) return { status: 'erro' };
-    const resp = await fetch(`${SUPABASE_URL}/functions/v1/sos-espinha`, {
+    const resp = await fetchComSessao(`${SUPABASE_URL}/functions/v1/sos-espinha`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY },
       body: JSON.stringify({ image: { base64: foto.base64, mimeType: 'image/jpeg' }, idioma }),

@@ -114,6 +114,15 @@ function tokens(s: string): string[] {
     .filter((t) => t && !VAZIAS.has(t))
 }
 
+/** Uma palavra já normalizada → a forma única dos sinônimos ("cleanser" → "limpeza"); palavra
+ *  vazia ("de", "facial", "skin"…) → ''. Usado na chave da nota estável
+ *  (`analisar-produto/cache.ts`, 14/dez/2026). */
+export function palavraCanonica(t: string): string {
+  let c = t
+  for (const [re, forma] of SINONIMOS) if (re.test(t)) { c = forma; break }
+  return c && !VAZIAS.has(c) ? c : ''
+}
+
 const urlNorm = (u: string | null | undefined) => (u ?? '').trim().toLowerCase()
   .replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[?#].*$/, '').replace(/\/+$/, '')
 

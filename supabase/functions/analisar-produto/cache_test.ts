@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertNotEquals } from 'jsr:@std/assert@1'
-import { buscarNoCache, CACHE_DIAS, pediuAnaliseNova, perfilHash, produtoChave } from './cache.ts'
+import { buscarNoCache, CACHE_DIAS, chavesDoCache, pediuAnaliseNova, perfilHash, produtoChave, produtoChaveAntiga } from './cache.ts'
 import type { ProductContext } from './context.ts'
 
 const ctx = (x: { profile?: Record<string, unknown>; lastScan?: Record<string, unknown> | null; memories?: any[]; protocol?: any } = {}): ProductContext => ({
@@ -22,6 +22,7 @@ function banco() {
       const q: any = {
         select: () => q,
         eq: (col: string, v: unknown) => { f[col] = col === 'resultado->>status' ? (r) => r.resultado?.status === v : (r) => r[col] === v; return q },
+        in: (col: string, vs: unknown[]) => { f[`${col} in`] = (r) => vs.includes(r[col]); return q },
         gte: (col: string, v: string) => { f[`${col}>=`] = (r) => r[col] >= v; return q },
         order: () => q,
         limit: () => q,
@@ -121,4 +122,52 @@ Deno.test('novaAnalise: true pede análise nova de propósito', () => {
   assert(pediuAnaliseNova({ novaAnalise: true }))
   assert(!pediuAnaliseNova({ novaAnalise: 'true' }))
   assert(!pediuAnaliseNova({}))
+})
+
+// 14/dez/2026 (caso de suporte): o mesmo produto voltava com o nome em outra ordem e a nota mudava.
+Deno.test('chave: palavras do nome em outra ordem dão a mesma chave', () => {
+  assertEquals(produtoChave('Essential', 'Serum Niacinamida Boost NH+'), produtoChave('Essential', 'NH+ Sérum Niacinamida Boost'))
+  assertEquals(produtoChave('CeraVe', 'Gel de Limpeza Espumante'), produtoChave('CeraVe', 'Espumante Gel Limpeza'))
+})
+
+Deno.test('chave: sinônimos e apelidos de marca do servidor valem', () => {
+  assertEquals(produtoChave('CeraVe', 'Foaming Cleanser'), produtoChave('CeraVe', 'Cleanser Foam'))
+  assertEquals(produtoChave('The Ordinary', 'Niacinamide 10% + Zinc 1%'), produtoChave('The Ordinary', 'Niacinamida 10% Zinc 1%'))
+  assertEquals(produtoChave('Creamy Skincare', 'Sérum Niacinamida'), produtoChave('Creamy', 'Serum Niacinamida'))
+  assertEquals(produtoChave('Principia Skincare', 'Sérum Facial NC-10'), produtoChave('Principia', 'Sérum NC-10'))
+})
+
+Deno.test('chave: parênteses e concentração continuam separando produtos (segurança)', () => {
+  assertNotEquals(
+    produtoChave('Creamy Skincare', 'Sérum Facial Anti-Aging (Retinal 0,05% + Gluconolactona)'),
+    produtoChave('Creamy Skincare', 'Sérum Anti-Aging (Matrixyl Synthe6 + Acetil-Glucosamina)'),
+  )
+  assertNotEquals(produtoChave('Creamy Skincare', 'Sérum Facial Anti-Aging (Retinol + Glicosfectona)'), produtoChave('Creamy Skincare', 'Sérum Facial Anti-Aging'))
+  assertNotEquals(produtoChave('TheraSkin', 'Gel Vitacid 0,25mg/g'), produtoChave('TheraSkin', 'Gel Vitacid 1mg/g'))
+  assertNotEquals(produtoChave('TheraSkin', 'Gel Vitacid 0,25mg/g'), produtoChave('TheraSkin', 'Vitacid Gel'))
+  assertNotEquals(produtoChave('Creamy', 'Ácido Glicólico 10%'), produtoChave('Creamy', 'Ácido Glicólico 5%'))
+  assertNotEquals(produtoChave('TheraSkin', 'Vitacid Plus'), produtoChave('TheraSkin', 'Vitacid'))
+})
+
+Deno.test('chave: marca diferente continua produto diferente (Buhra × Cura)', () => {
+  assertNotEquals(produtoChave('Buhra', 'Tropical Cleanser'), produtoChave('Cura', 'Tropical Cleanser'))
+})
+
+Deno.test('chave: tamanho e FPS como antes', () => {
+  assertEquals(produtoChave('ISDIN', 'Fusion Water FPS 50 50ml'), produtoChave('ISDIN', 'Fusion Water FPS50'))
+  assertNotEquals(produtoChave('ISDIN', 'Fusion Water FPS 50'), produtoChave('ISDIN', 'Fusion Water FPS 30'))
+})
+
+Deno.test('cache: acha a análise guardada com a chave antiga e com o nome em outra ordem', async () => {
+  const { linhas, supabase } = banco()
+  const hash = await perfilHash(ctx(), 'pt')
+  const antiga = produtoChaveAntiga('Essential', 'Serum Niacinamida Boost NH+')!
+  linhas.push({ id: 'velho', user_id: 'u1', produto_chave: antiga, perfil_hash: hash, created_at: new Date(Date.now() - 86_400_000).toISOString(), resultado: { status: 'ok', compatibilidade: 85 } })
+  const chaves = chavesDoCache('Essential', 'NH+ Sérum Niacinamida Boost')
+  assertEquals(chaves.length, 2) // nova + antiga deste nome
+  // Guardado com a chave antiga: acha quem escreve o nome igual ao de antes.
+  assertEquals((await buscarNoCache(supabase, 'u1', chavesDoCache('Essential', 'Serum Niacinamida Boost NH+'), hash))?.id, 'velho')
+  // Gravado com a chave nova, acha em qualquer ordem.
+  linhas.push({ id: 'novo', user_id: 'u1', produto_chave: produtoChave('Essential', 'Serum Niacinamida Boost NH+'), perfil_hash: hash, created_at: new Date().toISOString(), resultado: { status: 'ok', compatibilidade: 85 } })
+  assertEquals((await buscarNoCache(supabase, 'u1', chaves, hash))?.id, 'novo')
 })
