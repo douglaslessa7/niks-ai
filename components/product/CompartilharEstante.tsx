@@ -18,7 +18,7 @@ import { NIKS_LOGO_PINK } from '../onboarding/kit';
 import { compartilharNoStories, instagramStoriesDisponivel } from '../../modules/niks-instagram-stories';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Compartilhar a estante (1.71). Folha que sobe com a prévia da imagem no topo (muda ao vivo
+// Compartilhar a estante (1.72). Folha que sobe com a prévia da imagem no topo (muda ao vivo
 // com as opções) e três saídas: Instagram (Stories), Compartilhar (folha do iOS, com o texto e o
 // link da App Store) e Salvar imagem. Referência de formato: docs/design/compartilhar-estante/.
 //
@@ -27,7 +27,7 @@ import { compartilharNoStories, instagramStoriesDisponivel } from '../../modules
 // estante tirada pelo `Shelf` (`capturar`); no "Lista", a grade dos produtos.
 //
 // Instagram: só aparece com o App ID da Meta no `.env` (`EXPO_PUBLIC_META_APP_ID`), o módulo
-// nativo na build (`modules/niks-instagram-stories`, a partir da 1.71) e o Instagram instalado.
+// nativo na build (`modules/niks-instagram-stories`, a partir da 1.72) e o Instagram instalado.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const LINK_APP_STORE = 'https://apps.apple.com/app/id6760590018';
@@ -55,12 +55,12 @@ type Opcoes = { estilo: Estilo; tamanho: Tamanho; nota: boolean; nome: boolean }
 
 // ── A imagem ────────────────────────────────────────────────────────────────
 
-// `rosa`: a logo rosa da marca (#FF5EA8, a do splash e do onboarding, `NIKS_LOGO_PINK`), usada no
-// topo da imagem; sem ela, a `niks-logo` de sempre.
-function Marca({ tamanho, rosa = false }: { tamanho: number; rosa?: boolean }) {
+// Marca no topo e no rodapé da imagem: a logo rosa (#FF5EA8, a do splash e do onboarding,
+// `NIKS_LOGO_PINK`) + "NIKS".
+function Marca({ tamanho }: { tamanho: number }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <Image source={rosa ? NIKS_LOGO_PINK : require('../../assets/home/niks-logo.png')} style={{ width: tamanho, height: tamanho, resizeMode: 'contain' }} />
+      <Image source={NIKS_LOGO_PINK} style={{ width: tamanho, height: tamanho, resizeMode: 'contain' }} />
       <Text style={{ marginLeft: tamanho * 0.3, fontSize: tamanho * 0.92, fontWeight: '800', letterSpacing: tamanho * 0.06, color: INK }}>NIKS</Text>
     </View>
   );
@@ -82,7 +82,7 @@ const Cartao = forwardRef<View, CartaoProps>(function Cartao({ opcoes, itens, es
       <LinearGradient colors={[TOPO_IMG, '#FCEAF2', BASE_IMG]} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
       <View style={{ flex: 1, paddingHorizontal: 24, paddingTop: story ? 40 : 24 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 26 }}>
-          <Marca tamanho={story ? 17 : 15} rosa />
+          <Marca tamanho={story ? 17 : 15} />
           {opcoes.nome && !!primeiro && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               {foto

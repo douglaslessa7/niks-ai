@@ -309,7 +309,7 @@ export default function RecomendacaoProdutos() {
     if (Math.abs(dy) > 6 || y < 40) lastY.current = y;
   };
   const shelfRef = useRef<ShelfHandle>(null);
-  // Tela de compartilhar a estante (1.71): aberta depois de tirar a foto da estante ('sem' = a
+  // Tela de compartilhar a estante (1.72): aberta depois de tirar a foto da estante ('sem' = a
   // foto falhou; abre assim mesmo, o estilo Lista não precisa dela).
   const [fotoEstante, setFotoEstante] = useState<FotoEstante | 'sem' | null>(null);
   const abrirCompartilhar = async () => {
@@ -726,7 +726,7 @@ export default function RecomendacaoProdutos() {
             <Text style={p47.topTitle}>{t('Meus produtos')}</Text>
           </View>
         )}
-        {/* 1.71: sem botões no topo da estante. O "Editar" saiu (remover = na tela do produto;
+        {/* 1.72: sem botões no topo da estante. O "Editar" saiu (remover = na tela do produto;
             reorganizar = segurar e arrastar) e o compartilhar virou a pílula embaixo da estante. */}
       </View>
     </>
@@ -1036,7 +1036,7 @@ export default function RecomendacaoProdutos() {
                 onScan={escanearDaEstante}
                 tutMark={tutShelf}
               />
-              {/* Compartilhar a estante (1.71): pílula embaixo da estante, centralizada. */}
+              {/* Compartilhar a estante (1.72): pílula embaixo da estante, centralizada. */}
               {!editing && colState === 'ready' && colecao.length > 0 && (
                 <TouchableOpacity activeOpacity={0.85} onPress={abrirCompartilhar} style={p47.pilulaCompartilhar} accessibilityRole="button" accessibilityLabel={t('Compartilhar estante')}>
                   <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5v6A2 2 0 0 0 7 20.5h10a2 2 0 0 0 2-2v-6" /></Svg>
@@ -1344,7 +1344,7 @@ const p47 = StyleSheet.create({
   shelfTagText: { fontSize: 12, fontWeight: '600', letterSpacing: -0.1, color: '#C0206A' },
   // "Editar"/"OK" da estante, no topo: texto rosa (o mesmo do "Ver todos"/"Cancelar").
   // Sem folga à esquerda: o alvo "edit" do tutorial começa no texto, como no design.
-  // Compartilhar a estante (1.71, referência docs/design/compartilhar-estante): pílula branca
+  // Compartilhar a estante (1.72, referência docs/design/compartilhar-estante): pílula branca
   // centralizada logo abaixo da estante.
   pilulaCompartilhar: {
     alignSelf: 'center', marginTop: 4, height: 36, paddingHorizontal: 16, borderRadius: 18,

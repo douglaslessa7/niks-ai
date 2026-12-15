@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
 // Ponte para `ios/NiksInstagramStoriesModule.swift`. O módulo só existe a partir da build que o
-// inclui (1.71): num app sem ele (dev client antigo, Android) tudo responde "indisponível".
+// inclui (1.72): num app sem ele (dev client antigo, Android) tudo responde "indisponível".
 
 type Nativo = {
   disponivel(): Promise<boolean>;

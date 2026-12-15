@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Tutorial de primeira entrada da tela de PRODUTOS — paradas dos designs 59a–59d
 // (Claude Design, NiksProductsTutorial.dc.html). O overlay é o `TutorialOverlay`;
-// aqui ficam as paradas, copiadas do `STOPS` do design (a do "Editar" saiu na 1.71, com o
+// aqui ficam as paradas, copiadas do `STOPS` do design (a do "Editar" saiu na 1.72, com o
 // botão). A parada dos recomendados rola a
 // tela até o fim (os recomendados). Os alvos são registrados por
 // `recomendacao-produtos.tsx` e `components/product/Shelf.tsx`.

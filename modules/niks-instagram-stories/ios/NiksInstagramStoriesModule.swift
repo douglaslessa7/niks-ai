@@ -1,7 +1,7 @@
 import ExpoModulesCore
 import UIKit
 
-// Compartilhar direto no Stories do Instagram (1.71, "Compartilhar estante").
+// Compartilhar direto no Stories do Instagram (1.72, "Compartilhar estante").
 //
 // Como a Meta pede (developers.facebook.com/docs/instagram-platform/sharing-to-stories):
 //   1. a imagem vai para a área de transferência com as chaves `com.instagram.sharedSticker.*`,

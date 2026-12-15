@@ -278,7 +278,7 @@ function DropMark({ m }: { m: Marca }) {
 }
 
 /** `capturar`: foto só da estante, sobre o rosa do fundo (PNG temporário). Usada pela tela de
- *  compartilhar (`CompartilharEstante`, 1.71), que monta a imagem final em volta dela. */
+ *  compartilhar (`CompartilharEstante`, 1.72), que monta a imagem final em volta dela. */
 export type ShelfHandle = { capturar: () => Promise<{ uri: string; width: number; height: number } | null> };
 
 type Props = {
