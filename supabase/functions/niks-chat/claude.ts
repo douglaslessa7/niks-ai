@@ -1,5 +1,6 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@0.131.0'
 import { USO_ZERO, type ChamadaFerramenta, type RespostaModelo, type Uso } from './model.ts'
+import { tipoFalhaAnthropic } from '../_shared/anthropic-falha.ts'
 
 // NIKS Chat no Claude Sonnet 5.5 (out/2026). Mesma interface do OpenAIModel (model.ts):
 // devolve o TEXTO em pedaços (o app recebe exatamente o mesmo formato de antes), as
@@ -13,6 +14,11 @@ import { USO_ZERO, type ChamadaFerramenta, type RespostaModelo, type Uso } from 
 // modelo e continua a resposta no MESMO stream — o app não percebe diferença.
 
 export type ConfigClaude = { modelo: string; esforco: string; cacheTtl: '5m' | '1h' }
+
+// 15/dez/2026: falha da Anthropic DEPOIS do primeiro texto (erro no meio do stream, ou resposta
+// cortada no limite de tokens) → o roteador devolve a continuação do gpt-5.4-mini, que segue no
+// MESMO stream a partir do que já saiu. null/erro → aviso de interrompido, como antes.
+export type Continuar = (parcial: string, falha: string) => Promise<ReadableStream<Uint8Array> | null>
 
 // Consultas que a NIKS pode pedir no meio da resposta. `definicoes` já no formato Anthropic.
 export type Consultas = {
@@ -86,6 +92,7 @@ export class ClaudeModel {
     images?: Array<{ base64: string; mimeType: string }>,
     tools?: unknown[],
     consultas?: Consultas,
+    continuar?: Continuar,
   ): RespostaClaude {
     const cfg = this.cfg
     const client = this.client
@@ -124,6 +131,8 @@ export class ClaudeModel {
     let rodada = 0
     let algoSaiu = false   // texto ou proposta — depois disso não há mais troca de modelo
     let houveTexto = false // já foi texto para a tela
+    let textoEnviado = '' // o que já foi para a tela (para a continuação pelo gpt)
+    let ultimoStop: string | null = null
     let pediuConsulta = false
     let abandonada = false
     let timerAbandono: ReturnType<typeof setTimeout> | undefined
@@ -178,6 +187,24 @@ export class ClaudeModel {
         const enviar = (s: string) => {
           if (abandonada) return
           try { ctrl.enqueue(encoder.encode(s)) } catch { abandonar() /* stream fechado */ }
+        }
+        const continuarComGpt = async (falha: string) => {
+          try {
+            const s = continuar ? await continuar(textoEnviado, falha) : null
+            if (!s) throw new Error('sem continuação')
+            const leitor = s.getReader()
+            const dec = new TextDecoder()
+            while (true) {
+              const { value, done } = await leitor.read()
+              if (done) break
+              if (abandonada) { leitor.cancel().catch(() => {}); break }
+              const t = dec.decode(value, { stream: true })
+              if (t) enviar(t)
+            }
+          } catch (e) {
+            console.warn('niks-chat/claude: continuação pelo gpt falhou', (e as Error)?.message ?? e)
+            enviar(AVISO_INTERROMPIDO)
+          }
         }
         try {
           while (true) {
@@ -238,11 +265,12 @@ export class ClaudeModel {
                   if (ev.delta?.type === 'text_delta' && ev.delta.text) {
                     // Texto de uma ida nova depois de texto anterior: parágrafo novo (vira
                     // outra bolha no app).
-                    if (!textoNestaRodada && houveTexto) enviar('\n\n')
+                    if (!textoNestaRodada && houveTexto) { enviar('\n\n'); textoEnviado += '\n\n' }
                     textoNestaRodada = true
                     houveTexto = true
                     marcarSaida()
                     charsRodada += ev.delta.text.length
+                    textoEnviado += ev.delta.text
                     enviar(ev.delta.text)
                   } else if (ev.delta?.type === 'input_json_delta') {
                     const b = blocos.get(ev.index)
@@ -274,6 +302,7 @@ export class ClaudeModel {
             // O que o modelo pediu nesta ida. A proposta é terminal (vai para o cartão no
             // flush do index.ts, como antes); só consulta faz o loop continuar.
             const final: any = await sdkStream.finalMessage()
+            ultimoStop = final?.stop_reason ?? null
             const pedidas = (final?.content ?? []).filter((b: any) => b?.type === 'tool_use' && nomesConsulta.has(b.name))
             if (final?.stop_reason !== 'tool_use' || pedidas.length === 0 || chamadas.length > 0 || !consultas) break
 
@@ -299,13 +328,19 @@ export class ClaudeModel {
             messages.push({ role: 'assistant', content: final.content }, { role: 'user', content: resultados })
           }
           if (!algoSaiu) rejeitarPrimeiro(new Error('resposta-vazia'))
+          // Cortada no limite de tokens depois de texto: o gpt termina a resposta.
+          else if (houveTexto && ultimoStop === 'max_tokens' && !abandonada) await continuarComGpt('cortada')
           try { ctrl.close() } catch { /* a usuária já fechou o chat */ }
         } catch (err) {
           // Antes do primeiro texto: o roteador troca de modelo. Depois: a resposta termina
           // com o que já foi enviado (não dá para trocar sem repetir texto na tela) — e, se
           // caiu no meio de uma consulta, avisa que não terminou.
           if (!algoSaiu) rejeitarPrimeiro(err)
-          else {
+          else if (houveTexto && continuar && !abandonada && !controller.signal.aborted) {
+            // 15/dez/2026: erro no meio do texto (500/529, 429, conexão…) → o gpt continua.
+            console.warn('niks-chat/claude: erro depois do primeiro texto, gpt continua', (err as Error)?.message ?? err)
+            await continuarComGpt(tipoFalhaAnthropic(err))
+          } else {
             console.warn('niks-chat/claude: erro depois do primeiro texto', (err as Error)?.message ?? err)
             if (rodada > 1 && houveTexto && !controller.signal.aborted) {
               try { enviar(AVISO_INTERROMPIDO) } catch { /* stream já fechado */ }

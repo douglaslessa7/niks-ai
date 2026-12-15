@@ -78,6 +78,13 @@ type Chamada = {
 export const AVISO_FALHA = 'Estou com instabilidade agora. Tenta de novo em alguns minutos?'
 export const AVISO_FALHA_EN = "I'm having some trouble right now. Could you try again in a few minutes?"
 
+// Instrução para o gpt continuar uma resposta do Claude que caiu no meio (15/dez/2026).
+export function notaContinuacao(parcial: string, en?: boolean): string {
+  return en
+    ? `\n\n[Your previous reply was cut off by a technical failure. You already wrote this to the user:\n<<<\n${parcial}\n>>>\nContinue from the exact point where it stopped, without repeating anything already written and without mentioning the interruption. If it was already complete, write nothing.]`
+    : `\n\n[Sua resposta anterior foi interrompida por uma falha técnica. Você já escreveu para a usuária exatamente isto:\n<<<\n${parcial}\n>>>\nContinue a partir do ponto exato em que parou, sem repetir nada do que já foi escrito e sem mencionar a interrupção. Se a resposta já estava completa, não escreva nada.]`
+}
+
 function respostaFixa(texto: string): { stream: ReadableStream<Uint8Array>; ferramentas: Promise<ChamadaFerramenta[]> } {
   const bytes = new TextEncoder().encode(texto)
   return {
@@ -119,8 +126,22 @@ export async function responder(args: {
 
   for (const conta of contas) {
     const inicio = Date.now()
-    const c = new ClaudeModel(cfg, conta.apiKey).stream(systemPrompt, contextPack, images, tools, consultas)
-    const chamada: Chamada = {
+    // 15/dez/2026: falhou depois do 1º texto → o gpt-5.4-mini continua dali (linha própria em
+    // ia_custos com `continuacao: <falha>`; a do Claude fica com `interrompida: <falha>`).
+    let chamada: Chamada
+    const continuar = async (parcial: string, falha: string) => {
+      chamada.motivo = `interrompida: ${falha} → ${MODELO_OPENAI}`
+      console.warn('niks-chat/roteador: Claude falhou no meio da resposta, gpt-5.4-mini continua —', falha)
+      const inicioC = Date.now()
+      const o = await geminiModel.stream(systemPrompt, contextPack + notaContinuacao(parcial, args.en), images, [])
+      chamadas.push({
+        provedor: 'openai', modelo: MODELO_OPENAI, esforco: null, conta: null, uso: o.uso, inicio: inicioC,
+        primeiroTextoMs: null, fim: o.uso.then(() => Date.now()), motivo: `continuacao: ${falha}`,
+      })
+      return o.stream
+    }
+    const c = new ClaudeModel(cfg, conta.apiKey).stream(systemPrompt, contextPack, images, tools, consultas, continuar)
+    chamada = {
       provedor: 'anthropic', modelo: cfg.modelo, esforco: cfg.esforco, conta: conta.id, uso: c.uso, inicio,
       primeiroTextoMs: null, fim: c.uso.then(() => Date.now()), motivo: null,
       registros: c.registros, rodadas: c.rodadas,

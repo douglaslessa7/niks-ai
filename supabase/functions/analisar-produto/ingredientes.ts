@@ -6,15 +6,20 @@
 // 5) Produto sem linha → busca na internet em segundo plano (Haiku + conferências do código),
 //    só se `reservar_busca` liberar (busca ligada em ingredientes_config + teto do dia).
 // Qualquer falha aqui só faz o scan seguir como antes (sem lista).
+// 15/dez/2026: QUALQUER falha da Anthropic (crédito, chave, 429, 500/529, fora do ar, timeout,
+// resposta vazia/cortada/ilegível) vai para a OpenAI, com o tipo da falha em `fallback_motivo`.
 import Anthropic from 'npm:@anthropic-ai/sdk@0.131.0'
 import { contasDisponiveis, marcarProblema, problemaDaConta } from '../_shared/anthropic-contas.ts'
+import { motivoFalha, tipoFalhaAnthropic, tipoRespostaRuim } from '../_shared/anthropic-falha.ts'
 import { chaveProduto, conferirLista, escolherLinha, origemLegivel, tipoDaFonte, type LinhaTabela } from '../_shared/ingredientes.ts'
 import { buscarComReserva, chamarBuscaOpenAI, custoBusca, exigirJsonBusca, type RespostaBusca } from './busca_reserva.ts'
 import { lerConfigModelo } from '../_shared/modelo-novo.ts'
 import { identificarReserva, lerIdentOpenAI, MINI_IDENT } from './identificar_reserva.ts'
+import { transcreverRotuloGpt } from './rotulo_reserva.ts'
 
 // deno-lint-ignore no-explicit-any
 type Supabase = any
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void }
 type Imagem = { base64: string; mimeType: string }
 
 const HAIKU = 'claude-haiku-5-5'
@@ -140,12 +145,13 @@ async function identificarHaiku(supabase: Supabase, userId: string, imagens: Ima
     const { c, msg } = r.valor
     const ms = Date.now() - t0
     EdgeRuntime.waitUntil(registrar(supabase, funcaoCusto, userId, HAIKU, msg.usage, ms, c.conta))
-    const s = jsonDe(textoDe(msg))
-    if (!s) return { ident: null, motivo: 'haiku: json ilegível' }
+    const texto = textoDe(msg)
+    const s = msg.stop_reason === 'max_tokens' ? null : jsonDe(texto)
+    if (!s) return { ident: null, motivo: motivoFalha('haiku', tipoRespostaRuim(texto, msg.stop_reason)) }
     return { ident: { marca: s.marca ?? null, nome: s.nome ?? null, tem_lista: !!s.tem_lista_ingredientes, ms }, motivo: null }
   } catch (e) {
     console.error('ingredientes: identificar', (e as Error)?.message ?? e)
-    return { ident: null, motivo: `haiku: ${String((e as Error)?.message ?? e).slice(0, 120)}` }
+    return { ident: null, motivo: motivoFalha('haiku', tipoFalhaAnthropic(e), String((e as Error)?.message ?? e)) }
   }
 }
 
@@ -267,21 +273,40 @@ export function aplicarOrigem(result: any, a: ListaAchada | null, ident: Identif
   return mud
 }
 
-/** 4) Transcreve o rótulo da foto (Sonnet). Devolve a linha a gravar, ou null. */
-export async function transcreverRotulo(supabase: Supabase, userId: string, imagens: Imagem[], funcaoCusto: string): Promise<{ marca: string | null; nome: string | null; inci: string[]; concentracoes: any[] } | null> {
+type Transcricao = { marca: string | null; nome: string | null; inci: string[]; concentracoes: any[] }
+
+/**
+ * 4) Transcreve o rótulo da foto (Sonnet). Devolve a linha a gravar, ou null (lista incompleta ou
+ * ilegível NA FOTO). 15/dez/2026: Sonnet falhou de qualquer jeito → o mesmo pedido no gpt-5.4-mini.
+ */
+export async function transcreverRotulo(supabase: Supabase, userId: string, imagens: Imagem[], funcaoCusto: string): Promise<Transcricao | null> {
   const t0 = Date.now()
-  const r = await comConta(supabase, async (c) => ({
-    c,
-    msg: await c.client.messages.create({
-      model: SONNET, max_tokens: 4000,
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA_TRANSC } },
-      system: TRANSC, messages: [{ role: 'user', content: [...imagens.slice(0, 2).map(imgBloco), { type: 'text', text: 'Transcreva a lista de ingredientes.' }] }],
-    } as any) as any,
-  }))
-  if (!r.ok) return null
-  const { c, msg } = r.valor
-  await registrar(supabase, funcaoCusto, userId, SONNET, msg.usage, Date.now() - t0, c.conta)
-  const s = jsonDe(textoDe(msg))
+  let motivo: string
+  try {
+    const r = await comConta(supabase, async (c) => ({
+      c,
+      msg: await c.client.messages.create({
+        model: SONNET, max_tokens: 4000,
+        output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA_TRANSC } },
+        system: TRANSC, messages: [{ role: 'user', content: [...imagens.slice(0, 2).map(imgBloco), { type: 'text', text: 'Transcreva a lista de ingredientes.' }] }],
+      } as any) as any,
+    }))
+    if (r.ok) {
+      const { c, msg } = r.valor
+      await registrar(supabase, funcaoCusto, userId, SONNET, msg.usage, Date.now() - t0, c.conta)
+      const texto = textoDe(msg)
+      const s = msg.stop_reason === 'max_tokens' ? null : jsonDe(texto)
+      if (s) return lerTranscricao(s)
+      motivo = motivoFalha('sonnet', tipoRespostaRuim(texto, msg.stop_reason))
+    } else motivo = `sonnet: ${r.motivo}`
+  } catch (e) {
+    motivo = motivoFalha('sonnet', tipoFalhaAnthropic(e), String((e as Error)?.message ?? e))
+  }
+  console.warn('ingredientes: rótulo — Anthropic falhou, indo para o gpt-5.4-mini —', motivo)
+  return transcreverRotuloGpt({ supabase, userId, imagens, funcaoCusto, motivo, sistema: TRANSC, schema: SCHEMA_TRANSC, ler: lerTranscricao })
+}
+
+function lerTranscricao(s: any): Transcricao | null {
   if (!s?.inci?.length || !s.lista_completa || s.inci.length < 5 || s.inci.some((i: string) => i.includes('?'))) return null
   return { marca: s.marca ?? null, nome: s.nome ?? null, inci: s.inci, concentracoes: s.concentracoes ?? [] }
 }
@@ -289,7 +314,9 @@ export async function transcreverRotulo(supabase: Supabase, userId: string, imag
 /** 5) Busca na internet + conferências. Não grava: devolve o que gravaria. */
 export async function buscarNaInternet(supabase: Supabase, userId: string, marca: string, nome: string, funcaoCusto: string) {
   const t0 = Date.now()
-  const r = await comConta(supabase, async (c) => ({
+  let r: Awaited<ReturnType<typeof comConta<{ c: Cliente; msg: any }>>>
+  try {
+    r = await comConta(supabase, async (c) => ({
     c,
     msg: await c.client.messages.create({
       model: HAIKU, max_tokens: 6000, output_config: { effort: 'low' },
@@ -299,12 +326,26 @@ export async function buscarNaInternet(supabase: Supabase, userId: string, marca
       ],
       system: BUSCA, messages: [{ role: 'user', content: `Produto: ${marca} — ${nome}` }],
     } as any) as any,
-  }))
+    }))
+  } catch (e) {
+    // 15/dez/2026: 429, 500/529, fora do ar, timeout… também vão para a reserva (antes: erro, sem lista).
+    const motivo = motivoFalha('haiku', tipoFalhaAnthropic(e), String((e as Error)?.message ?? e))
+    console.warn('ingredientes: busca — Anthropic falhou, indo para a reserva —', motivo)
+    return buscarPelaReserva(supabase, userId, marca, nome, funcaoCusto, motivo)
+  }
   if (!r.ok) return buscarPelaReserva(supabase, userId, marca, nome, funcaoCusto, `haiku: ${r.motivo}`)
   const { c, msg } = r.valor
   await registrar(supabase, funcaoCusto, userId, HAIKU, msg.usage, Date.now() - t0, c.conta)
+  const texto = textoDe(msg)
+  const s = msg.stop_reason === 'max_tokens' ? null : jsonDe(texto)
+  if (!s) {
+    // Resposta vazia, cortada ou fora do formato → reserva (antes: "não encontrado").
+    const motivo = motivoFalha('haiku', tipoRespostaRuim(texto, msg.stop_reason))
+    console.warn('ingredientes: busca — resposta da Anthropic inutilizável, indo para a reserva —', motivo)
+    return buscarPelaReserva(supabase, userId, marca, nome, funcaoCusto, motivo)
+  }
   const urlsLidas = (msg.content ?? []).filter((b: any) => b.type === 'web_fetch_tool_result' && b.content?.type === 'web_fetch_result').map((b: any) => b.content.url)
-  return resultadoDaBusca(marca, nome, jsonDe(textoDe(msg)), urlsLidas, t0)
+  return resultadoDaBusca(marca, nome, s, urlsLidas, t0)
 }
 
 /** Resposta da busca (Haiku ou reserva) → o que vai para a tabela, com a conferência do código. */
@@ -417,6 +458,7 @@ export interface IdentificacaoRotina { marca: string; nome: string; categoria: s
 /** Identifica UM produto do lote. null = não identificado (ou falha da IA). */
 export async function identificarParaRotina(supabase: Supabase, userId: string, imagem: Imagem, funcaoCusto: string): Promise<IdentificacaoRotina | null> {
   const t0 = Date.now()
+  let motivo: string
   try {
     const r = await comConta(supabase, async (c) => ({
       c,
@@ -430,11 +472,17 @@ export async function identificarParaRotina(supabase: Supabase, userId: string, 
     if (!r.ok) return await identificarParaRotinaGpt(supabase, userId, imagem, funcaoCusto, r.motivo)
     const { c, msg } = r.valor
     await registrar(supabase, funcaoCusto, userId, HAIKU, msg.usage, Date.now() - t0, c.conta)
-    return lerIdentRotina(jsonDe(textoDe(msg)))
+    const texto = textoDe(msg)
+    const s = msg.stop_reason === 'max_tokens' ? null : jsonDe(texto)
+    // JSON lido com marca/nome null = o Haiku não conseguiu ler a embalagem: resposta válida, fica null.
+    if (s) return lerIdentRotina(s)
+    motivo = motivoFalha('haiku', tipoRespostaRuim(texto, msg.stop_reason))
   } catch (e) {
-    console.error('ingredientes: identificar (rotina)', (e as Error)?.message ?? e)
-    return null
+    // 15/dez/2026: 429, 500/529, fora do ar, timeout… também vão para o gpt (antes: null).
+    motivo = motivoFalha('haiku', tipoFalhaAnthropic(e), String((e as Error)?.message ?? e))
   }
+  console.warn('ingredientes: identificar (rotina) — Anthropic falhou, indo para o gpt-5.4-mini —', motivo)
+  return identificarParaRotinaGpt(supabase, userId, imagem, funcaoCusto, motivo)
 }
 
 function lerIdentRotina(s: any): IdentificacaoRotina | null {
