@@ -1,7 +1,7 @@
 // "Estamos confirmando seu pagamento" / "Ainda não recebemos a confirmação da Apple" (correção
 // 2b). Um componente só para o paywall do onboarding e o cadeado da convidada: a regra e o laço
 // moram em lib/esperaCompra.ts. Só desenha o conteúdo; quem usa decide o fundo e o container.
-import { ActivityIndicator, Text, TouchableOpacity } from 'react-native';
+import { ActivityIndicator, Platform, Text, TouchableOpacity } from 'react-native';
 import { t } from '../../lib/i18n';
 import { OB, ObPillButton } from '../onboarding/kit';
 import type { Confirmando } from '../../lib/esperaCompra';
@@ -30,7 +30,7 @@ export default function ConfirmandoPagamento({ estado, onRestaurar, secundario, 
   return (
     <>
       <Text style={{ fontSize: 20, lineHeight: 26, fontWeight: '700', color: OB.ink, textAlign: 'center' }}>
-        {t('Ainda não recebemos a confirmação da Apple')}
+        {Platform.OS === 'android' ? t('Ainda não recebemos a confirmação do Google Play') : t('Ainda não recebemos a confirmação da Apple')}
       </Text>
       <Text style={{ marginTop: 8, marginBottom: 28, fontSize: 16, lineHeight: 22, color: OB.sub, textAlign: 'center' }}>
         {t('Se o valor já foi cobrado, toque em "Restaurar compra". Você não paga de novo.')}

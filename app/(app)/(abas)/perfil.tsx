@@ -190,7 +190,7 @@ export default function Perfil() {
         t('Suas notificações já estão ativadas. Para gerenciá-las, acesse os ajustes do seu celular.'),
         [
           { text: t('Fechar'), style: 'cancel' },
-          { text: t('Abrir Ajustes'), onPress: () => Linking.openSettings() },
+          { text: Platform.OS === 'android' ? t('Abrir configurações') : t('Abrir Ajustes'), onPress: () => Linking.openSettings() },
         ]
       );
       return;
@@ -210,7 +210,7 @@ export default function Perfil() {
         t('Para receber notificações, ative-as nos ajustes do seu celular.'),
         [
           { text: t('Agora não'), style: 'cancel' },
-          { text: t('Abrir Ajustes'), onPress: () => Linking.openSettings() },
+          { text: Platform.OS === 'android' ? t('Abrir configurações') : t('Abrir Ajustes'), onPress: () => Linking.openSettings() },
         ]
       );
     }
@@ -222,7 +222,9 @@ export default function Perfil() {
       t('Apagar minha conta'),
       // 1.64 (2): apagar a conta não cancela a assinatura da Apple (14 assinaturas ficaram
       // pagas sem conta, 24/nov/2026). Só texto: o cancelamento é dela, nos Ajustes.
-      t('Você tem certeza que deseja apagar a sua conta? Essa ação é irreversível.\n\nApagar a conta não cancela a sua assinatura da Apple. Para parar a cobrança, cancele em Ajustes do iPhone › seu nome › Assinaturas › NIKS.'),
+      Platform.OS === 'android'
+        ? t('Você tem certeza que deseja apagar a sua conta? Essa ação é irreversível.\n\nApagar a conta não cancela a sua assinatura do Google Play. Para parar a cobrança, cancele no app Google Play › seu perfil › Pagamentos e assinaturas › Assinaturas › NIKS.')
+        : t('Você tem certeza que deseja apagar a sua conta? Essa ação é irreversível.\n\nApagar a conta não cancela a sua assinatura da Apple. Para parar a cobrança, cancele em Ajustes do iPhone › seu nome › Assinaturas › NIKS.'),
       [
         { text: t('Cancelar'), style: 'cancel' },
         {

@@ -110,7 +110,7 @@ const Cartao = forwardRef<View, CartaoProps>(function Cartao({ opcoes, itens, es
         <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: story ? 30 : 16 }}>
           <Marca tamanho={story ? 14 : 12} />
           <Text style={{ marginTop: 4, fontSize: story ? 12 : 11, fontWeight: '600', color: CINZA, letterSpacing: -0.1 }}>
-            {t('Baixe o NIKS na App Store')}
+            {Platform.OS === 'android' ? t('Baixe o NIKS no Google Play') : t('Baixe o NIKS na App Store')}
           </Text>
         </View>
       </View>

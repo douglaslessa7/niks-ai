@@ -296,7 +296,7 @@ export default function Login() {
                   activeOpacity={0.7}
                   style={{ height: 44, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Text style={{ fontSize: 16, color: OB.sub }}>{t('Voltar para Apple e Google')}</Text>
+                  <Text style={{ fontSize: 16, color: OB.sub }}>{Platform.OS === 'android' ? t('Voltar para o Google') : t('Voltar para Apple e Google')}</Text>
                 </TouchableOpacity>
               </>
             )}

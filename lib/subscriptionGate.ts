@@ -15,7 +15,7 @@
 // `restorePurchases()` só roda depois de o Superwall devolver `restored`.
 //
 // Ver "Guard de assinatura — Superwall + RevenueCat" no README.
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import Purchases from 'react-native-purchases';
 import type { CustomerInfo } from 'react-native-purchases';
 import { isSubscribed } from './revenuecat';
@@ -149,7 +149,9 @@ export async function confirmarPremiumDetalhado({
 
 const AVISO_TRANSFERENCIA = {
   titulo: t('Não conseguimos transferir sua assinatura'),
-  texto: t('Sua assinatura da Apple está ligada a outra conta do NIKS e não conseguimos trazê-la para esta conta agora. Confira sua internet e toque em "Restaurar compra". Se continuar, escreva para support@niksaiapp.com.'),
+  texto: Platform.OS === 'android'
+    ? t('Sua assinatura do Google Play está ligada a outra conta do NIKS e não conseguimos trazê-la para esta conta agora. Confira sua internet e toque em "Restaurar compra". Se continuar, escreva para support@niksaiapp.com.')
+    : t('Sua assinatura da Apple está ligada a outra conta do NIKS e não conseguimos trazê-la para esta conta agora. Confira sua internet e toque em "Restaurar compra". Se continuar, escreva para support@niksaiapp.com.'),
   botao: t('Entendi'),
 };
 

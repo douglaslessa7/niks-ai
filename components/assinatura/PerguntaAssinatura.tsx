@@ -3,7 +3,7 @@
 // mesmo que "Restaurar compra" (origem `restaurar`); "Agora não" volta para a tela anterior
 // ou, sem tela atrás, abre o login (`paywall-soft`, 1.68).
 // Textos aprovados em 09/nov/2026.
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Platform, Text, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';
 import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { haptics } from '../../lib/haptics';
@@ -14,7 +14,9 @@ export const PERGUNTA_ASSINATURA_LIGADA = true;
 
 export const TEXTOS_PERGUNTA = {
   titulo: t('Você já tem uma assinatura do NIKS'),
-  texto: t('Esta Apple ID já tem uma assinatura ativa do NIKS. Quer usar essa assinatura nesta conta? Se ela estiver em outra conta, aquela conta perde o acesso.'),
+  texto: Platform.OS === 'android'
+    ? t('Esta conta do Google Play já tem uma assinatura ativa do NIKS. Quer usar essa assinatura nesta conta? Se ela estiver em outra conta, aquela conta perde o acesso.')
+    : t('Esta Apple ID já tem uma assinatura ativa do NIKS. Quer usar essa assinatura nesta conta? Se ela estiver em outra conta, aquela conta perde o acesso.'),
   usar: t('Usar nesta conta'),
   agoraNao: t('Agora não'),
 };
