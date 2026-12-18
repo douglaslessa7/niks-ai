@@ -65,6 +65,7 @@ import { pedirReembolsoDeTeste } from '../../../lib/reembolsoTeste';
 import { BG_STOPS, homeTheme, isNightTheme } from '../../../lib/homeTheme';
 import HorariosRotina from '../../../components/rotina/HorariosRotina';
 import { usePuxarParaAtualizar } from '../../../hooks/usePuxarParaAtualizar';
+import EscolherIntegrante, { type Escolha } from '../../../components/grupos/EscolherIntegrante';
 
 const INK = '#121212';
 const INK_MUTE = '#8A8A93';
@@ -121,6 +122,8 @@ function Row({
 }
 
 const ICON = { size: 19, color: '#FFFFFF', strokeWidth: 2 } as const;
+
+type Opcao = { nome: string; acao: () => void };
 
 export default function Perfil() {
   useAbaVista('/perfil'); // Mixpanel: Screen Viewed no foco da aba
@@ -180,6 +183,7 @@ export default function Perfil() {
   // Cabeçalho fixo: transparente no topo; ao rolar ganha o fundo rosado + linha.
   const [scrolled, setScrolled] = useState(false);
   const alvoDesfoque = useAlvoDesfoque();
+  const [folhaAndroid, setFolhaAndroid] = useState<Escolha<Opcao> | null>(null);
 
   const handleNotifications = async () => {
     haptics.tap();
@@ -286,7 +290,7 @@ export default function Perfil() {
   const editName = () => { haptics.tap(); router.push('/set-name' as any); };
   const pickPhoto = usePickProfilePhoto();
 
-  // Tocar na foto/nome: folha de ações nativa do iOS (no Android, o alerta do sistema).
+  // Tocar na foto/nome: folha de ações nativa do iOS (no Android, a folha própria com as mesmas opções).
   const openEditOptions = () => {
     // Sem foto de perfil, "Adicionar"; com foto, "Mudar" (09/nov/2026).
     const textoFoto = fotoUrl ? t('Mudar foto de perfil') : t('Adicionar foto de perfil');
@@ -301,11 +305,11 @@ export default function Perfil() {
       );
       return;
     }
-    Alert.alert(t('Editar perfil'), undefined, [
-      { text: textoFoto, onPress: () => { pickPhoto(); } },
-      { text: t('Mudar nome'), onPress: editName },
-      { text: t('Cancelar'), style: 'cancel' },
-    ]);
+    // Android: a mesma folha do iPhone (components/grupos/EscolherIntegrante.android.tsx).
+    setFolhaAndroid({ titulo: '', lista: [
+      { nome: textoFoto, acao: () => { pickPhoto(); } },
+      { nome: t('Mudar nome'), acao: editName },
+    ], fn: (o) => o.acao() });
   };
 
   const initial = nome ? nome.trim()[0]?.toUpperCase() ?? '?' : '?';
@@ -530,6 +534,7 @@ export default function Perfil() {
         )}
         <Text style={styles.headerTitle}>{t('Perfil')}</Text>
       </View>
+      {Platform.OS === 'android' && <EscolherIntegrante escolha={folhaAndroid} onFechar={() => setFolhaAndroid(null)} />}
     </View>
   );
 }

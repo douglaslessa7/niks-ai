@@ -26,6 +26,7 @@ import { haptics } from '../../../lib/haptics';
 import { loteDeHoje } from '../../../lib/rotinaLotes';
 import { abrirMontarRotina } from '../../../lib/abrirMontarRotina';
 import VoltarPelaBorda from '../../../components/VoltarPelaBorda';
+import EscolherIntegrante, { type Escolha } from '../../../components/grupos/EscolherIntegrante';
 import { t, emIngles, idioma, DIAS_CURTOS_EN, MESES_CURTOS_EN } from '../../../lib/i18n';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -442,6 +443,8 @@ function typingMs(text: string): number {
 }
 
 // ── Main screen ───────────────────────────────────────────────────────────────
+type Opcao = { nome: string; acao: () => void }
+
 export default function NiksChat() {
   useAbaVista('/niks-chat'); // Mixpanel: Screen Viewed no foco da aba
   const router = useRouter();
@@ -494,6 +497,7 @@ export default function NiksChat() {
     const t = setTimeout(() => setSemTextoNovo(true), SEM_TEXTO_MS);
     return () => clearTimeout(t);
   }, [aoVivo?.id, aoVivoTamanho]);
+  const [folhaAndroid, setFolhaAndroid] = useState<Escolha<Opcao> | null>(null)
   const [pendingImages,        setPendingImages]        = useState<Array<{ base64: string; mimeType: string; uri: string }>>([]);
   const [historyVisible,       setHistoryVisible]       = useState(false);
   const [historyConversations, setHistoryConversations] = useState<HistoryConversation[]>([]);
@@ -1005,11 +1009,11 @@ export default function NiksChat() {
         (i) => { if (i === 0) pickImage('camera'); if (i === 1) pickImage('gallery') },
       )
     } else {
-      Alert.alert(t('Enviar foto'), undefined, [
-        { text: t('Tirar foto'), onPress: () => pickImage('camera') },
-        { text: t('Escolher da galeria'), onPress: () => pickImage('gallery') },
-        { text: t('Cancelar'), style: 'cancel' },
-      ])
+      // Android: a mesma folha do iPhone (components/grupos/EscolherIntegrante.android.tsx).
+      setFolhaAndroid({ titulo: '', lista: [
+        { nome: t('Tirar foto'), acao: () => pickImage('camera') },
+        { nome: t('Escolher da galeria'), acao: () => pickImage('gallery') },
+      ], fn: (o) => o.acao() })
     }
   }
 
@@ -1620,6 +1624,7 @@ export default function NiksChat() {
           </ScrollView>
         </Sensivel>
       </Animated.View>
+      {Platform.OS === 'android' && <EscolherIntegrante escolha={folhaAndroid} onFechar={() => setFolhaAndroid(null)} />}
     </View>
     </VoltarPelaBorda>
   );
