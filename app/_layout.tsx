@@ -437,7 +437,7 @@ export default function RootLayout() {
     <>
     {/* ShareIntentProvider por fora de tudo (exigência do expo-share-intent).
         `scheme` explícito: o app tem vários CFBundleURLSchemes (Google Sign-In etc.). */}
-    <ShareIntentProvider options={{ scheme: 'niks-ai', disabled: Platform.OS !== 'ios' }}>
+    <ShareIntentProvider options={{ scheme: 'niks-ai', disabled: Platform.OS !== 'ios' && Platform.OS !== 'android' }}>
     <PaywalloProvider config={PAYWALLO_CONFIG}>
       <MixpanelProvider>
         <SuperwallProvider
