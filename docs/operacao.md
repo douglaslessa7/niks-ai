@@ -259,7 +259,7 @@ Feita às ~20 h UTC, sem mudar nada. Fontes: CLI da Adapty (`analytics chart`, `
 
 ## Patches e extensões
 
-- `patches/`: `react-native+0.83.4`, `expo-share-intent+6.1.1`, `@virex-tech+paywallo-sdk+2.10.2` (sem ele o iPhone vira "android"), `expo-superwall+1.0.9` (motivo real da falha de pagamento; é Swift, exige build nova).
+- `patches/`: `react-native+0.83.4`, `expo-share-intent+6.1.1`, `expo-superwall+1.0.9` (motivo real da falha de pagamento; é Swift, exige build nova).
 - Atualizou um pacote com patch? Veja se o upstream já corrigiu; senão `npx patch-package <pacote>` e leia o patch antes de commitar.
 - Não recriar o patch do `@expo/cli`.
 - A target da Share Extension não pode se chamar `NIKS`. A Action Extension usa storyboard, nunca `NSExtensionPrincipalClass`.
