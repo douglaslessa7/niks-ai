@@ -5,7 +5,7 @@
 // • Uma tentativa por vez. Enquanto ela carrega, `iniciar` devolve null.
 // • O limite é por ETAPA, não do toque ao fim: na `janela` quem demora é a pessoa (senha, Face ID,
 //   escolher a conta), e um limite curto cortaria quem está digitando.
-// • Passou do limite: registra `signup_timed_out` e destrava. Na etapa `login` o pedido também é
+// • Passou do limite: registra `signup_timed_out`, destrava e avisa (`aoPassarDoLimite`). Na etapa `login` o pedido também é
 //   cancelado (`sinal`), para ele não terminar depois por cima de outra conta.
 // • A resposta que chega atrasada ainda vale, se ela não começou outra tentativa (`vale`).
 //
@@ -24,7 +24,7 @@ export const LIMITE_ETAPA_MS: Record<EtapaCadastro, number> = {
 
 type Track = (evento: string, props: Record<string, unknown>) => void;
 
-/** A pessoa fechou a janela do Google. `code` fica no protótipo: o alerta que a tela já mostra não muda. */
+/** A pessoa fechou a janela do Google. A "Criar Conta" não mostra alerta; a tela de Login ainda mostra a mensagem. */
 export class LoginCancelado extends Error {
   get code() { return 'LOGIN_CANCELADO'; }
 }
@@ -71,6 +71,8 @@ export function criarTentativas(deps: {
   track: Track;
   /** Opção carregando agora, ou null (botões livres). */
   aoMudar: (metodo: MetodoCadastro | null) => void;
+  /** O botão destravou porque a etapa passou do limite: a tela mostra o aviso. */
+  aoPassarDoLimite?: (metodo: MetodoCadastro) => void;
   limites?: Record<EtapaCadastro, number>;
 }) {
   const limites = deps.limites ?? LIMITE_ETAPA_MS;
@@ -110,6 +112,7 @@ export function criarTentativas(deps: {
           deps.track('signup_timed_out', { method: metodo, etapa: e, limite_s: Math.round(limites[e] / 1000) });
           soltar();
           if (e === 'login') { pedidoCancelado = true; ctrl.abort(); }
+          deps.aoPassarDoLimite?.(metodo);
         }, limites[e]);
       },
       erro(err) {

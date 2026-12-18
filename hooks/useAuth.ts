@@ -50,7 +50,7 @@ export function useAuth() {
 
       await GoogleSignin.hasPlayServices()
       const userInfo = await GoogleSignin.signIn()
-      // Fechou a janela: mesmo erro de antes para a tela, mas dá para saber que foi cancelamento.
+      // Fechou a janela: a tela reconhece com `foiCancelado` (a de Login ainda mostra a mensagem).
       if (userInfo.type === 'cancelled') throw new LoginCancelado(t('Sem token do Google'))
       const idToken = userInfo.data?.idToken
 

@@ -197,7 +197,14 @@ export default function Signup() {
   // • `conclusao`: `salvarConta` + `finishOnboarding` uma vez só, em qualquer caminho (Apple,
   //   Google, e-mail). Tentar de novo enquanto roda espera a mesma; se falhar, recomeça.
   const [carregando, setCarregando] = useState<MetodoCadastro | null>(null);
-  const [tentativas] = useState(() => criarTentativas({ track, aoMudar: setCarregando }));
+  const [tentativas] = useState(() => criarTentativas({
+    track,
+    aoMudar: setCarregando,
+    aoPassarDoLimite: (metodo) => Alert.alert(
+      metodo === 'email' ? t('Erro ao criar conta') : t('Erro'),
+      t('Demorou mais que o normal. Toque de novo para continuar.'),
+    ),
+  }));
   useEffect(() => tentativas.encerrar, [tentativas]);
   const entrando = carregando !== null;
   const localLoading = carregando === 'email';
@@ -364,10 +371,9 @@ export default function Signup() {
       await entrarComConta(tentativa, userId);
       navegou = true;
     } catch (e: any) {
-      const cancelou = foiCancelado(e);
-      if (cancelou) tentativa.cancelou();
-      // O Google já mostrava este alerta também ao fechar a janela: segue igual (1.72 só mede).
-      if (cancelou ? tentativa.vale() : tentativa.erro(e)) Alert.alert(t('Erro'), textoDoErro(e));
+      // Fechou a janela do Google: sem alerta, como na Apple (até a 1.71 aparecia "Erro {}").
+      if (foiCancelado(e)) tentativa.cancelou();
+      else if (tentativa.erro(e)) Alert.alert(t('Erro'), textoDoErro(e));
     } finally {
       if (!navegou) tentativa.soltar();
     }

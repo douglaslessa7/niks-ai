@@ -9,12 +9,14 @@ const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function montar(limites = { janela: 30, login: 30, gravacao: 30 }) {
   const eventos: [string, Record<string, unknown>][] = [];
   const estados: (string | null)[] = [];
+  const avisos: string[] = [];
   const c = criarTentativas({
     track: (e, p) => { eventos.push([e, p]); },
     aoMudar: (m) => { estados.push(m); },
+    aoPassarDoLimite: (m) => { avisos.push(m); },
     limites,
   });
-  return { c, eventos, estados };
+  return { c, eventos, estados, avisos };
 }
 
 Deno.test('uma tentativa por vez; soltar libera a próxima', () => {
@@ -28,8 +30,8 @@ Deno.test('uma tentativa por vez; soltar libera a próxima', () => {
   assertEquals(estados, ['apple', null, 'google', null]);
 });
 
-Deno.test('login passa do limite: registra, destrava, cancela o pedido e não vira erro', async () => {
-  const { c, eventos, estados } = montar();
+Deno.test('login passa do limite: registra, destrava, avisa uma vez, cancela o pedido e não vira erro', async () => {
+  const { c, eventos, estados, avisos } = montar();
   const a = c.iniciar('apple', 'janela')!;
   a.etapa('login');
   await espera(60);
@@ -37,6 +39,7 @@ Deno.test('login passa do limite: registra, destrava, cancela o pedido e não vi
   assertEquals(estados, ['apple', null]);
   assert(a.sinal.aborted);
   assertEquals(a.erro(new Error('Aborted')), false);
+  assertEquals(avisos, ['apple']);
   assertEquals(eventos.length, 1);
   const b = c.iniciar('apple', 'janela');
   assert(b !== null);
@@ -76,13 +79,14 @@ Deno.test('tentativa velha não mexe na nova', async () => {
   b.soltar();
 });
 
-Deno.test('concluir para o limite e mantém travado', async () => {
-  const { c, eventos, estados } = montar();
+Deno.test('concluir para o limite, sem aviso, e mantém travado', async () => {
+  const { c, eventos, estados, avisos } = montar();
   const a = c.iniciar('apple', 'janela')!;
   a.etapa('gravacao');
   a.concluir();
   await espera(60);
   assertEquals(eventos, []);
+  assertEquals(avisos, []);
   assertEquals(estados, ['apple']);
 });
 
@@ -113,10 +117,10 @@ Deno.test('tipo do erro: só código, nunca a mensagem', () => {
   assertEquals(tipoDoErro(null), 'desconhecido');
 });
 
-Deno.test('cancelamento do Google é reconhecido e o alerta continua igual', () => {
+Deno.test('cancelamento do Google é reconhecido e mantém a mensagem da tela de Login', () => {
   const e = new LoginCancelado('Sem token do Google');
   assert(foiCancelado(e) && !foiCancelado(new Error('x')));
-  assertEquals(JSON.stringify(e), JSON.stringify(new Error('Sem token do Google')));
+  assertEquals(e.message, 'Sem token do Google');
 });
 
 Deno.test('sinal: só nos pedidos que criam sessão, e um pedido só', () => {
