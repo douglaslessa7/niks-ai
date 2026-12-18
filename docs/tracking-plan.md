@@ -79,7 +79,7 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 | `nav_folha_reparada` | O vigia da pilha consertou uma 2ª cópia do app | `telas` | `app/_layout.tsx` |
 | `nav_folha_evitada` | 1.68+: navegação para tela do app ignorada porque a carta estava no topo (o toque que criava a "folha") | `destino` (caminho, ex.: `/skincare`) | `lib/navegar.ts`, `app/_layout.tsx` |
 | `push_aberto` | Toque numa notificação | `tipo`, `kind`, `dia` | `lib/pushToque.ts` |
-| `atualizacao_aviso_visto` / `_atualizar` / `_agora_nao` | Aviso de versão nova | `instalada`, `loja` | `components/AvisoAtualizacao.tsx` |
+| `atualizacao_aviso_visto` / `_atualizar` / `_agora_nao` | Aviso de versão nova | `instalada`, `loja` (iPhone: versão, ex. "1.71"; Android: número da build, o versionCode) | `components/AvisoAtualizacao.tsx` |
 
 ### Onboarding
 

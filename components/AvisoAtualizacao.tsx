@@ -8,7 +8,9 @@
 // SÓ na Home, com conta logada e ASSINANTE, depois que a Home carregou e fora dos tutoriais:
 // quem decide é o `(app)/_layout` (prop `liberado`). Nunca no onboarding, paywall ou login.
 //
-// Só iOS. TestFlight/Metro com versão MAIOR que a da loja: nada aparece. Sem internet, a App
+// iOS: App Store (abaixo). Android: o Google Play, pela API oficial de atualização dentro do
+// app (`modules/niks-atualizacao`), que só responde em app instalado pela loja; o "Atualizar"
+// abre a página do NIKS no Google Play. TestFlight/Metro com versão MAIOR que a da loja: nada aparece. Sem internet, a App
 // Store sem resposta em 6 s ou a versão ilegível: nada aparece (na dúvida, não incomoda).
 // ⚠️ Só chega a quem já tem a versão com este código: quem está numa versão anterior não vê.
 // ⚠️ 01/dez/2026 — por que nunca apareceu (`atualizacao_aviso_visto` = 0): a App Store devolve
@@ -25,6 +27,8 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { haptics } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { trackFora } from '../lib/mixpanel/MixpanelProvider';
+import { LINK_GOOGLE_PLAY } from '../lib/linksLoja';
+import { versaoNoGooglePlay } from '../modules/niks-atualizacao';
 
 const BUNDLE = 'br.com.niksai.app';
 const APP_STORE = 'https://apps.apple.com/app/id6760590018';
@@ -53,6 +57,15 @@ const avisar = (a: Aviso) => { aviso = a; ouvintes.forEach((f) => f()); };
 
 /** Pergunta à App Store a versão publicada e liga o aviso se a instalada for mais antiga. */
 export async function verificarAtualizacao(): Promise<void> {
+  if (Platform.OS === 'android') {
+    // Google Play: compara pelo número da build (versionCode); o rótulo da versão não vem.
+    const loja = await versaoNoGooglePlay();
+    if (!loja?.disponivel) return;
+    const versao = String(loja.versionCode);
+    trackFora('atualizacao_aviso_visto', { instalada: Application.nativeBuildVersion ?? null, loja: versao });
+    avisar({ versao, url: LINK_GOOGLE_PLAY });
+    return;
+  }
   if (Platform.OS !== 'ios') return;
   const instalada = Application.nativeApplicationVersion;
   if (!instalada) return;
@@ -112,7 +125,7 @@ export default function AvisoAtualizacao({ liberado }: { liberado: boolean }) {
     haptics.action();
     trackFora('atualizacao_aviso_atualizar', { loja: atual.versao });
     const url = atual.url;
-    fechar(() => { void Linking.openURL(url).catch(() => Linking.openURL(APP_STORE)); });
+    fechar(() => { void Linking.openURL(url).catch(() => Linking.openURL(Platform.OS === 'android' ? LINK_GOOGLE_PLAY : APP_STORE)); });
   };
   const agoraNao = () => {
     haptics.tap();

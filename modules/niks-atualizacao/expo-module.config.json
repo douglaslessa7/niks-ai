@@ -1,0 +1,10 @@
+{
+  "platforms": [
+    "android"
+  ],
+  "android": {
+    "modules": [
+      "br.com.niksai.atualizacao.NiksAtualizacaoModule"
+    ]
+  }
+}

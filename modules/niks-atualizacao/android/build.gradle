@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'br.com.niksai'
+version = '1.0.0'
+
+android {
+  namespace "br.com.niksai.atualizacao"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // Play In-App Updates: pergunta ao Google Play se há versão nova do NIKS.
+  implementation "com.google.android.play:app-update:2.1.0"
+}
