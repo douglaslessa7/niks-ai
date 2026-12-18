@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Android 11+: sem isto o app não "vê" o Instagram instalado. -->
+  <queries>
+    <package android:name="com.instagram.android" />
+  </queries>
+  <application>
+    <!-- Entrega a imagem ao Instagram por content:// (só o cache do app). -->
+    <provider
+      android:name="br.com.niksai.instagramstories.NiksStoriesFileProvider"
+      android:authorities="${applicationId}.niksstories"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/niks_stories_paths" />
+    </provider>
+  </application>
+</manifest>
