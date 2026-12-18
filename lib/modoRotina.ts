@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { supabase } from './supabase';
 import { peekUserId } from './currentUser';
+import { mudarModoDoLembrete2h } from './lembrete2h';
 import { useAppStore } from '../store/onboarding';
 import { peopleSet, trackFora } from './mixpanel/MixpanelProvider';
 
@@ -42,4 +43,5 @@ export function escolherModoRotina(modo: ModoRotina, origem: 'escolha' | 'sem_pr
   else trackFora('pos_compra_modo_mudou', { de: antes, para: modo, motivo: 'sem_produtos' });
   peopleSet({ modo_rotina: modo });
   if (uid) void gravarModoRotina(uid, modo);
+  void mudarModoDoLembrete2h(modo); // o lembrete de 2 h foi agendado na compra, antes desta escolha
 }

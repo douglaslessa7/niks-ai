@@ -26,6 +26,7 @@ import {
   subscribeDownsellRequest,
 } from '../../lib/paywallFlow';
 import { avisarTransferenciaFalhou, confirmarPremiumDetalhado, ensureAnonymousRevenueCat, type ResultadoPortao } from '../../lib/subscriptionGate';
+import { agendarLembrete2h } from '../../lib/lembrete2h';
 import { pwDecisao } from '../../lib/paywallDebug';
 import { forcarPaywallDev } from '../../lib/devReset';
 import { PULAR_PAYWALL } from '../../lib/devPaywall';
@@ -233,6 +234,8 @@ export default function PaywallSoft() {
     setConfirmando(null);
     // Sinal explícito para o cadastro e as boas-vindas: SÓ aqui (purchased/restored confirmado).
     await marcarCompraNestaSessao(tipo === 'restored' ? 'restaurar' : 'compra');
+    // Lembrete de 2 h depois da compra (1.72), em segundo plano: não segura a saída do paywall.
+    if (tipo === 'purchased') void agendarLembrete2h();
     // 1.64: o paywall mostra a frase dos Termos — compra com conta logada registra o aceite.
     if (tipo === 'purchased') await registrarAceiteNaCompra();
     const comOnboarding = await liberarAnaliseCompleta();

@@ -19,6 +19,7 @@ import { getRoutineHistory, sessionDate, dateKey, type RoutinePeriod } from '../
 import { tipoDoPasso } from '../../lib/tipoPasso';
 import { diasDoPasso, seloFrequencia } from '../../lib/frequencia';
 import { janelaDoSkincare, noiteAntesDoHorario, periodoDoMomento, SKINCARE_SEMPRE_DISPONIVEL } from '../../lib/concluirSkincare';
+import { skincareComecou2h } from '../../lib/lembrete2h';
 import { comecarSessao } from '../../lib/sessaoSkincare';
 import { useContaTeste } from '../../lib/contaTeste';
 import { trackFora } from '../../lib/mixpanel/MixpanelProvider';
@@ -235,6 +236,7 @@ export default function Skincare() {
         periodo_mostrado: periodoDoMomento(new Date()),
         fora_do_horario: !janelaDoSkincare(periodo, new Date(), amTime, pmTime),
       });
+      void skincareComecou2h(); // o lembrete de 2 h depois da compra não vale mais
       router.push('/skincare-sessao' as any);
     });
   };

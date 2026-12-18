@@ -15,6 +15,7 @@ import { trackFora } from '../lib/mixpanel/MixpanelProvider';
 import { enviarCompraConfirmada } from '../lib/mixpanel/compraConfirmada';
 import { compraRecenteNoServidor } from '../lib/assinaturaServidor';
 import { lerCompraNestaSessao, marcarCompraNestaSessao } from '../lib/sinalCompra';
+import { agendarLembrete2h } from '../lib/lembrete2h';
 import { aberturaPeloLembrete, retomarProgresso } from '../lib/posCompraProgresso';
 import { restaurarBoasVindas } from '../lib/boasVindas';
 
@@ -41,7 +42,11 @@ async function compraConfirmadaNaRetomada(label: string, comSessao: boolean): Pr
   // Confirmada pelo servidor = compra feita NESTE aparelho: vale como o sinal do paywall (o
   // pós-compra e o cadastro exigem o sinal). Só "Superwall ACTIVE" não marca (qualquer
   // assinatura do Apple ID passaria).
-  if (ok && !sinal) await marcarCompraNestaSessao('compra');
+  if (ok && !sinal) {
+    await marcarCompraNestaSessao('compra');
+    // Compra deste aparelho que o paywall não chegou a confirmar: o lembrete de 2 h sai daqui.
+    if (srv?.confirmado === true) void agendarLembrete2h();
+  }
   const props = { tipo: 'retomada', fonte: ok ? 'servidor' : null, com_sessao: comSessao, servidor_compra: srv?.confirmado ?? null };
   if (ok) enviarCompraConfirmada(props);
   else trackFora('compra_sem_confirmacao', props);

@@ -23,7 +23,9 @@ import * as Notifications from 'expo-notifications';
 import { usePathname, useRouter } from 'expo-router';
 import { usePosCompraV2 } from './posCompraV2';
 import { useAcesso } from './acesso';
-import { peekUserId } from './currentUser';
+import { getUserId, peekUserId } from './currentUser';
+import { medirToqueSemConta } from './pushToque';
+import { TIPO_LEMBRETE_2H } from './regraLembrete2h';
 import { supabase } from './supabase';
 import { trackFora } from './mixpanel/MixpanelProvider';
 import { t } from './i18n';
@@ -207,7 +209,14 @@ export function usePosCompraProgresso() {
   useEffect(() => {
     const tratar = async (r: Notifications.NotificationResponse | null, comAppAberto: boolean) => {
       if (!r || r.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
-      if ((r.notification.request.content.data as { type?: string } | undefined)?.type !== TIPO_LEMBRETE) return;
+      const tipo = (r.notification.request.content.data as { type?: string } | undefined)?.type;
+      // Lembrete de 2 h (lib/lembrete2h.ts) tocado ainda sem conta: só mede; o app/index.tsx (ou a
+      // tela em que ela está) segue o pós-compra. Com conta, quem trata é o ToquePush.
+      if (tipo === TIPO_LEMBRETE_2H) {
+        if (!(await getUserId())) medirToqueSemConta(r);
+        return;
+      }
+      if (tipo !== TIPO_LEMBRETE) return;
       const chave = `${r.notification.request.identifier}|${r.notification.date}`;
       if (tratados.has(chave)) return;
       tratados.add(chave);

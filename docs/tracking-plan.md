@@ -78,7 +78,7 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 | `erro_tela` | ErrorBoundary da raiz ou de uma aba — **1 vez por sessão** por tela + erro (desde 01/dez/2026; antes o boundary da aba disparava em loop) | `tela`, `nome`, `mensagem`, `stack_topo` (4 primeiras linhas do stack, só funções/arquivo do bundle) | `app/_layout.tsx`, `components/ErroAba.tsx`, `lib/erroApp.ts` (`erroTelaUmaVez`) |
 | `nav_folha_reparada` | O vigia da pilha consertou uma 2ª cópia do app | `telas` | `app/_layout.tsx` |
 | `nav_folha_evitada` | 1.68+: navegação para tela do app ignorada porque a carta estava no topo (o toque que criava a "folha") | `destino` (caminho, ex.: `/skincare`) | `lib/navegar.ts`, `app/_layout.tsx` |
-| `push_aberto` | Toque numa notificação | `tipo`, `kind`, `dia` | `lib/pushToque.ts` |
+| `push_aberto` | Toque numa notificação | `tipo`, `kind`, `dia`; no `lembrete_2h` (1.72), também `modo`: `casa` \| `misto` \| `zero` \| `sem_modo` | `lib/pushToque.ts` |
 | `atualizacao_aviso_visto` / `_atualizar` / `_agora_nao` | Aviso de versão nova | `instalada`, `loja` | `components/AvisoAtualizacao.tsx` |
 
 ### Onboarding
@@ -128,6 +128,8 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 | `pos_compra_modo_mudou` | Escolheu `casa` ou `misto` e depois tocou "Não tenho produtos agora": vira `zero` | `de`, `para: 'zero'`, `motivo: 'sem_produtos'`; propriedade de pessoa `modo_rotina` | `lib/modoRotina.ts`, `app/(onboarding)/pc-criar-rotina.tsx` |
 | `pos_compra_retomado` | Reabriu o app com o pós-compra interrompido: volta à tela em que parou (01/dez/2026; antes sempre ao `pc-boas-vindas`, sem propriedades) | `tela` (pathname em que parou), `com_conta`, `origem`: `abertura` \| `notificacao`, `minutos_desde_inicio`, `produtos` (aceitos), `sem_produtos`; `sem_progresso: true` = sem tela gravada (build anterior ou mais de 7 dias), recomeça do início | `lib/posCompraProgresso.ts`, `app/index.tsx` |
 | `pos_compra_lembrete_agendado` / `_nao_agendado` | Começo do pós-compra SEM conta: notificação local para daqui a 10 min ("Falta pouco para garantir seu NIKS Premium"), cancelada quando a conta aparece ou o fluxo termina | `minutos` / `motivo: 'sem_permissao'` | `lib/posCompraProgresso.ts` |
+| `lembrete_2h_agendado` | 1.72: compra confirmada com a notificação já permitida; lembrete local para 2 h depois, uma vez por conta. Trocar o modo depois não manda outro | `modo` (o da hora da compra, quase sempre `sem_modo`; o final vai no `push_aberto`), `minutos`, `com_conta`; `teste: true` no atalho de desenvolvimento | `lib/lembrete2h.ts` |
+| `lembrete_2h_cancelado` | 1.72: cancelado antes das 2 h | `motivo`: `skincare_iniciado` \| `ja_fez_skincare` \| `ja_recebeu` \| `outra_conta` \| `saiu_da_conta` \| `conta_apagada`, `modo` | `lib/lembrete2h.ts` |
 | `pos_compra_lembrete_aberto` | Tocou no lembrete (com o app fechado ou aberto) | `tela` (onde ela tinha parado), `com_conta` | `lib/posCompraProgresso.ts` |
 
 > **Meta do pós-compra (01/dez/2026): compra → `signup_completed` acima de 99%.** Na 1.66 (27/11–01/12) foi 91% (378 de 416 compradoras, por `superwall_alias`). Medida no relatório semanal (`scripts/relatorio-uso.py`, seção "Compra → conta"): compradoras com `purchase_completed`/`compra_confirmada` e, depois, `signup_completed`, mais a tela em que pararam as que não criaram conta. A ex-convidada (já tem conta) fica fora da conta.

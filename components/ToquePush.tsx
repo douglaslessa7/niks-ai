@@ -10,6 +10,7 @@ import { registrarToque, useToquePush, type DadosPush } from '../lib/pushToque';
 import { chaveEstado, estadoCartas } from '../lib/cartasServidor';
 import { getUserId } from '../lib/currentUser';
 import { writeCache } from '../lib/cache';
+import { rotaDoLembrete, TIPO_LEMBRETE_2H } from '../lib/regraLembrete2h';
 import { marcarConviteVisto, rotaConversaEspinha, useBalaoEspinha } from '../lib/espinhaAcompanhamento';
 
 export default function ToquePush() {
@@ -35,6 +36,8 @@ export default function ToquePush() {
   }, [router]);
   // Nova denúncia (só moderadoras recebem): abre a tela de revisão.
   useEffect(() => registrarToque('denuncia', () => { abrirComTrilha(['/home', '/revisao-denuncias']); }), [router]);
+  // Lembrete de 2 h depois da compra: a Home, ou a aba Rotina no modo zero. Nunca a sessão.
+  useEffect(() => registrarToque(TIPO_LEMBRETE_2H, (d) => { irPara(rotaDoLembrete(d.modo)); }), []);
   // Retorno de 24 h da espinha: abre a conversa, com a pergunta da NIKS já lá.
   useEffect(() => registrarToque('espinha_retorno', (d) => {
     if (typeof d.conversation_id !== 'string') return;

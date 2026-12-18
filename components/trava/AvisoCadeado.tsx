@@ -19,6 +19,7 @@ import { trackFora } from '../../lib/mixpanel/MixpanelProvider';
 import { enviarCompraConfirmada } from '../../lib/mixpanel/compraConfirmada';
 import { getUserId } from '../../lib/currentUser';
 import { registrarAceiteNaCompra } from '../../lib/aceiteTermos';
+import { agendarLembrete2h } from '../../lib/lembrete2h';
 import { aoCompraAprovadaDepois } from '../../lib/compraFalhou';
 
 const COR_CARTA = '#FFE3EF';
@@ -73,6 +74,7 @@ export default function AvisoCadeado() {
     setConfirmando(null);
     enviarCompraConfirmada({ origem: 'cadeado', tipo: origemCompra, fonte });
     await marcarCompraNestaSessao(origemCompra);
+    if (origemCompra === 'compra') void agendarLembrete2h(); // 1.72: em segundo plano
     // 1.64: o paywall mostra a frase dos Termos — registra o aceite (conta logada).
     if (origemCompra === 'compra') await registrarAceiteNaCompra();
     const uid = await getUserId();

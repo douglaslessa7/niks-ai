@@ -241,6 +241,8 @@ export async function zerarComoNovaUsuaria(): Promise<string | null> {
   try {
     const { cancelRoutineReminders } = await import('./routineReminders');
     await cancelRoutineReminders();
+    const { largarLembrete2h } = await import('./lembrete2h');
+    await largarLembrete2h('saiu_da_conta');
   } catch {}
   try {
     const { useAppStore } = await import('../store/onboarding');

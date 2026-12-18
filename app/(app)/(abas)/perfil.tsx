@@ -1,4 +1,5 @@
 import { zerarContaDev, type ModoRotina } from '../../../lib/tutorialHomeV2';
+import { agendarLembrete2hDev } from '../../../lib/lembrete2h';
 import { useAbaVista } from '../../../lib/mixpanel/useScreenTracking';
 // ─────────────────────────────────────────────────────────────────────────────
 // Perfil — na identidade da home nova (38e/51a, alarme 44a, progresso 43d):
@@ -464,6 +465,22 @@ export default function Perfil() {
                     { text: 'Casa', onPress: () => { void ensaiar('casa'); } },
                     { text: 'Misto', onPress: () => { void ensaiar('misto'); } },
                     { text: 'Zero', onPress: () => { void ensaiar('zero'); } },
+                    { text: 'Cancelar', style: 'cancel' },
+                  ]);
+                }}
+              />
+              {/* Lembrete de 2 h depois da compra (1.72) em 1 minuto, quantas vezes quiser. */}
+              <Row
+                icon={<Sparkles {...ICON} />}
+                label="Lembrete de 2 h em 1 minuto"
+                onPress={() => {
+                  haptics.tap();
+                  const agendar = async (modo: ModoRotina | null) => {
+                    Alert.alert('Lembrete de 2 h', await agendarLembrete2hDev(modo));
+                  };
+                  Alert.alert('Lembrete de 2 h em 1 minuto', 'Modo da rotina (só muda o lembrete):', [
+                    { text: 'Casa, misto ou sem modo', onPress: () => { void agendar(null); } },
+                    { text: 'Zero', onPress: () => { void agendar('zero'); } },
                     { text: 'Cancelar', style: 'cancel' },
                   ]);
                 }}

@@ -10,6 +10,7 @@ import { definirAcesso } from '../lib/acesso'
 import { clearAllCache } from '../lib/cache'
 import { resetUserId } from '../lib/currentUser'
 import { cancelRoutineReminders } from '../lib/routineReminders'
+import { largarLembrete2h } from '../lib/lembrete2h'
 import { resetRevenueCatIdentity } from '../lib/subscriptionGate'
 import { useAppStore } from '../store/onboarding'
 import { limparCompraNestaSessao } from '../lib/sinalCompra'
@@ -193,6 +194,7 @@ export function useAuth() {
   const signOut = async () => {
     // Antes do reset (em clearLocalData): o evento fica no perfil desta conta.
     trackFora('logout', {})
+    await largarLembrete2h('saiu_da_conta')
     // Um erro do Google (ex.: conta que nem entrou pelo Google) NÃO pode impedir o
     // logout do Supabase — antes, ele pulava o signOut e a sessão ficava no aparelho.
     try {
@@ -227,6 +229,7 @@ export function useAuth() {
     // tinha apagado tudo, quando nada foi apagado.
     if (error) throw error
     trackFora('conta_apagada', {}) // antes do reset: fica no perfil desta conta
+    await largarLembrete2h('conta_apagada')
 
     try { await GoogleSignin.signOut() } catch {}
     await supabase.auth.signOut({ scope: 'local' })
