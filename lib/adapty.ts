@@ -8,9 +8,11 @@
 //   (lib/mixpanel/superwallBridge.tsx, evento `transactionComplete`).
 // - Identidade: o mesmo id do Supabase usado no Mixpanel e no Superwall (`identificarAdapty`,
 //   chamado no identify do MixpanelProvider); `sairAdapty` no logout/apagar conta.
-// - Sem IP e sem IDFA (a Adapty aqui é só receita).
-// - Só iOS. Sem `EXPO_PUBLIC_ADAPTY_IOS_KEY` (chave PÚBLICA do SDK, no `.env`, fora do git)
-//   ou sem o módulo nativo (build antiga, Expo Go): não faz nada.
+// - Sem IP, sem IDFA e sem o ID de publicidade do Android (a Adapty aqui é só receita).
+// - iOS e Android, com a mesma chave PÚBLICA do SDK (`EXPO_PUBLIC_ADAPTY_IOS_KEY`, no `.env`,
+//   fora do git): a chave é do app da Adapty, que vale para as duas lojas. No Android a receita
+//   só aparece depois que o app Android for cadastrado no painel da Adapty (pacote e conta de
+//   serviço do Google Play). Sem a chave ou sem o módulo nativo (build antiga, Expo Go): não faz nada.
 // - Nunca lança e nunca atrasa o app: tudo em segundo plano, com teto.
 // - Sem integração Adapty → Mixpanel (o Mixpanel continua recebendo do app).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -40,7 +42,7 @@ export function iniciarAdapty(): Promise<Sdk | null> {
   if (ativacao) return ativacao;
   ativacao = (async () => {
     const apiKey = chave();
-    if (Platform.OS !== 'ios' || !apiKey) return null;
+    if ((Platform.OS !== 'ios' && Platform.OS !== 'android') || !apiKey) return null;
     let adapty: Sdk;
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -55,6 +57,7 @@ export function iniciarAdapty(): Promise<Sdk | null> {
           activateUi: false,
           ipAddressCollectionDisabled: true,
           ios: { idfaCollectionDisabled: true },
+          android: { adIdCollectionDisabled: true },
           logLevel: __DEV__ ? 'warn' : 'error',
           __ignoreActivationOnFastRefresh: __DEV__,
         }).then(() => true),
