@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { criarRenovacao } from './renovarSessao401'
+import { comSinalDoLogin } from './tentativaCadastro'
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL!
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!
@@ -10,7 +11,8 @@ const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!
 // Vale para banco, rpc, storage e functions.invoke; os fetch manuais usam o mesmo
 // `fetchComSessao`, e o chat (XHR) usa `tokenNovoApos401`.
 const renovacao = criarRenovacao({
-  fetch: (input, init) => fetch(input, init),
+  // `comSinalDoLogin`: só o login da tela "Criar Conta" pode ser cancelado ao passar do limite.
+  fetch: (input, init) => fetch(input, comSinalDoLogin(input, init)),
   anonKey: SUPABASE_ANON_KEY,
   tokenAtual: async () => (await supabase.auth.getSession()).data.session?.access_token ?? null,
   renovar: async () => {

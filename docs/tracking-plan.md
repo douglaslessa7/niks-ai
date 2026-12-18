@@ -73,7 +73,7 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 |---|---|---|---|
 | `first_open` | 1ª abertura da instalação (flag `mx:first_open_em` no AsyncStorage) | — | `lib/mixpanel/perfil.ts` (`registrarFirstOpen`) |
 | `app_opened` | Abertura do zero e volta depois de **30 s ou mais em segundo plano** (`background`; só `inactive` — central de notificações, folha de compra, Face ID — não conta) | `origem`: `cold` \| `foreground`; `segundos_fora` (só no foreground) | `app/_layout.tsx` |
-| `Screen Viewed` | Mudança de rota (telas da pilha e de fora do app; a ficha do produto da Rotina sai como `screen_name` "Ficha do Produto"; desde a 1.71 (2), as telas do "Completar perfil" saem como "Completar perfil · Início", "· Pergunta" (com `q`) e "· Salvando"; antes, com o pathname) | `screen_name`, `pathname`, `modo?`, `q?` | `lib/mixpanel/useScreenTracking.ts` |
+| `Screen Viewed` | Mudança de rota (telas da pilha e de fora do app; a ficha do produto da Rotina sai como `screen_name` "Ficha do Produto"; desde a 1.71 (2), as telas do "Completar perfil" saem como "Completar perfil · Início", "· Pergunta" (com `q`) e "· Salvando"; antes, com o pathname; desde a 1.72, `/por-que-rotina` sai como "Por que essa rotina": para juntar com a 1.71, filtre por `pathname`) | `screen_name`, `pathname`, `modo?`, `q?` | `lib/mixpanel/useScreenTracking.ts` |
 | `Screen Viewed` (aba) | Cada foco de aba (home, protocolo, produtos, chat, grupos, perfil) | `screen_name`, `pathname`, `aba: true` | `useAbaVista` nas 6 abas |
 | `erro_tela` | ErrorBoundary da raiz ou de uma aba — **1 vez por sessão** por tela + erro (desde 01/dez/2026; antes o boundary da aba disparava em loop) | `tela`, `nome`, `mensagem`, `stack_topo` (4 primeiras linhas do stack, só funções/arquivo do bundle) | `app/_layout.tsx`, `components/ErroAba.tsx`, `lib/erroApp.ts` (`erroTelaUmaVez`) |
 | `nav_folha_reparada` | O vigia da pilha consertou uma 2ª cópia do app | `telas` | `app/_layout.tsx` |
@@ -139,10 +139,16 @@ Todo relatório, funil e coorte de produto deve filtrar **`usuario_interno = fal
 | `login_viewed` | Tela de login aberta (1× por montagem) | — | `app/(onboarding)/login.tsx` |
 | `user_logged_in` | Login com sucesso | `method`: `email` \| `google` \| `apple` | `app/(onboarding)/login.tsx` |
 | `signup_completed` | Conta criada (logo depois do `identify`); por e-mail com confirmação pendente, sai ainda anônimo | `method`: `email` \| `google` \| `apple`, `confirmacao_pendente?` | `app/(onboarding)/signup.tsx` |
+| `signup_option_tapped` | 1.72: tocou numa opção da tela "Criar Conta". Apple e Google: a cada toque, inclusive nas novas tentativas. E-mail: no "Continuar com e-mail", que abre o formulário | `method`: `email` \| `google` \| `apple` | `app/(onboarding)/signup.tsx` |
+| `signup_cancelled` | 1.72: desistiu da opção, sem erro | `method`, `motivo`: `fechou_janela` (Apple, Google) \| `voltou` (e-mail: "Voltar para Apple e Google" ou "Usar outro e-mail"), `etapa`: `janela` \| `formulario` \| `confirmacao` \| `login` \| `gravacao` (as duas últimas: voltou com o e-mail carregando) | `lib/tentativaCadastro.ts` |
+| `signup_failed` | 1.72: a opção deu erro | `method`, `etapa`: `janela` \| `login` \| `gravacao`, `erro_tipo`: só o código do erro (ex.: `user_already_exists`, `ERR_REQUEST_FAILED`, `sem_conexao`, `sem_usuario`, `http_500`, `desconhecido`), nunca a mensagem, que pode trazer e-mail | `lib/tentativaCadastro.ts` |
+| `signup_timed_out` | 1.72: a etapa passou do limite e o botão destravou | `method`, `etapa`, `limite_s`: `janela` 120, `login` 30, `gravacao` 60 | `lib/tentativaCadastro.ts` |
 | `logout` | "Sair da conta" (antes do `reset`, fica no perfil da conta) | — | `hooks/useAuth.ts` (`signOut`) |
 | `conta_apagada` | Conta apagada com sucesso (antes do `reset`) | — | `hooks/useAuth.ts` (`deleteAccount`) |
 | `notif_permissao` | Resposta a um pedido de permissão de notificação (já concedida antes não gera evento) | `resultado`: `concedida` \| `negada`, `origem`: `onboarding` \| `perfil` \| `onboarding_antigo`, `pop_up` (o sistema ainda mostraria o pop-up) | `lib/notifications.ts` (`askPushPermission`) |
 | `convidada_conta_criada` | Conta da convidada sem premium | `grupo_id` | `app/(onboarding)/signup.tsx` |
+
+> **Etapas da tela "Criar Conta" (1.72).** `janela`: Apple ou Google na tela. `login`: pedido ao Supabase. `gravacao`: conta criada, gravando compra e perfil. `janela` e `login` saem com o id anônimo; em `gravacao`, depois do `identify`. Uma tentativa pode ter dois eventos: `signup_timed_out` e, se a resposta chegar atrasada, `signup_completed`, `signup_cancelled` ou `signup_failed`. Quem viu a tela e não tem `signup_option_tapped` não tocou em nada. `usuario_interno` vai em todos (super property).
 
 ### Paywall e compras (Superwall)
 
