@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'br.com.niksai'
+version = '1.0.0'
+
+android {
+  namespace "br.com.niksai.cameramirror"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // Mesma versão do expo-camera: lemos a PreviewView dele.
+  implementation "androidx.camera:camera-view:1.5.1"
+}

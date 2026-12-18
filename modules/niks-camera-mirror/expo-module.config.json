@@ -1,6 +1,16 @@
 {
-  "platforms": ["apple"],
+  "platforms": [
+    "apple",
+    "android"
+  ],
   "apple": {
-    "modules": ["NiksCameraMirrorModule"]
+    "modules": [
+      "NiksCameraMirrorModule"
+    ]
+  },
+  "android": {
+    "modules": [
+      "br.com.niksai.cameramirror.NiksCameraMirrorModule"
+    ]
   }
 }

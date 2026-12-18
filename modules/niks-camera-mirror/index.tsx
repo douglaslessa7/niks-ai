@@ -1,10 +1,11 @@
 import { requireNativeView, requireOptionalNativeModule } from 'expo';
 import { Platform, ViewProps } from 'react-native';
 
-// ── Espelho da câmera (iOS) ───────────────────────────────────────────────────
+// ── Espelho da câmera (iOS e Android) ─────────────────────────────────────────
 // Fundo AO VIVO, ampliado e borrado, da MESMA câmera que o `<CameraView>` da tela já
 // está exibindo. Usado pelas células vazias da grade em `app/(share)/share-capture.tsx`.
-// O porquê de ser nativo está no cabeçalho de `ios/NiksCameraMirrorView.swift`.
+// O porquê de ser nativo está no cabeçalho de `ios/NiksCameraMirrorView.swift`; o Android lê a
+// prévia do próprio expo-camera (`android/…/NiksCameraMirrorView.kt`).
 //
 // ⚠️ `cameraMirrorAvailable` NÃO é preciosismo. O módulo é NATIVO: ele só existe depois
 // de um `pod install` + build novo. Sem esta checagem, o app QUEBRARIA para quem
@@ -12,7 +13,7 @@ import { Platform, ViewProps } from 'react-native';
 // visual anterior (células escuras) até o build sair.
 
 const nativeModule =
-  Platform.OS === 'ios' ? requireOptionalNativeModule('NiksCameraMirror') : null;
+  Platform.OS === 'ios' || Platform.OS === 'android' ? requireOptionalNativeModule('NiksCameraMirror') : null;
 
 /** `true` só quando o módulo nativo está de fato dentro do binário em execução. */
 export const cameraMirrorAvailable = nativeModule != null;
