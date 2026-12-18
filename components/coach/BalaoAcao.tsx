@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   botao: {
     marginTop: 16, height: 50, borderRadius: 100, backgroundColor: PINK,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20,
-    ...(Platform.OS === 'ios' ? { boxShadow: '0px 10px 22px rgba(255,94,168,0.35)' } : {}),
+    boxShadow: '0px 10px 22px rgba(255,94,168,0.35)',
   },
   botaoTxt: { color: '#FFFFFF', fontSize: 17, fontWeight: '600', letterSpacing: -0.4 },
   links: { marginTop: 10, flexDirection: 'row', justifyContent: 'center', gap: 28 },
