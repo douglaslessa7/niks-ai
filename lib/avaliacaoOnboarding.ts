@@ -13,11 +13,12 @@ import { trackFora } from './mixpanel/MixpanelProvider';
 // App Store — aqui ele tiraria a usuária do meio do onboarding.
 //
 // Pede só quando TUDO confere; qualquer dúvida = não pede:
-//   · iOS;
+//   · iOS ou Android (no Android, o pop-up nativo do Google Play; só aparece em app instalado
+//     pela loja);
 //   · chave `avaliacao_config.avaliacao_onboarding` = 'brasil' (lida pela `grupos`, ação
 //     `convidada_status`; sem resposta em 3 s = não pede — o 'desligado' tem de valer sempre);
-//   · conta da App Store do Brasil (storefront 'BRA', pelo RevenueCat) — a região do iPhone
-//     só vai para o Mixpanel, não decide;
+//   · conta da App Store do Brasil (storefront 'BRA', pelo RevenueCat; no Android, a conta do
+//     Google Play, que pode vir 'BR') — a região do aparelho só vai para o Mixpanel, não decide;
 //   · nunca pedido neste aparelho (marca em AsyncStorage, gravada antes do pedido).
 // A cota da Apple (3×/365 dias) é a MESMA dos 3 momentos de dentro do app; a Apple pode não
 // mostrar, e no TestFlight nunca mostra — o evento do Mixpanel sai mesmo assim.
@@ -46,7 +47,7 @@ function comTeto<T>(p: Promise<T>, ms: number): Promise<T | null> {
 export async function decidirAvaliacaoOnboarding(): Promise<Avaliacao> {
   let regiao: string | null = null;
   try { regiao = getLocales()[0]?.regionCode ?? null; } catch {}
-  if (Platform.OS !== 'ios') return { decisao: 'nao_ios', storefront: null, regiao, chave: null };
+  if (Platform.OS !== 'ios' && Platform.OS !== 'android') return { decisao: 'nao_ios', storefront: null, regiao, chave: null };
 
   const [ja, status, loja, disponivel] = await Promise.all([
     AsyncStorage.getItem(MARCA).catch(() => null),
@@ -66,7 +67,8 @@ export async function decidirAvaliacaoOnboarding(): Promise<Avaliacao> {
   if (chave == null) return fim('sem_chave', 'bloqueado: servidor não devolveu avaliacao_onboarding (sem resposta em 3 s, tabela ausente ou função grupos antiga)');
   if (chave !== 'brasil') return fim('desligado', `bloqueado: chave do servidor = '${chave}'`);
   if (!storefront) return fim('sem_pais', 'bloqueado: storefront indisponível');
-  if (storefront.toUpperCase() !== 'BRA') return fim('fora_brasil', 'bloqueado: conta da App Store fora do Brasil');
+  const brasil = storefront.toUpperCase() === 'BRA' || (Platform.OS === 'android' && storefront.toUpperCase() === 'BR');
+  if (!brasil) return fim('fora_brasil', 'bloqueado: conta da loja fora do Brasil');
   if (!disponivel) return fim('indisponivel', 'bloqueado: StoreReview.isAvailableAsync() = false');
   return fim('pedida', 'todas as condições ok');
 }
@@ -96,7 +98,7 @@ export async function executarAvaliacaoOnboarding(a: Avaliacao): Promise<void> {
     regiao: a.regiao,
     chave: a.chave,
     versao: Constants.expoConfig?.version ?? null,
-    build: Constants.expoConfig?.ios?.buildNumber ?? null,
+    build: (Platform.OS === 'android' ? Constants.expoConfig?.android?.versionCode?.toString() : Constants.expoConfig?.ios?.buildNumber) ?? null,
     plataforma: Platform.OS,
   });
 }
