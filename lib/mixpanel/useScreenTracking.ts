@@ -106,6 +106,7 @@ const SCREEN_NAMES: Record<string, string> = {
   '/perfil': 'Perfil',
 
   // App — telas da pilha
+  '/por-que-rotina': 'Por que essa rotina', // até a 1.71 saía como `/por-que-rotina`
   '/skincare': 'Skincare (lista)',
   '/skincare-sessao': 'Skincare (sessão)',
   '/alarme': 'Alarme',

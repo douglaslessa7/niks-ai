@@ -15,6 +15,7 @@ import { useAppStore } from '../store/onboarding'
 import { limparCompraNestaSessao } from '../lib/sinalCompra'
 import { t } from '../lib/i18n'
 import { resetMixpanelFora, trackFora } from '../lib/mixpanel/MixpanelProvider'
+import { LoginCancelado } from '../lib/tentativaCadastro'
 import { esquecerPlano } from '../lib/mixpanel/perfil'
 import { esquecerIdentidadeSuperwall, reaplicarMixpanelNoSuperwall } from '../lib/mixpanel/superwallIdentidade'
 
@@ -23,6 +24,9 @@ GoogleSignin.configure({
   iosClientId: '436683236946-36te4gp3c6eid9frheokli00j0pnocd4.apps.googleusercontent.com',
   webClientId: '436683236946-lcml5qhbf6iudovdfbu6u9nrmveduv7i.apps.googleusercontent.com',
 })
+
+/** `antesDoLogin`: a janela da Apple/Google respondeu e o pedido ao Supabase vai sair. Pode lançar para desistir. */
+type OpcoesLogin = { antesDoLogin?: () => void }
 
 export function useAuth() {
   const [session, setSession] = useState<Session | null>(null)
@@ -40,15 +44,18 @@ export function useAuth() {
     return () => subscription.unsubscribe()
   }, [])
 
-  const signInWithGoogle = async (): Promise<Session> => {
+  const signInWithGoogle = async (opcoes?: OpcoesLogin): Promise<Session> => {
     try {
       setLoading(true)
 
       await GoogleSignin.hasPlayServices()
       const userInfo = await GoogleSignin.signIn()
+      // Fechou a janela: mesmo erro de antes para a tela, mas dá para saber que foi cancelamento.
+      if (userInfo.type === 'cancelled') throw new LoginCancelado(t('Sem token do Google'))
       const idToken = userInfo.data?.idToken
 
       if (!idToken) throw new Error(t('Sem token do Google'))
+      opcoes?.antesDoLogin?.()
 
       const { data, error } = await supabase.auth.signInWithIdToken({
         provider: 'google',
@@ -67,7 +74,7 @@ export function useAuth() {
     }
   }
 
-  const signInWithApple = async (): Promise<{ user: { id: string } } | null> => {
+  const signInWithApple = async (opcoes?: OpcoesLogin): Promise<{ user: { id: string } } | null> => {
     try {
       setLoading(true)
 
@@ -86,6 +93,7 @@ export function useAuth() {
       })
 
       if (!credential.identityToken) throw new Error(t('Sem identity token da Apple'))
+      opcoes?.antesDoLogin?.()
 
       const { data, error } = await supabase.auth.signInWithIdToken({
         provider: 'apple',

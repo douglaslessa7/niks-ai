@@ -23,6 +23,10 @@ import { avisarTransferenciaFalhou, comTetoRc, confirmPremium, ensureAnonymousRe
 import { entrarNoGrupoGuardado, lerCodigoGrupo } from '../../lib/convidada';
 import { convidadaLigada, validarCodigo } from '../../lib/gruposServidor';
 import { mensagemDoCodigo } from '../../lib/codigoConvite';
+import {
+  criarTentativas, foiCancelado, TentativaDescartada, usarSinalNoLogin,
+  type MetodoCadastro, type Tentativa,
+} from '../../lib/tentativaCadastro';
 import { t } from '../../lib/i18n';
 import { pwDecisao } from '../../lib/paywallDebug';
 import { PULAR_PAYWALL } from '../../lib/devPaywall';
@@ -51,7 +55,7 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 
 export default function Signup() {
   const router = useRouter();
-  const { signInWithGoogle, signInWithApple, loading } = useAuth();
+  const { signInWithGoogle, signInWithApple } = useAuth();
   const { saveToSupabase, armHomeTutorial, setSubscriptionVerified } = useAppStore();
   const { track, identify } = useMixpanel();
 
@@ -187,38 +191,58 @@ export default function Signup() {
   // `signup_completed` duas vezes ~10 s uma da outra). O `loading` do useAuth só cobre o login;
   // durante o logIn/restore do RevenueCat (teto de 30 s) os botões voltavam a funcionar, ela
   // tocava de novo e `salvarConta` + `finishOnboarding` rodavam duas vezes.
-  // • `entrandoRef`: trava de Apple/Google do toque até a navegação (só solta se não navegou:
-  //   cancelou o login ou deu erro). `entrando` mostra o spinner o tempo todo.
-  // • `contaConcluida`: `salvarConta` + `finishOnboarding` uma vez só, em qualquer caminho
-  //   (Apple, Google, e-mail). Se falhar no meio, solta para ela poder tentar de novo.
-  const entrandoRef = useRef(false);
-  const [entrando, setEntrando] = useState(false);
-  const contaConcluida = useRef(false);
-  const concluirComConta = async (userId: string) => {
-    if (contaConcluida.current) return;
-    contaConcluida.current = true;
-    try {
-      await salvarConta(userId);
-      await finishOnboarding();
-    } catch (e) {
-      contaConcluida.current = false;
-      throw e;
-    }
-  };
-  /** Roda o login social com a trava; `fn` devolve true quando navegou. */
-  const comTrava = async (fn: () => Promise<boolean>) => {
-    if (entrandoRef.current) return;
-    entrandoRef.current = true;
-    setEntrando(true);
-    let navegou = false;
-    try {
-      navegou = await fn();
-    } finally {
-      if (!navegou) {
-        entrandoRef.current = false;
-        setEntrando(false);
+  // • `tentativas` (lib/tentativaCadastro.ts, 1.72): uma tentativa por vez, do toque até a
+  //   navegação. Solta se ela cancelou, deu erro ou uma etapa passou do limite. `carregando` é a
+  //   opção em andamento (spinner).
+  // • `conclusao`: `salvarConta` + `finishOnboarding` uma vez só, em qualquer caminho (Apple,
+  //   Google, e-mail). Tentar de novo enquanto roda espera a mesma; se falhar, recomeça.
+  const [carregando, setCarregando] = useState<MetodoCadastro | null>(null);
+  const [tentativas] = useState(() => criarTentativas({ track, aoMudar: setCarregando }));
+  useEffect(() => tentativas.encerrar, [tentativas]);
+  const entrando = carregando !== null;
+  const localLoading = carregando === 'email';
+  const conclusao = useRef<Promise<void> | null>(null);
+  const concluirComConta = (userId: string) => {
+    conclusao.current ??= (async () => {
+      try {
+        await salvarConta(userId);
+        await finishOnboarding();
+      } catch (e) {
+        conclusao.current = null;
+        throw e;
       }
+    })();
+    return conclusao.current;
+  };
+  const contaRegistrada = useRef<string | null>(null);
+  /** Conta criada (qualquer opção): RevenueCat, identify e o resto da entrada. */
+  const entrarComConta = async (tentativa: Tentativa, userId: string) => {
+    tentativa.etapa('gravacao');
+    try {
+      await comTetoRc(Purchases.logIn(userId));
+      // Sincroniza o receipt da Apple com o usuário RC identificado.
+      // Sem isso, a compra feita pelo usuário anônimo não é transferida
+      // quando o usuário identificado já existia no RC (fluxo: paywall → signup).
+      await comTetoRc(Purchases.restorePurchases(), 30000);
+    } catch (rcErr) {
+      console.warn('[RevenueCat] logIn/restore failed after signup:', rcErr);
     }
+    if (!tentativa.vale()) return;
+    identify(userId);
+    // Tentou de novo depois do limite com a mesma conta: não conta o cadastro duas vezes.
+    if (contaRegistrada.current !== userId) {
+      contaRegistrada.current = userId;
+      track('signup_completed', { method: tentativa.metodo });
+    }
+    atualizarNomePerfil(useAppStore.getState().pendingName);
+    await concluirComConta(userId);
+    tentativa.concluir();
+  };
+  /** Vai sair o pedido ao Supabase: começa o limite do login e liga o cancelamento dele. */
+  const antesDoLogin = (tentativa: Tentativa) => () => {
+    if (!tentativa.vale()) throw new TentativaDescartada();
+    tentativa.etapa('login');
+    usarSinalNoLogin(tentativa.sinal);
   };
 
   // Só conta como "viu o cadastro" depois da trava liberar.
@@ -232,7 +256,6 @@ export default function Signup() {
   const [showPassword, setShowPassword] = useState(false);
   const [step, setStep] = useState<'email' | 'password'>('email');
   const [focusedField, setFocusedField] = useState<string | null>(null);
-  const [localLoading, setLocalLoading] = useState(false);
   const [waitingConfirmation, setWaitingConfirmation] = useState(false);
   const [emailSent, setEmailSent] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
@@ -243,11 +266,13 @@ export default function Signup() {
   const [comEmail, setComEmail] = useState(false);
   const abrirEmail = () => {
     haptics.tap();
+    track('signup_option_tapped', { method: 'email' });
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setComEmail(true);
   };
   const fecharEmail = () => {
     haptics.tap();
+    tentativas.voltouDoEmail();
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setComEmail(false);
     setStep('email');
@@ -272,38 +297,32 @@ export default function Signup() {
   const handleCreateAccount = async () => {
     haptics.action();
     if (!password.trim()) return;
+    const tentativa = tentativas.iniciar('email', 'login');
+    if (!tentativa) return;
+    let navegou = false;
     try {
-      setLocalLoading(true);
+      usarSinalNoLogin(tentativa.sinal);
       const { data, error } = await supabase.auth.signUp({
         email, password,
         options: { emailRedirectTo: 'niks-ai://auth/confirm' },
       });
-      if (error) { Alert.alert(t('Erro ao criar conta'), error.message ?? t('Tente novamente.')); return; }
-      if (!error && data.user && !data.session) {
+      if (!tentativa.vale()) return;
+      if (error) {
+        if (tentativa.erro(error)) Alert.alert(t('Erro ao criar conta'), error.message ?? t('Tente novamente.'));
+        return;
+      }
+      if (data.user && !data.session) {
         track('signup_completed', { method: 'email', confirmacao_pendente: true });
         setEmailSent(email);
         setWaitingConfirmation(true);
-      } else if (!error && data.session) {
-        if (data.session.user?.id) {
-          try {
-            await comTetoRc(Purchases.logIn(data.session.user.id));
-            // Sincroniza o receipt da Apple com o usuário RC identificado.
-            // Sem isso, a compra feita pelo usuário anônimo não é transferida
-            // quando o usuário identificado já existia no RC (fluxo: paywall → signup).
-            await comTetoRc(Purchases.restorePurchases(), 30000);
-          } catch (rcErr) {
-            console.warn('[RevenueCat] logIn/restore failed after signup:', rcErr);
-          }
-          identify(data.session.user.id);
-          track('signup_completed', { method: 'email' });
-          atualizarNomePerfil(useAppStore.getState().pendingName);
-          await concluirComConta(data.session.user.id);
-        }
+      } else if (data.session?.user?.id) {
+        await entrarComConta(tentativa, data.session.user.id);
+        navegou = true;
       }
     } catch (error: any) {
-      Alert.alert(t('Erro ao criar conta'), error?.message ?? t('Tente novamente.'));
+      if (tentativa.erro(error)) Alert.alert(t('Erro ao criar conta'), error?.message ?? t('Tente novamente.'));
     } finally {
-      setLocalLoading(false);
+      if (!navegou) tentativa.soltar();
     }
   };
 
@@ -320,58 +339,49 @@ export default function Signup() {
 
   const handleUseOtherEmail = () => {
     haptics.tap();
+    tentativas.voltouDoEmail('confirmacao');
     setWaitingConfirmation(false);
     setEmail(''); setPassword(''); setStep('email');
   };
 
-  const handleAppleSignIn = () => comTrava(async () => {
+  /** Apple e Google. `entrar` abre a janela e devolve o id da conta, ou null se ela cancelou. */
+  const entrarComSocial = async (
+    metodo: 'apple' | 'google',
+    entrar: (antes: () => void) => Promise<string | null | undefined>,
+    textoDoErro: (e: any) => string,
+  ) => {
+    const tentativa = tentativas.iniciar(metodo, 'janela');
+    if (!tentativa) return;
+    track('signup_option_tapped', { method: metodo });
     haptics.action();
+    let navegou = false;
     try {
-      const data = await signInWithApple();
-      if (!data) return false;
-      if (data.user?.id) {
-        try {
-          await comTetoRc(Purchases.logIn(data.user.id));
-          await comTetoRc(Purchases.restorePurchases(), 30000);
-        } catch (rcErr) {
-          console.warn('[RevenueCat] logIn/restore failed after signup:', rcErr);
-        }
-        identify(data.user.id);
-        track('signup_completed', { method: 'apple' });
-        atualizarNomePerfil(useAppStore.getState().pendingName);
-        // Só com conta criada (antes ia para a home mesmo sem `user.id`).
-        await concluirComConta(data.user.id);
-        return true;
-      }
-    } catch (error: any) {
-      Alert.alert(t('Erro'), error?.message ?? t('Tente novamente.'));
+      const userId = await entrar(antesDoLogin(tentativa));
+      if (!tentativa.vale()) return;
+      if (userId === null) { tentativa.cancelou(); return; }
+      // Só com conta criada (antes ia para a home mesmo sem `user.id`).
+      if (!userId) { tentativa.erro({ code: 'sem_usuario' }); return; }
+      await entrarComConta(tentativa, userId);
+      navegou = true;
+    } catch (e: any) {
+      const cancelou = foiCancelado(e);
+      if (cancelou) tentativa.cancelou();
+      // O Google já mostrava este alerta também ao fechar a janela: segue igual (1.72 só mede).
+      if (cancelou ? tentativa.vale() : tentativa.erro(e)) Alert.alert(t('Erro'), textoDoErro(e));
+    } finally {
+      if (!navegou) tentativa.soltar();
     }
-    return false;
-  });
+  };
 
-  const handleGoogleSignIn = () => comTrava(async () => {
-    haptics.action();
-    try {
-      const session = await signInWithGoogle();
-      if (session?.user?.id) {
-        try {
-          await comTetoRc(Purchases.logIn(session.user.id));
-          await comTetoRc(Purchases.restorePurchases(), 30000);
-        } catch (rcErr) {
-          console.warn('[RevenueCat] logIn/restore failed after signup:', rcErr);
-        }
-        identify(session.user.id);
-        track('signup_completed', { method: 'google' });
-        atualizarNomePerfil(useAppStore.getState().pendingName);
-        // Só com conta criada (antes ia para a home mesmo sem sessão).
-        await concluirComConta(session.user.id);
-        return true;
-      }
-    } catch (error: any) {
-      Alert.alert(t('Erro'), JSON.stringify(error));
-    }
-    return false;
-  });
+  const handleAppleSignIn = () => entrarComSocial('apple', async (antes) => {
+    const data = await signInWithApple({ antesDoLogin: antes });
+    return data ? data.user?.id : null;
+  }, (e) => e?.message ?? t('Tente novamente.'));
+
+  const handleGoogleSignIn = () => entrarComSocial('google', async (antes) => {
+    const session = await signInWithGoogle({ antesDoLogin: antes });
+    return session?.user?.id;
+  }, (e) => JSON.stringify(e));
 
   const emailActive = email.trim().length > 0;
   const passwordActive = password.trim().length > 0;
@@ -472,12 +482,12 @@ export default function Signup() {
                   <TouchableOpacity
                     onPress={handleAppleSignIn}
                     activeOpacity={0.85}
-                    disabled={loading || entrando}
+                    disabled={entrando}
                     style={[wide, {
                       backgroundColor: OB.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
                     }]}
                   >
-                    {loading || entrando ? <ActivityIndicator color="#FFFFFF" /> : (
+                    {entrando ? <ActivityIndicator color="#FFFFFF" /> : (
                       <>
                         <Svg width={20} height={20} viewBox="0 0 24 24">
                           <Path d="M17.05 12.04c-.03-2.71 2.21-4.01 2.31-4.07-1.26-1.84-3.22-2.09-3.92-2.12-1.67-.17-3.26 1-4.11 1-.86 0-2.17-.98-3.57-.95-1.84.03-3.54 1.07-4.49 2.71-1.92 3.33-.49 8.25 1.38 10.96.91 1.32 2 2.8 3.4 2.75 1.37-.06 1.89-.88 3.54-.88 1.65 0 2.12.88 3.57.85 1.47-.03 2.4-1.35 3.3-2.68 1.04-1.54 1.47-3.04 1.49-3.12-.03-.01-2.87-1.1-2.9-4.36zM14.5 4.27c.75-.91 1.26-2.17 1.12-3.43-1.08.04-2.39.72-3.17 1.62-.7.8-1.31 2.08-1.15 3.32 1.21.09 2.45-.61 3.2-1.51z" fill="#FFFFFF" />
@@ -490,12 +500,12 @@ export default function Signup() {
                 <TouchableOpacity
                   onPress={handleGoogleSignIn}
                   activeOpacity={0.85}
-                  disabled={loading || entrando}
+                  disabled={entrando}
                   style={[wide, {
                     backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12,
                   }]}
                 >
-                  {loading || entrando ? <ActivityIndicator color={OB.ink} /> : (
+                  {entrando ? <ActivityIndicator color={OB.ink} /> : (
                     <>
                       <Svg width={20} height={20} viewBox="0 0 48 48">
                         <Path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
