@@ -57,6 +57,7 @@ Armadilhas já pagas. Cada uma custou um bug.
 
 ## Estado e dados
 
+- Adapty (SDK iOS 4.6): chave fora do formato (precisa começar com `public_live` e ter 41+ caracteres) derruba o app em build Debug: `assert` no `AdaptyConfiguration.init`, antes de qualquer `try/catch` do JS (visto no simulador em 18/dez/2026). Em Release o `assert` some. `lib/adapty.ts` confere o formato antes de ativar e manda `adapty_falhou` com `chave_invalida`. Chave no formato mas inexistente não falha no `activate`: o SDK aceita e só os pedidos dele ao servidor dão erro, sem passar pelo app.
 - `useCachedQuery`: um erro seguido de outro erro não muda o `state` (continua `'error'`), então a tela não é redesenhada. Quem põe a tela em "carregando" antes de um `refresh()` tem de conferir o resultado depois (ex.: `peekCache(chave)` vazio → erro de novo). A Rotina ficava em "Carregando…" para sempre no 2º "Tentar novamente" (09/dez/2026).
 - Consulta sem tempo-limite pendura a tela para sempre: o `useCachedQuery` não tem teto. Leituras que seguram a tela vão com `comTeto` (`lib/esperaDaRotina.ts`).
 
