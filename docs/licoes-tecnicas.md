@@ -108,6 +108,8 @@ Scan no Android (`modules/niks-face-tracker/android/`):
 - Numa `ExpoView`, `shouldUseAndroidLayout` é `open val`: sobrescrever com `override val shouldUseAndroidLayout = true`. Atribuir no `init` quebra o compilador do Kotlin com "Backend Internal error", e a causa real só aparece bem abaixo no log, como "Unresolved reference".
 - A `LifecycleOwner` própria da câmera usa `override fun getLifecycle()`, porque a versão da biblioteca de lifecycle que entra no build ainda não tem a propriedade.
 
+Desfoque no Android (expo-blur 55): o `BlurView` só desfoca o conteúdo de um `BlurTargetView` passado em `blurTarget` (com `blurMethod` `dimezisBlurView*`). Sem alvo, vira um véu, e texto "escondido" por desfoque fica legível. O `BlurView` não pode ficar dentro do próprio alvo, e o alvo não alcança outra tela nem um `Modal`. Usar `components/Desfoque.tsx`, que no iPhone mantém a árvore de antes.
+
 Arquiteturas só no perfil `android-teste`: `ORG_GRADLE_PROJECT_reactNativeArchitectures` no `env` do `eas.json` vence o `gradle.properties` gerado pelo prebuild.
 
 ## Operação e scripts

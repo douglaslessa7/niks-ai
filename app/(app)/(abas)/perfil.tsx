@@ -34,6 +34,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from '../../../components/StatusBarDaTela';
 import { BlurView } from 'expo-blur';
+import { AlvoDesfoque, Desfoque, useAlvoDesfoque } from '../../../components/Desfoque';
 import Constants from 'expo-constants';
 import {
   ChevronRight,
@@ -178,6 +179,7 @@ export default function Perfil() {
 
   // Cabeçalho fixo: transparente no topo; ao rolar ganha o fundo rosado + linha.
   const [scrolled, setScrolled] = useState(false);
+  const alvoDesfoque = useAlvoDesfoque();
 
   const handleNotifications = async () => {
     haptics.tap();
@@ -318,6 +320,8 @@ export default function Perfil() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.base }}>
       <StatusBar style="dark" />
+      {/* Android: fundo + rolagem num alvo de desfoque, para o cabeçalho desfocar como no iPhone (components/Desfoque.tsx). */}
+      <AlvoDesfoque alvo={alvoDesfoque} style={{ flex: 1 }}>
       <LinearGradient colors={theme.bg} locations={BG_STOPS} style={StyleSheet.absoluteFill} pointerEvents="none" />
       <View style={styles.circleWhite} pointerEvents="none" />
       <View style={[styles.circleBlob, { backgroundColor: theme.blob }]} pointerEvents="none" />
@@ -512,6 +516,7 @@ export default function Perfil() {
           <Text style={styles.version}>NIKS v{appVersion}</Text>
         </View>
       </ScrollView>
+      </AlvoDesfoque>
 
       {/* ── Cabeçalho fixo: "Perfil" ─────────────────────────────────────────
           Transparente no topo; ao rolar, rosado + desfoque + linha (como o
@@ -519,7 +524,7 @@ export default function Perfil() {
       <View style={[styles.header, { paddingTop: insets.top + 15 }, scrolled && styles.headerScrolled]}>
         {scrolled && (
           <>
-            <BlurView intensity={40} tint="light" style={StyleSheet.absoluteFill} />
+            <Desfoque alvo={alvoDesfoque} intensity={40} tint="light" style={StyleSheet.absoluteFill} />
             <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.header }]} />
           </>
         )}

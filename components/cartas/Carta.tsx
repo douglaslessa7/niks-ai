@@ -5,7 +5,7 @@ import Animated, {
   Easing, Keyframe, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming,
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { BlurView } from 'expo-blur';
+import { Borrado } from '../Desfoque';
 import { haptics } from '../../lib/haptics';
 import { t, emIngles } from '../../lib/i18n';
 import BalancedText from '../BalancedText';
@@ -598,8 +598,9 @@ function CartaBase({ v, w, h: hProp, pontos, selo, semSombra, faiscasFora = true
           {/* Número camuflado: dá para ver que há um número, mas não dá para ler. */}
           <View style={{ position: 'absolute', left: 0, right: 0, top: Y(92), height: Y(130), alignItems: 'center', justifyContent: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <View style={{ paddingHorizontal: 24 * s, borderRadius: 44 * s, overflow: 'hidden' }}>
-              <Text allowFontScaling={false} style={{ fontSize: 76 * s, lineHeight: 88 * s, fontWeight: '800', color: PINK }}>{v.idade != null ? String(v.idade) : '28'}</Text>
-              <BlurView intensity={58} tint="light" style={[StyleSheet.absoluteFill, { margin: -12 * s }]} />
+              <Borrado intensity={58} style={[StyleSheet.absoluteFill, { margin: -12 * s }]}>
+                <Text allowFontScaling={false} style={{ fontSize: 76 * s, lineHeight: 88 * s, fontWeight: '800', color: PINK }}>{v.idade != null ? String(v.idade) : '28'}</Text>
+              </Borrado>
             </View>
           </View>
           {botao(t('Descobrir'), { position: 'absolute', left: X(18), right: X(18), bottom: Y(20) }, 15)}
@@ -624,8 +625,9 @@ function CartaBase({ v, w, h: hProp, pontos, selo, semSombra, faiscasFora = true
       // Mensagens camufladas: só a forma das bolhas, sem dar para ler.
       const bolha = (texto: string, top: number, sua: boolean) => (
         <View style={{ position: 'absolute', top: Y(top), ...(sua ? { right: X(22) } : { left: X(22) }), maxWidth: wi * 0.68, borderRadius: 14 * s, overflow: 'hidden', backgroundColor: sua ? 'rgba(255,94,168,0.28)' : '#fff', paddingVertical: 8 * s, paddingHorizontal: 12 * s }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Text numberOfLines={2} style={{ fontSize: 11 * s, lineHeight: 14 * s, color: INK }}>{texto}</Text>
-          <BlurView intensity={22} tint="light" style={StyleSheet.absoluteFill} />
+          <Borrado intensity={22} style={StyleSheet.absoluteFill}>
+            <Text numberOfLines={2} style={{ fontSize: 11 * s, lineHeight: 14 * s, color: INK }}>{texto}</Text>
+          </Borrado>
         </View>
       );
       corpo = (
@@ -651,9 +653,10 @@ function CartaBase({ v, w, h: hProp, pontos, selo, semSombra, faiscasFora = true
                 </View>
                 {/* Nome e passo borrados (só a forma): o desfoque de 3,5 do design é um BlurView por cima. */}
                 <View style={{ flex: 1, minWidth: 0 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Text numberOfLines={1} style={{ fontSize: 11 * s, lineHeight: 14 * s, fontWeight: '600', color: INK }}>{p.nome}</Text>
-                  <Text numberOfLines={1} style={{ fontSize: 9 * s, lineHeight: 12 * s, color: MUTE }}>{p.sub}</Text>
-                  <BlurView intensity={14} tint="light" style={[StyleSheet.absoluteFill, { margin: -4 * s }]} />
+                  <Borrado intensity={14} style={[StyleSheet.absoluteFill, { margin: -4 * s }]}>
+                    <Text numberOfLines={1} style={{ fontSize: 11 * s, lineHeight: 14 * s, fontWeight: '600', color: INK }}>{p.nome}</Text>
+                    <Text numberOfLines={1} style={{ fontSize: 9 * s, lineHeight: 12 * s, color: MUTE }}>{p.sub}</Text>
+                  </Borrado>
                 </View>
               </View>
             ))}

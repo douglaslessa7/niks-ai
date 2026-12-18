@@ -27,7 +27,7 @@ import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from '../../components/StatusBarDaTela';
 import { Image } from 'expo-image';
-import { BlurView } from 'expo-blur';
+import { AlvoDesfoque, Desfoque, useAlvoDesfoque } from '../../components/Desfoque';
 import Svg, { Path, Circle, Rect, Line, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
 import { supabase } from '../../lib/supabase';
 import { useUserId } from '../../lib/currentUser';
@@ -111,6 +111,7 @@ export default function Progresso() {
   const { width } = useWindowDimensions();
   const uid = useUserId();
   const [scrolled, setScrolled] = useState(false);
+  const alvoDesfoque = useAlvoDesfoque();
   const [tab, setTab] = useState<(typeof SERIES)[number]['key']>('score');
   const [tipW, setTipW] = useState(0);
 
@@ -211,6 +212,8 @@ export default function Progresso() {
     <View style={{ flex: 1 }}>
     <View style={{ flex: 1, backgroundColor: theme.base }}>
       <StatusBar style="dark" />
+      {/* Android: fundo + rolagem num alvo de desfoque, para o cabeçalho desfocar como no iPhone (components/Desfoque.tsx). */}
+      <AlvoDesfoque alvo={alvoDesfoque} style={{ flex: 1 }}>
       <LinearGradient colors={theme.bg} locations={BG_STOPS} style={StyleSheet.absoluteFill} pointerEvents="none" />
       <View style={styles.circleWhite} pointerEvents="none" />
       <View style={[styles.circleBlob, { backgroundColor: theme.blob }]} pointerEvents="none" />
@@ -422,6 +425,7 @@ export default function Progresso() {
 
         <View style={{ height: 20 }} />
       </ScrollView>
+      </AlvoDesfoque>
 
       {/* Cabeçalho fixo: transparente no topo; ao rolar, rosado + desfoque (blur 18 do
           design) + linha embaixo — sem o desfoque o conteúdo aparece por trás. */}
@@ -432,7 +436,7 @@ export default function Progresso() {
       ]}>
         {scrolled && (
           <>
-            <BlurView intensity={40} tint="light" style={StyleSheet.absoluteFill} />
+            <Desfoque alvo={alvoDesfoque} intensity={40} tint="light" style={StyleSheet.absoluteFill} />
             <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.header }]} />
           </>
         )}

@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from '../../components/StatusBarDaTela';
-import { BlurView } from 'expo-blur';
+import { AlvoDesfoque, Desfoque, useAlvoDesfoque } from '../../components/Desfoque';
 import Svg, { Path } from 'react-native-svg';
 import { useAppStore } from '../../store/onboarding';
 import { haptics } from '../../lib/haptics';
@@ -65,6 +65,7 @@ export default function DicaDoDia() {
 
   // Cabeçalho rolado: fundo rosa + desfoque + linha + título (fade de 200 ms).
   const [scrolled, setScrolled] = useState(false);
+  const alvoDesfoque = useAlvoDesfoque();
   const hdrAnim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(hdrAnim, { toValue: scrolled ? 1 : 0, duration: 200, useNativeDriver: true }).start();
@@ -78,6 +79,8 @@ export default function DicaDoDia() {
     <View style={{ flex: 1 }}>
     <View style={{ flex: 1, backgroundColor: BG_DAY[BG_DAY.length - 1] }}>
       <StatusBar style="dark" />
+      {/* Android: fundo + rolagem num alvo de desfoque, para o cabeçalho desfocar como no iPhone (components/Desfoque.tsx). */}
+      <AlvoDesfoque alvo={alvoDesfoque} style={{ flex: 1 }}>
       <LinearGradient colors={BG_DAY} locations={BG_STOPS} style={StyleSheet.absoluteFill} pointerEvents="none" />
       <View style={styles.circleWhite} pointerEvents="none" />
       <View style={styles.circleBlob} pointerEvents="none" />
@@ -156,11 +159,12 @@ export default function DicaDoDia() {
           </>
         )}
       </ScrollView>
+      </AlvoDesfoque>
 
       {/* Cabeçalho por cima da rolagem (sticky do design). */}
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.headerBg, { opacity: hdrAnim }]}>
-          <BlurView intensity={30} tint="light" style={StyleSheet.absoluteFill} />
+          <Desfoque alvo={alvoDesfoque} intensity={30} tint="light" style={StyleSheet.absoluteFill} />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,214,231,0.94)' }]} />
         </Animated.View>
         <TouchableOpacity onPress={back} activeOpacity={0.85} style={styles.backBtn} accessibilityLabel={t('Voltar')}>
