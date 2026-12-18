@@ -13,25 +13,41 @@
 //   ou sem o módulo nativo (build antiga, Expo Go): não faz nada.
 // - Nunca lança e nunca atrasa o app: tudo em segundo plano, com teto.
 // - Sem integração Adapty → Mixpanel (o Mixpanel continua recebendo do app).
+// - Falha (erro ou sem resposta no teto) vira o evento `adapty_falhou` no Mixpanel, no máximo
+//   um por etapa por abertura (lib/adaptyFalha.ts, 1.72). Só avisa: não tenta de novo nem
+//   segura nada.
 // ─────────────────────────────────────────────────────────────────────────────
 import { Platform } from 'react-native';
+import { chaveAdaptyValida, criarAvisoFalha, type EtapaAdapty } from './adaptyFalha';
 
 const TETO_MS = 15_000;
 
-const chave = (): string => {
-  const v = process.env.EXPO_PUBLIC_ADAPTY_IOS_KEY ?? '';
-  return v.startsWith('public_') ? v : '';
-};
+const chave = (): string => (process.env.EXPO_PUBLIC_ADAPTY_IOS_KEY ?? '').trim();
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Sdk = any;
 
 let ativacao: Promise<Sdk | null> | null = null;
 
-function comTeto<T>(p: Promise<T>): Promise<T | null> {
+// O MixpanelProvider importa este arquivo (identificarAdapty): carregado só na hora do aviso,
+// para não fechar um ciclo de import na abertura.
+const avisar = criarAvisoFalha((evento, props) => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  (require('./mixpanel/MixpanelProvider') as typeof import('./mixpanel/MixpanelProvider')).trackFora(evento, props);
+});
+
+/**
+ * Espera a chamada da Adapty até o teto. Erro ou sem resposta: devolve null e avisa o
+ * Mixpanel. Recebe uma função para que um erro lançado na hora também vire falha avisada.
+ */
+function comTeto<T>(etapa: EtapaAdapty, chamar: () => Promise<T>): Promise<T | null> {
+  const inicio = Date.now();
   return new Promise((resolve) => {
-    const t = setTimeout(() => resolve(null), TETO_MS);
-    p.then((v) => { clearTimeout(t); resolve(v); }, () => { clearTimeout(t); resolve(null); });
+    const t = setTimeout(() => { avisar(etapa, 'tempo', undefined, Date.now() - inicio); resolve(null); }, TETO_MS);
+    Promise.resolve().then(chamar).then(
+      (v) => { clearTimeout(t); resolve(v); },
+      (e) => { clearTimeout(t); avisar(etapa, 'erro', e, Date.now() - inicio); resolve(null); },
+    );
   });
 }
 
@@ -41,15 +57,18 @@ export function iniciarAdapty(): Promise<Sdk | null> {
   ativacao = (async () => {
     const apiKey = chave();
     if (Platform.OS !== 'ios' || !apiKey) return null;
+    // Chave fora do formato: o SDK derruba o app em Debug (assert nativo). Não chama; avisa.
+    if (!chaveAdaptyValida(apiKey)) { avisar('ativar', 'chave_invalida'); return null; }
     let adapty: Sdk;
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       adapty = require('react-native-adapty').adapty;
-    } catch {
-      return null; // build sem o módulo nativo
+    } catch (e) {
+      avisar('carregar', 'modulo_ausente', e); // build sem o módulo nativo
+      return null;
     }
     try {
-      const ok = await comTeto(
+      const ok = await comTeto('ativar', () =>
         adapty.activate(apiKey, {
           observerMode: true,
           activateUi: false,
@@ -60,7 +79,8 @@ export function iniciarAdapty(): Promise<Sdk | null> {
         }).then(() => true),
       );
       return ok ? adapty : null;
-    } catch {
+    } catch (e) {
+      avisar('ativar', 'erro', e);
       return null;
     }
   })();
@@ -76,7 +96,7 @@ export function identificarAdapty(userId: string): void {
   void (async () => {
     const adapty = await iniciarAdapty();
     if (!adapty) { ultimoId = null; return; }
-    const ok = await comTeto(adapty.identify(userId).then(() => true));
+    const ok = await comTeto('identificar', () => adapty.identify(userId).then(() => true));
     if (!ok) ultimoId = null;
   })();
 }
@@ -86,7 +106,7 @@ export function sairAdapty(): void {
   ultimoId = null;
   void (async () => {
     const adapty = await iniciarAdapty();
-    if (adapty) await comTeto(adapty.logout());
+    if (adapty) await comTeto('sair', () => adapty.logout());
   })();
 }
 
@@ -103,7 +123,7 @@ export function reportarCompraAdapty(transactionId: string | null | undefined): 
   void (async () => {
     const adapty = await iniciarAdapty();
     if (!adapty) { informadas.delete(id); return; }
-    const ok = await comTeto(adapty.reportTransaction(id).then(() => true));
+    const ok = await comTeto('reportar_compra', () => adapty.reportTransaction(id).then(() => true));
     if (!ok) informadas.delete(id);
   })();
 }
