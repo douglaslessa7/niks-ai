@@ -6,6 +6,7 @@ Só a decisão que vale hoje, com a data e o motivo. Quando uma for revertida, t
 
 | Data | Decisão | Motivo |
 |---|---|---|
+| 19/dez/2026 | SOS espinha: na dúvida, analisa. Só pede outra foto se não der para ver a pele ou nenhuma lesão (`sos-espinha` v16) | O Sonnet recusava cerca de 1 em cada 4 fotos, muitas ainda aproveitáveis. Aprovado pelo Felipe |
 | 18/dez/2026 | Lembrete local 2 h depois da compra (1.72), uma vez por conta, só com a notificação já permitida, cancelado quando ela inicia um skincare; o toque abre a Home (ou a aba Rotina no modo zero), nunca a sessão | Só ~39% das pagantes fazem a primeira rotina em 24 h, e quem faz uma sessão em 48 h volta 6x mais. O lembrete traz de volta quem saiu do app sem começar. |
 | 18/dez/2026 | A marca "uma vez por conta" do lembrete de 2 h fica só no aparelho, sem migration: quem reinstala, compra de novo e nunca concluiu um skincare pode receber outra vez | Decisão do Felipe: fica assim. |
 | 18/dez/2026 | Tela "Criar Conta" com limite por etapa (janela 120 s, login 30 s, gravação 60 s), não um limite único (1.72) | Na janela da Apple ou do Google quem demora é a pessoa; o login respondeu em até 1,6 s em 16 e 17/dez. Aprovado pelo Felipe |
