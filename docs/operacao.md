@@ -96,6 +96,16 @@ xcrun devicectl device install app --device <UDID> <pasta>/Build/Products/Releas
 
 `CoreDeviceError 1002` é inofensivo. `console.log` de Release aparece no Console do Mac (subsistema `com.facebook.react.log`).
 
+## Build 1.72 (1), enviada ao TestFlight em 19/dez/2026
+
+- **Enviada ao TestFlight em 19/dez/2026, 21:26 UTC** (archive do `newdesign3` em `f9c1513`, que é o `32fd0f1` + só a troca para 1.72 (1) no `app.json`; Xcode 26.4, pasta `~/Developer/niks-ai`), só para testadores internos, com OK do Felipe. **Não enviada para revisão da Apple.** Tag `v1.72-build1` no commit do archive.
+- Entraram só 5 itens desde a 1.71 (3): Paywallo 2.10.4, evento `adapty_falhou`, medição da tela "Criar Conta", nome da tela "Por que essa rotina" no Mixpanel e o lembrete de 2 h. Os commits do SOS (`6155ba3`) e da isotretinoína (`32fd0f1`) são só do servidor.
+- Mudança nativa: `npm install` e `pod install` sem mudar o `Podfile.lock`; `PaywalloSdk` 2.10.4, sem o patch antigo. Podfile e entitlements iguais aos de antes. `tsc`, 186 testes do `lib/`, 534 das funções e i18n limpos.
+- No archive: 1.72 (1) no app e nas duas extensões, `NSPrivacyTracking` em `false`, `PaywalloDisableNotificationTapCapture` em `true`; no bundle, token do Mixpanel, chave da Adapty, chave do Paywallo, App ID da Meta e Supabase de produção, sem `PAYWALL_REAL` e sem os atalhos de dev (inclusive "Lembrete de 2 h em 1 minuto"). Mesma lista de arquivos do pacote da 1.71 (3).
+- A pasta tinha 3 coisas soltas, fora do pacote e deixadas como estavam com OK do Felipe: `.claude/settings.json`, o vídeo de referência do Compartilhar e `scripts/relatorio_uso/__pycache__/`.
+- Falta testar no TestFlight: "Criar Conta", lembrete de 2 h e `adapty_falhou` (ver `em-aberto.md`).
+- Envio para revisão da Apple: só com OK do Felipe, pelo App Store Connect.
+
 ## Build 1.71 (3), enviada ao TestFlight em 15/dez/2026
 
 - **Enviada ao TestFlight em 15/dez/2026** (archive do `newdesign3` em `7848f74` + troca para 1.71 (3) em `572f025`; Xcode 26.4, pasta `~/Developer/niks-ai`), só para testadores internos, com pedido do Felipe. Substitui a 1.71 (2). **Não enviada para revisão da Apple.** Tag `v1.71-build3` no commit do archive.
