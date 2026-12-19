@@ -10,7 +10,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 
 | Função | Versão | JWT | Repo × ar | O que faz |
 |---|---|---|---|---|
-| `analisar-produto` | 72 (15/dez/2026) | não | difere | Analisa um produto escaneado |
+| `analisar-produto` | 73 (19/dez/2026) | não | difere | Analisa um produto escaneado |
 | `analise-rapida` | 16 | sim | igual | Análise leve antes da compra |
 | `analyze-food` | 44 | não | difere | Refeição (aposentada) |
 | `analyze-skin` | 64 | não | difere | Análise completa do onboarding, depois da compra |
@@ -27,14 +27,14 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `convite` | 11 | não | igual | Redireciona links antigos de convite |
 | `delete-account` | 23 | sim | igual | Apaga conta e arquivos |
 | `extrair-imagem-produto` | 25 | não | difere | Foto e título a partir de um link |
-| `generate-protocol` | 74 (14/dez/2026) | sim | difere | Gera a rotina ideal |
+| `generate-protocol` | 75 (19/dez/2026) | sim | difere | Gera a rotina ideal |
 | `generate-skin-preview` | 31 | sim | igual | Preview de pele; o app atual não chama (builds antigas) |
 | `grupos` | 26 | não | igual | Tudo dos grupos, moderação e `convidada_status` |
 | `identificar-produto-casa` | 7 (15/dez/2026) | sim | igual | Identifica produto de casa no pós-compra |
-| `montar-rotina-com-produtos` | 55 (15/dez/2026) | não | difere | Monta a rotina com os produtos dela |
+| `montar-rotina-com-produtos` | 56 (19/dez/2026) | não | difere | Monta a rotina com os produtos dela |
 | `motor-teste` | 15 | não | só no ar | Temporária. **A apagar** (não apagar sem OK) |
 | `niks-chat` | 84 (15/dez/2026) | não | difere | Chat |
-| `recomendar-produtos` | 61 (15/dez/2026) | não | difere | Produtos por passo da rotina |
+| `recomendar-produtos` | 62 (19/dez/2026) | não | difere | Produtos por passo da rotina |
 | `recortar-catalogo` | 21 | não | igual | Recorta fotos do catálogo |
 | `recortar-produto` | 33 | não | difere | Recorta foto de produto sob demanda |
 | `revenuecat-webhook` | 30 | não | igual | Webhook do RevenueCat (reserva legada) |
@@ -52,6 +52,11 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 São 16 com diferença, contando a `motor-teste`. Conferido arquivo por arquivo em 09/dez/2026, contra todo o histórico do git: **nada no ar está à frente do repo**.
 
 Em 14/dez/2026 o código no ar do `analisar-produto` (v69) e do `recomendar-produtos` (v55) entrou no repo: `analisar-produto/index.ts` e `regua.ts`, `recomendar-produtos/index.ts`, `_shared/motor/regua.ts` e `ficha.ts` ficaram iguais aos do ar; `_shared/motor/detectar.ts` é o da v55 (o da v69 com os termos em inglês) e `_shared/motor/recomendar.ts` é o da v55 com uma reorganização só do repo (`garantirRotinaV2`, `passosComAtivo`). Os testes da régua dos backups também entraram.
+- Memória do chat que diz que ela parou a isotretinoína (19/dez/2026, 20:53 a 20:56 UTC, OK do Felipe): `recomendar-produtos` v62, `montar-rotina-com-produtos` v56, `generate-protocol` v75 e `analisar-produto` v73, cada uma partindo da versão no ar (v61, v55, v74, v72) com só `_shared/motor/perfil.ts`. Checagem de login como antes (só a `generate-protocol` exige). A `motor-teste` ficou de fora.
+  - Regra (`memoriaDeIsotretinoina`): antes, qualquer memória ativa que citasse o remédio contava como "toma", até "parou de tomar". Agora não conta a que diz que ela parou, encerrou ou não usa (português e inglês; vale para isotretinoína, Roacutan, Roaccutane, Acnova, Ciscutan, Absorica e Accutane, os únicos remédios que o arquivo lê das memórias). Na dúvida, conta: "suspendeu o retinol por causa do Roacutan", "está terminando", "parou de tomar todos os dias", "parou e voltou", "já usou". Uma memória que conta basta, mesmo com outra dizendo que parou.
+  - `users.isotretinoina = true` continua valendo sozinho: as contas que pararam só mudam quando esse campo mudar (ver `em-aberto.md`).
+  - Conferido em cada uma: versão no ar igual à baixada antes, pacote baixado depois igual ao preparado, OPTIONS 200, POST sem login 401. Testes: `_shared/motor/perfil_test.ts`; suíte das funções, 534 passam.
+  - Pasta: `~/Developer/niks-ai-backups/2026-12-19_isotretinoina_memoria/` (`ar`, `deploy`, `perfil.diff`, `publicacao.log`). Volta: republicar `ar/<função>`, partindo da versão nova.
 - SOS espinha recusa menos foto (19/dez/2026, 15:11 UTC): `sos-espinha` v16 (v15 + só a regra da foto em `prompt.ts`: "Na dúvida, analise…"). Checagem de login desligada, como na v15. Motivo: o Sonnet recusava de 24% a 36% das fotos e o gpt-5.4-mini 0,7%; a diferença apareceu em 17/dez, quando a conta 1 renovou e o SOS voltou para o Sonnet. Teste antes, no Sonnet, com 38 fotos do projeto, 3 vezes cada: as 9 ruins seguiram recusadas (27 de 27) e as recusas nas medianas foram de 26 para 6 em 54. Conferido no ar com conta de teste: foto boa analisa e guarda a conversa, foto preta volta `precisa_foto` (escura). Volta: publicar a v15 de `~/Developer/niks-ai-backups/2026-12-19_sos_prompt_foto/ar`.
 - Nota nos recomendados (14/dez/2026, 17:02 UTC): `recomendar-produtos` v56 (v55 + só `notaSalva` em `_shared/motor/produtos.ts`, `recomendar.ts` e `index.ts`). Cada produto salvo leva `compatibilidade` (a nota da régua, com o teto de 90) e `reserva: true` quando entrou abaixo de 75, nos dois caminhos (motor v2 e antigo); sem a régua, nada muda. Checagem de login desligada, como na v55. Conferido: OPTIONS 200, sem login 401, pacote no ar igual ao publicado, sem erro novo no log. Backup da v55 em `~/Developer/niks-ai-backups/2026-12-14_c1c2_i1/`. As recomendações já salvas ganharam a nota por um recálculo único no mesmo dia (ver [operação](operacao.md#banco-e-migrations)).
 - Confirmação do chat com passos barrados (14/dez/2026, 17:04 UTC): `approve-coach-protocol-change` v41 (v40 + só `confirmacao.ts`, `index.ts` e `nadaMudou` em `_shared/minha-rotina.ts`). A resposta ganha `nada_aplicado`. Checagem de login desligada, como na v40. Conferido como a v56 acima. Backup da v40 na mesma pasta.

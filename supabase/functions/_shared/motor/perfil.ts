@@ -29,10 +29,40 @@ export function alergiaCorta(descricao: unknown): AtivoId[] {
 
 const ISOTRETINOINA = /(isotretino|roacutan|roaccutane|acnova|ciscutan|absorica|accutane)/
 
+// 19/dez/2026: a memória que diz que ela PAROU ("parou de tomar isotretinoína", "não usa mais
+// Roacutan") contava como "toma", só por citar o nome. Só sai a frase em que a parada é do
+// PRÓPRIO remédio: "suspendeu o retinol por causa do Roacutan", "está terminando" e "parou de
+// tomar todos os dias" seguem contando. Na dúvida, conta (só cuidados suaves).
+const REMEDIO = String.raw`(?:isotretino\w*|roacutan|roaccutane|acnova|ciscutan|absorica|accutane)(?:\s+oral)?`
+const NOME = String.raw`${REMEDIO}(?:\s*\(\s*${REMEDIO}\s*\))?`
+const LIGACAO = String.raw`(?:\s+(?:de|do|da|o|a|com|ja|mais|usar|tomar|fazer|uso|tratamento|remedio|medicamento|taking|using|the|her|on|with|of|treatment|course))*\s+`
+const PAROU = String.raw`(?:parou|parei|encerrou|encerrei|terminou|terminei|finalizou|finalizei|concluiu|conclui|interrompeu|interrompi|suspendeu|suspendi|deixou|deixei|largou|larguei|saiu|sai|stopped|finished|completed|quit)`
+const NAO_USA = String.raw`(?:(?:nao(?:\s+(?:esta|estou|mais|ja))*\s+(?:usa|uso|usando|utiliza|utilizo|utilizando|toma|tomo|tomando|faz|faco|fazendo|em))|(?:(?:no longer|not|isn['’]?t)(?:\s+currently)?\s+(?:takes|taking|uses|using|on)))`
+const FIM = String.raw`(?=\s*(?:$|[.;,)(])|\s+(?:no momento|atualmente|agora|hoje|mais|ha|faz|desde|recentemente|porque|e|em (?:\d|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)|anymore|currently|recently|right now|since|last|and|\d+ \w+ ago)(?![\w]))`
+const SEM_NEGAR = String.raw`(?<!\b(?:nao|nunca|nem|se|quando|caso|not|never|if|when)\s)\b`
+const PARADA = new RegExp([
+  // "parou de tomar isotretinoína", "encerrou o tratamento com Roacutan"
+  `${SEM_NEGAR}${PAROU}${LIGACAO}${NOME}${FIM}`,
+  // "não usa mais isotretinoína", "não está tomando Roacutan no momento"
+  String.raw`\b${NAO_USA}${LIGACAO}${NOME}${FIM}`,
+  // "tratamento com isotretinoína encerrado"
+  String.raw`\b${NOME}\s+(?:ja\s+)?(?:foi\s+)?(?:encerrad|finalizad|concluid|suspens|interrompid)[oa]\b`,
+  // "usou isotretinoína e já parou", "tomava Roacutan, mas não toma mais"
+  String.raw`\b(?:usou|usei|usava|tomou|tomei|tomava|fez|fiz|fazia)${LIGACAO}${NOME},?\s+(?:e|mas)\s+(?:ja\s+)?(?:${PAROU}(?:\s+o tratamento)?|nao (?:usa|toma|faz) mais)${FIM}`,
+].join('|'), 'g')
+const VOLTOU = /\b(voltou|voltei|retomou|retomei|recomec\w+|reinici\w+|temporari\w+|restarted|resumed)\b/
+
+/** A memória diz que ela toma? Cita o remédio e não é só para contar que parou. */
+export function memoriaDeIsotretinoina(valor: unknown): boolean {
+  const v = norm(String(valor ?? ''))
+  if (!ISOTRETINOINA.test(v)) return false
+  return VOLTOU.test(v) || ISOTRETINOINA.test(v.replace(PARADA, ' '))
+}
+
 export function tomaIsotretinoina(onboarding: any, memorias: { type?: string; value?: string }[] = []): boolean {
   // Do app vem 'sim'/'nao' (pergunta do onboarding); da linha `users`, true/false.
   if (onboarding?.isotretinoina === true || onboarding?.isotretinoina === 'sim') return true
-  return memorias.some((m) => ISOTRETINOINA.test(norm(String(m?.value ?? ''))))
+  return memorias.some((m) => memoriaDeIsotretinoina(m?.value))
 }
 
 /**
