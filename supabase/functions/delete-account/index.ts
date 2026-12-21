@@ -130,7 +130,13 @@ serve(async (req) => {
     // As tabelas (users, skin_scans, coach_messages, protocolos, …) cascateiam a
     // partir de auth.users — isso já funcionava antes e não muda aqui.
     const { error: deleteError } = await supabase.auth.admin.deleteUser(userId)
-    if (deleteError) {
+    // Já apagada (21/dez/2026): o 2º toque, ou uma 2ª chamada que chega depois da 1ª, recebe
+    // "usuário não encontrado". A conta não existe mais, então é sucesso: o app segue para o
+    // signOut em vez de mostrar "Sua conta NÃO foi apagada" e ficar logado numa conta apagada.
+    const jaApagada = !!deleteError && ((deleteError as { status?: number }).status === 404 ||
+      (deleteError as { code?: string }).code === 'user_not_found' || /not.?found/i.test(deleteError.message ?? ''))
+    if (jaApagada) console.log(`delete-account: usuário ${userId} já estava apagado; tratado como sucesso`)
+    if (deleteError && !jaApagada) {
       console.error('delete-account: auth.admin.deleteUser failed', deleteError)
       return new Response(
         JSON.stringify({ error: 'Failed to delete user' }),

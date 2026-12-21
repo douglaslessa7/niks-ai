@@ -25,7 +25,7 @@ JWT = verificação do Supabase na entrada. "Não" não quer dizer aberta: a mai
 | `comprovar-assinatura` | 7 | não | difere | Valida a prova da Apple e liga a compra à conta |
 | `confirmar-compra` | 5 (10/dez/2026) | não | igual | Confirma no servidor a compra que o aparelho não confirmou. Procura pelo id anônimo do Superwall e, desde a v5, também pelo id da transação (`transacao`, `confirmar-compra/transacao.ts`): reassinatura com o mesmo Apple ID e reinstalação, em que o webhook vem com o id anônimo antigo. Sem `transacao`, igual à v4 (a 1.67 não manda). Chamada pouco: de 0 a 2 vezes por dia (só quando o aparelho não confirma) |
 | `convite` | 11 | não | igual | Redireciona links antigos de convite |
-| `delete-account` | 23 | sim | igual | Apaga conta e arquivos |
+| `delete-account` | 26 (21/dez/2026) | sim | igual | Apaga conta e arquivos. Desde a v26, "usuário não encontrado" na exclusão é sucesso (200): a 2ª chamada da mesma conta (toque duplo, nova tentativa) não devolve mais 500. Publicada em 21/dez/2026 com OK, partindo da v25, só esse diff. Backup, diff e log: `~/Developer/niks-ai-backups/2026-12-21_delete_account/`. Conferida: conta de teste apagada duas vezes seguidas, as duas com 200 |
 | `extrair-imagem-produto` | 25 | não | difere | Foto e título a partir de um link |
 | `generate-protocol` | 75 (19/dez/2026) | sim | difere | Gera a rotina ideal |
 | `generate-skin-preview` | 31 | sim | igual | Preview de pele; o app atual não chama (builds antigas) |
