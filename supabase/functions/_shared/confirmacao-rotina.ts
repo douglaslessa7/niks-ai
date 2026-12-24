@@ -2,10 +2,12 @@
 // Quando o gatilho de segurança barra um passo (ou tira o produto dele), a mensagem diz
 // isso em vez de "Pronto, sua rotina foi atualizada". O período vem da sugestão.
 // Desde 24/dez/2026 também avisa o passo novo que entrou sem produto nenhum (antes a
-// confirmação dizia "Pronto" e a usuária via o passo vazio). Usada pela
+// confirmação dizia "Pronto" e a usuária via o passo vazio), e o produto da estante que o
+// servidor ligou sozinho ao passo, porque o chat o citou. Usada pela
 // approve-coach-protocol-change (botão) e pela niks-chat (aprovação por texto).
 
 type Nome = { nome?: string | null }
+type Ligado = { nome?: string | null; produto?: string | null }
 
 const nomes = (l: Nome[] | undefined) => (l ?? []).map((x) => String(x?.nome ?? '').trim()).filter(Boolean)
 
@@ -18,7 +20,7 @@ function lista(ns: string[], en: boolean): string {
 
 export function confirmacaoAplicada(
   periodo: 'am' | 'pm',
-  dados: { passos_barrados?: Nome[]; passos_sem_produto?: Nome[]; passos_sem_produto_novo?: Nome[]; nada_aplicado?: boolean },
+  dados: { passos_barrados?: Nome[]; passos_sem_produto?: Nome[]; passos_sem_produto_novo?: Nome[]; passos_ligados_citados?: Ligado[]; nada_aplicado?: boolean },
   en = false,
 ): string {
   const barrados = nomes(dados.passos_barrados)
@@ -26,6 +28,10 @@ export function confirmacaoAplicada(
   // Passo novo sem produto (não havia o que herdar). Quem já está em `semProduto` (a trava
   // tirou o produto) não se repete aqui.
   const semProdutoNovo = nomes(dados.passos_sem_produto_novo).filter((n) => !semProduto.includes(n))
+  // Produto da estante ligado sozinho (o chat o citou). Se a trava tirou o produto depois, não conta.
+  const ligados = (dados.passos_ligados_citados ?? [])
+    .map((l) => ({ nome: String(l?.nome ?? '').trim(), produto: String(l?.produto ?? '').trim() }))
+    .filter((l) => l.nome && l.produto && !semProduto.includes(l.nome) && !barrados.includes(l.nome))
   const quando = en ? (periodo === 'am' ? 'morning' : 'evening') : (periodo === 'am' ? 'da manhã' : 'da noite')
   const varios = barrados.length > 1
 
@@ -68,8 +74,11 @@ export function confirmacaoAplicada(
         ? `Os passos ${lista(semProdutoNovo, false)} ainda estão sem produto. Para escolher um da sua estante, toque em cada passo e em "Escolher".`
         : `O passo ${lista(semProdutoNovo, false)} ainda está sem produto. Para escolher um da sua estante, toque no passo e em "Escolher".`))
   }
+  for (const l of ligados) {
+    partes.push(en ? `I used your ${l.produto} for the "${l.nome}" step.` : `Usei o seu ${l.produto} no passo "${l.nome}".`)
+  }
   if (!partes.length) return en ? `Done, your ${quando} routine has been updated ✓` : `Pronto, sua rotina ${quando} foi atualizada ✓`
-  // Só sem produto (nada barrado): avisa que atualizou antes de explicar o passo.
+  // Nada barrado: avisa que atualizou antes de explicar o passo.
   if (!barrados.length) partes.unshift(en ? `I updated your ${quando} routine.` : `Atualizei sua rotina ${quando}.`)
   return partes.join(' ')
 }

@@ -14,6 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { classifyStep, detectTargetActive } from './protocol-write.ts'
+import { avaliarProduto, codigoTipoPele, type Aviso } from './aviso-produto.ts'
 
 export type PassoMinha = {
   id: number
@@ -162,6 +163,112 @@ function camposHerdados(herda: PassoMinha | null) {
   }
 }
 
+// ── Produto citado que ela tem na estante (24/dez/2026) ──────────────────────────
+// O passo que entra e cita no nome ou no ingrediente um produto que ela tem em casa
+// ("Gel de limpeza suave (Principia GL-02)") fica ligado a esse item da estante: quando
+// entrou sem produto, e também quando herdou OUTRO item da estante (o citado ganha; se o
+// herdado é do catálogo ou escaneado, fica o herdado). A confirmação diz qual produto usou. Só liga quando o casamento é seguro: a marca do item aparece no texto E
+// o nome do item também (todas as palavras, ou as que distinguem o produto: "GL-02",
+// "Toleriane", "Hydro Boost"). Na dúvida não liga, e a confirmação avisa que o passo está
+// sem produto: dois itens empatados, só a marca, só o nome, item que já está noutro passo
+// do período, item que ela não tem agora (acabou / quero comprar), ou aviso forte pra pele
+// dela. A instrução não conta (cita o passo vizinho: "depois lave com o Glycare").
+
+export type ItemEstante = { id: string; marca: string | null; nome: string | null }
+
+// Palavras que não distinguem um produto de outro da mesma marca.
+const GENERICAS = new Set(('serum creme cream gel limpador limpeza cleanser hidratante moisturizer moisturizing ' +
+  'protetor solar sunscreen sun fps spf facial rosto face oil oleo tonico toner locao lotion mascara mask agua water ' +
+  'esfoliante sabonete liquido espuma foam cleansing acido acid gotas drops pele skin uva uvb pa ml suave gentle leve ' +
+  'light hidratacao noite night dia day olhos eye eyes labial lip corpo body').split(' '))
+const LIGACAO = new Set('de da do das dos com para e a o em the and with of for in by'.split(' '))
+const palavrasDe = (x: unknown) => normNome(x).split(/[\s/+,;:()|]+/).map(compacto).filter(Boolean)
+
+/** Item da estante citado no texto do passo, ou null (nenhum, ou mais de um). */
+export function produtoCitado(texto: string, estante: ItemEstante[]): ItemEstante | null {
+  const tc = compacto(texto)
+  const tw = new Set(palavrasDe(texto))
+  const tem = (w: string) => (w.length >= 4 ? tc.includes(w) : tw.has(w))
+  const ok: { it: ItemEstante; inteiro: boolean }[] = []
+  for (const it of estante) {
+    const marca = compacto(it.marca)
+    if (marca.length < 3 || !tc.includes(marca)) continue
+    const daMarca = new Set(palavrasDe(it.marca))
+    const ws = palavrasDe(it.nome).filter((w) => !LIGACAO.has(w) && !daMarca.has(w))
+    if (!ws.length) continue
+    const dist = ws.filter((w) => !GENERICAS.has(w) && !/^\d+$/.test(w) && (w.length >= 3 || /\d/.test(w)))
+    const inteiro = ws.every(tem)
+    const h = dist.filter(tem).length
+    if (inteiro || (dist.length && (h === dist.length || (h >= 2 && h / dist.length >= 2 / 3)))) ok.push({ it, inteiro })
+  }
+  const final = ok.length > 1 ? ok.filter((o) => o.inteiro) : ok
+  return final.length === 1 ? final[0].it : null
+}
+
+/** Aviso do item da estante pra pele dela: a mesma regra do app (lib/minhaRotina → avisoDoProduto). */
+async function avisoDoItem(supabase: any, userId: string, item: { produto_id: string | null; product_scan_id: string | null }, en: boolean): Promise<Aviso> {
+  const [{ data: u }, { data: sk }] = await Promise.all([
+    supabase.from('users').select('pregnancy_status, tipo_pele').eq('id', userId).maybeSingle(),
+    supabase.from('skin_scans').select('sebaceo:full_result->>skin_type_sebaceous, detectado:full_result->>skin_type_detected')
+      .eq('user_id', userId).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+  ])
+  const pele = { pregnancyStatus: u?.pregnancy_status ?? null, tipoPele: codigoTipoPele(u?.tipo_pele, sk, en) }
+  if (item.produto_id) {
+    const { data: p } = await supabase.from('produtos').select('nome, categoria, ativos_principais, seguro_gestante, tipos_pele').eq('id', item.produto_id).maybeSingle()
+    return avaliarProduto({
+      nome: p?.nome ?? null, categoria: p?.categoria ?? null,
+      ativos: Array.isArray(p?.ativos_principais) ? p.ativos_principais : null,
+      seguroGestante: typeof p?.seguro_gestante === 'boolean' ? p.seguro_gestante : null,
+      tiposPele: Array.isArray(p?.tipos_pele) ? p.tipos_pele : null,
+    }, pele, en)
+  }
+  if (!item.product_scan_id) return { nivel: 'nenhum', texto: null }
+  const { data: sc } = await supabase.from('product_scans').select('produto_nome, resultado').eq('id', item.product_scan_id).maybeSingle()
+  const r: any = sc?.resultado ?? {}
+  return avaliarProduto({
+    nome: sc?.produto_nome ?? r?.produto?.nome ?? null, categoria: r?.produto?.categoria ?? null,
+    ativos: Array.isArray(r?.produto?.ativos_detectados) ? r.produto.ativos_detectados : null,
+    veredito: r?.veredito ?? null, compat: typeof r?.compatibilidade === 'number' ? r.compatibilidade : null,
+    avisosAnalise: Array.isArray(r?.avisos) ? r.avisos : null,
+  }, pele, en)
+}
+
+/**
+ * Liga aos passos novos o item da estante que eles citam (muda `passos`): os sem produto e
+ * os que herdaram outro item da estante. Devolve os ligados. Erro de leitura = não liga nada
+ * (o herdado fica).
+ */
+async function ligarCitados(supabase: any, userId: string, passos: any[], ficam: PassoMinha[], textos: Map<any, string>, en: boolean): Promise<{ nome: string; produto: string }[]> {
+  const vazios = passos.filter((p) => !p.id && !p.produto_catalogo_id && !p.product_scan_id)
+  if (!vazios.length) return []
+  try {
+    const { data, error } = await supabase.from('colecao_produtos')
+      .select('id, marca, nome, status, produto_id, product_scan_id').eq('user_id', userId)
+    if (error || !Array.isArray(data)) return []
+    const estante = data.filter((c: any) => (c.status ?? 'tenho') === 'tenho')
+    const ligados: { nome: string; produto: string }[] = []
+    for (const p of vazios) {
+      // Item que já está noutro passo do período (que fica ou outro que entra) não é ligado de novo.
+      const usados = new Set<string>([
+        ...ficam.map((v) => produtoDe(v)?.colecao_item_id),
+        ...passos.filter((o) => o !== p).map((o) => o.colecao_item_id),
+      ].filter((x): x is string => !!x))
+      const it = produtoCitado(textos.get(p) ?? '', estante.filter((c: any) => !usados.has(c.id))) as any
+      if (!it || it.id === p.colecao_item_id) continue
+      const aviso = await avisoDoItem(supabase, userId, it, en)
+      if (aviso.nivel === 'forte') continue
+      p.colecao_item_id = it.id
+      p.aviso_nivel = aviso.nivel
+      p.aviso_texto = aviso.texto
+      ligados.push({ nome: String(p.nome ?? ''), produto: [it.marca, it.nome].filter(Boolean).join(' ') })
+    }
+    return ligados
+  } catch (e) {
+    console.warn('ligarCitados', (e as Error)?.message)
+    return []
+  }
+}
+
 /** Esta conta grava pela `aplicar_rotina`? (chave `rotina_config.gravador`; erro = não). */
 export async function usaGravadorUnico(supabase: any, userId: string): Promise<boolean> {
   const { data, error } = await supabase.rpc('usa_gravador_unico', { p_uid: userId })
@@ -186,6 +293,8 @@ export type ResultadoGravacao = {
   semProduto: { nome: string }[]
   /** Passos NOVOS que entraram sem produto nenhum (não havia o que herdar). A confirmação avisa. */
   semProdutoNovo?: { nome: string }[]
+  /** Passos novos ligados ao produto da estante que citam (`produtoCitado`). */
+  ligadosCitados?: { nome: string; produto: string }[]
   /** A rotina ficou como estava: todo passo novo foi barrado e nada saiu (a confirmação diz que não aplicou). */
   nadaMudou?: boolean
 }
@@ -215,23 +324,27 @@ export async function gravarMudanca(
   const doOutro = per === 'am' ? antes.rotina_pm : antes.rotina_am
 
   const herdaveis = passosHerdaveis(changes.action, velhos, novos)
-  const semProdutoPedido: string[] = []
-  const doPeriodo = novos.map((s) => {
+  const textos = new Map<any, string>()
+  const doPeriodo: any[] = novos.map((s) => {
     if (s._rowId) return { id: s._rowId, periodo: per }
-    const herdados = camposHerdados(tirarHerdado(herdaveis, s, en))
-    if (!herdados.colecao_item_id && !herdados.produto_catalogo_id && !herdados.product_scan_id) {
-      semProdutoPedido.push(String(s.name ?? ''))
-    }
-    return {
+    const ingrediente = (s._raw?.ingredient ?? changes.ingredient) || null
+    const passo = {
       periodo: per,
       nome: s.name ?? null,
-      ingrediente: (s._raw?.ingredient ?? changes.ingredient) || null,
+      ingrediente,
       instrucao: s.instruction ?? null,
       dias: diasApp(s._raw ? s._raw.schedule_days : changes.schedule_days),
       origem: 'chat',
-      ...herdados,
+      ...camposHerdados(tirarHerdado(herdaveis, s, en)),
     }
+    textos.set(passo, `${s.name ?? ''} ${ingrediente ?? ''}`)
+    return passo
   })
+  // Liga o produto da estante que o passo cita, se o casamento for seguro (ganha do herdado da estante).
+  const ligados = await ligarCitados(supabase, userId, doPeriodo, novos.filter((s) => s._rowId), textos, en)
+  const semProdutoPedido = doPeriodo
+    .filter((p) => !p.id && !p.colecao_item_id && !p.produto_catalogo_id && !p.product_scan_id)
+    .map((p) => String(p.nome ?? ''))
   const lista = [
     ...doOutro.filter((s) => s._rowId).map((s) => ({ id: s._rowId, periodo: outro })),
     ...doPeriodo,
@@ -258,6 +371,7 @@ export async function gravarMudanca(
     barrados,
     semProduto: (r.sem_produto ?? []).map((b) => ({ nome: String(b.nome ?? '') })),
     semProdutoNovo: r.status === 'igual' ? [] : semProdutoPedido.filter((n) => !fora.has(n)).map((nome) => ({ nome })),
+    ligadosCitados: r.status === 'igual' ? [] : ligados.filter((l) => !fora.has(l.nome)),
   }
 }
 

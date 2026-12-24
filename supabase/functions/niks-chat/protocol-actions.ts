@@ -255,20 +255,22 @@ Mensagem da usuária: ${userMessage}`
         return
       }
       const semProdutoNovo = gravacao.semProdutoNovo ?? []
-      if (gravacao.barrados.length || gravacao.semProduto.length || semProdutoNovo.length) {
-        console.warn('MINHA_ROTINA_BARRADOS', JSON.stringify({ scope: 'apply-coach', userId, suggestionId: pendingSuggestion.id, barrados: gravacao.barrados, sem_produto: gravacao.semProduto, sem_produto_novo: semProdutoNovo }))
+      const ligados = (gravacao as { ligadosCitados?: { nome: string; produto: string }[] }).ligadosCitados ?? []
+      if (gravacao.barrados.length || gravacao.semProduto.length || semProdutoNovo.length || ligados.length) {
+        console.warn('MINHA_ROTINA_BARRADOS', JSON.stringify({ scope: 'apply-coach', userId, suggestionId: pendingSuggestion.id, barrados: gravacao.barrados, sem_produto: gravacao.semProduto, sem_produto_novo: semProdutoNovo, ligados_citados: ligados.length }))
       }
       const agora = new Date().toISOString()
       await supabase.from('coach_protocol_suggestions')
         .update({ status: 'applied', approved_at: agora, applied_at: agora }).eq('id', pendingSuggestion.id)
       // Aprovação por TEXTO: a resposta da NIKS já saiu antes de gravar. Se algum passo não
-      // entrou ou ficou sem produto, a confirmação verdadeira entra na conversa (a mesma
-      // do botão), em vez de ficar só o "apliquei".
-      if (conversationId && (gravacao.barrados.length || gravacao.semProduto.length || semProdutoNovo.length)) {
+      // entrou, ficou sem produto ou ganhou o produto citado, a confirmação verdadeira entra
+      // na conversa (a mesma do botão), em vez de ficar só o "apliquei".
+      if (conversationId && (gravacao.barrados.length || gravacao.semProduto.length || semProdutoNovo.length || ligados.length)) {
         const pc = validation.value as { period?: string }
         const texto = confirmacaoAplicada(pc.period === 'am' ? 'am' : 'pm', {
           passos_barrados: gravacao.barrados, passos_sem_produto: gravacao.semProduto,
           passos_sem_produto_novo: semProdutoNovo,
+          passos_ligados_citados: ligados,
           // `nadaMudou` só existe nas versões do _shared a partir de 14/dez; sem ele, conta como mudou.
           nada_aplicado: (gravacao as { nadaMudou?: boolean }).nadaMudou === true,
         }, en)
