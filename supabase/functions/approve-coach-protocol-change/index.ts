@@ -155,8 +155,8 @@ const tratar = async (req: Request): Promise<Response> => {
         await supabase.from('coach_protocol_suggestions').update({ status: 'approved' }).eq('id', suggestion_id)
         return json({ error: 'A rotina mudou enquanto gravava. Tente de novo.' }, 409)
       }
-      if (gravacao.barrados.length || gravacao.semProduto.length) {
-        console.warn('MINHA_ROTINA_BARRADOS', JSON.stringify({ scope: 'apply-endpoint', user_id, suggestionId: suggestion_id, barrados: gravacao.barrados, sem_produto: gravacao.semProduto }))
+      if (gravacao.barrados.length || gravacao.semProduto.length || gravacao.semProdutoNovo?.length) {
+        console.warn('MINHA_ROTINA_BARRADOS', JSON.stringify({ scope: 'apply-endpoint', user_id, suggestionId: suggestion_id, barrados: gravacao.barrados, sem_produto: gravacao.semProduto, sem_produto_novo: gravacao.semProdutoNovo ?? [] }))
       }
       const agora = new Date().toISOString()
       await supabase.from('coach_protocol_suggestions')
@@ -165,6 +165,7 @@ const tratar = async (req: Request): Promise<Response> => {
         success: true, action: 'applied', rotina: 'minha_rotina',
         passos_pedidos: gravacao.pedidos, passos_gravados: gravacao.gravados,
         passos_barrados: gravacao.barrados, passos_sem_produto: gravacao.semProduto,
+        passos_sem_produto_novo: gravacao.semProdutoNovo ?? [],
         nada_aplicado: gravacao.nadaMudou === true,
       }, 200)
     }

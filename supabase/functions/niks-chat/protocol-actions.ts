@@ -2,6 +2,7 @@ import { temMinhaRotina, lerMinhaRotina, lerRevisao, gravarMudanca, gravarMudanc
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { validateProposal, applyProposal, logRefusal, semCamposInternos } from '../_shared/protocol-write.ts'
 import { registrarChatOpenAI } from '../_shared/ia-custos.ts'
+import { confirmacaoAplicada } from '../_shared/confirmacao-rotina.ts'
 
 const OPENAI_API_KEY = Deno.env.get('OPENAI_API_KEY')!
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions'
@@ -118,6 +119,8 @@ export async function checkApprovalIntent(
     proposed_changes: unknown
     created_at: string
   },
+  conversationId: string | null = null,
+  en = false,
 ): Promise<void> {
   try {
     const prompt = `A usuária acabou de responder a uma proposta de alteração no protocolo de skincare dela.
@@ -251,12 +254,29 @@ Mensagem da usuária: ${userMessage}`
         await supabase.from('coach_protocol_suggestions').update({ status: 'approved' }).eq('id', pendingSuggestion.id)
         return
       }
-      if (gravacao.barrados.length || gravacao.semProduto.length) {
-        console.warn('MINHA_ROTINA_BARRADOS', JSON.stringify({ scope: 'apply-coach', userId, suggestionId: pendingSuggestion.id, barrados: gravacao.barrados, sem_produto: gravacao.semProduto }))
+      const semProdutoNovo = gravacao.semProdutoNovo ?? []
+      if (gravacao.barrados.length || gravacao.semProduto.length || semProdutoNovo.length) {
+        console.warn('MINHA_ROTINA_BARRADOS', JSON.stringify({ scope: 'apply-coach', userId, suggestionId: pendingSuggestion.id, barrados: gravacao.barrados, sem_produto: gravacao.semProduto, sem_produto_novo: semProdutoNovo }))
       }
       const agora = new Date().toISOString()
       await supabase.from('coach_protocol_suggestions')
         .update({ status: 'applied', approved_at: agora, applied_at: agora }).eq('id', pendingSuggestion.id)
+      // Aprovação por TEXTO: a resposta da NIKS já saiu antes de gravar. Se algum passo não
+      // entrou ou ficou sem produto, a confirmação verdadeira entra na conversa (a mesma
+      // do botão), em vez de ficar só o "apliquei".
+      if (conversationId && (gravacao.barrados.length || gravacao.semProduto.length || semProdutoNovo.length)) {
+        const pc = validation.value as { period?: string }
+        const texto = confirmacaoAplicada(pc.period === 'am' ? 'am' : 'pm', {
+          passos_barrados: gravacao.barrados, passos_sem_produto: gravacao.semProduto,
+          passos_sem_produto_novo: semProdutoNovo,
+          // `nadaMudou` só existe nas versões do _shared a partir de 14/dez; sem ele, conta como mudou.
+          nada_aplicado: (gravacao as { nadaMudou?: boolean }).nadaMudou === true,
+        }, en)
+        const { error: msgErr } = await supabase.from('coach_messages').insert({
+          conversation_id: conversationId, user_id: userId, role: 'assistant', content: texto,
+        })
+        if (msgErr) console.error('CONFIRMACAO_TEXTO_FALHOU', JSON.stringify({ userId, suggestionId: pendingSuggestion.id, error: msgErr.message }))
+      }
       return
     }
 

@@ -368,7 +368,7 @@ Deno.serve(async (req) => {
       const ps = context.pendingSuggestion as Record<string, unknown> | null
       const fresca = !!ps?.created_at && Date.now() - Date.parse(String(ps.created_at)) < 30 * 60 * 1000
       if (ps && fresca && supportsProtocolCard !== true) {
-        await checkApprovalIntent(supabase, userId, message, context.pendingSuggestion)
+        await checkApprovalIntent(supabase, userId, message, context.pendingSuggestion, conversationId, en)
       }
       void capturedBlocks
     })())

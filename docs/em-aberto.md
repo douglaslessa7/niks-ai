@@ -64,6 +64,8 @@ Atualizado em 09/dez/2026. Resolveu? Tire daqui e registre em `decisoes.md`.
 
 ## Planejado
 
+- **Chat que tira produto dos passos (conserto no ar em 24/dez/2026, approve v42 e chat v85).** Medir de novo em 26/dez: `MINHA_ROTINA_BARRADOS` (campo `sem_produto_novo`) e as gravações do chat em `rotina_versoes` que deixam passo sem produto. Próximo conserto em preparo, sem publicar: quando o chat acrescenta um passo citando um produto que ela tem na estante, ligar esse produto sozinho (só com marca e nome batendo; na dúvida não liga e avisa). Fora do conserto: o chat responde "toque em Aprovar no cartão" também para o app sem cartão.
+- **`analise-rapida` (scan do onboarding): contraluz conta como "escura".** Ajuste do texto da IA preparado em 24/dez/2026, não publicado; o teste com 30 fotos espera a decisão do Felipe sobre como rodar (o modelo é da OpenAI, sem chave local). Na `analise-rapida` não há Skin Score.
 - **Para a 1.73 (pedido do Felipe em 21/dez/2026):**
   1. Travar o botão "Apagar conta" enquanto a chamada roda (`app/(app)/(abas)/perfil.tsx`). Em 19 a 21/dez, várias contas chamaram a `delete-account` 2 ou 3 vezes seguidas; a 1ª apagava e as outras davam 500, e o app mostrava "Sua conta NÃO foi apagada" e seguia logado numa conta apagada (o servidor já responde 200 desde a v26).
   2. Conferir a conta no "Completar perfil": se gravar atualiza 0 linhas ("conta sem linha em users"), ver se a conta ainda existe; se não existir, sair dela em vez de pedir as respostas de novo.

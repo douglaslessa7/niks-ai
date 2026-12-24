@@ -35,7 +35,7 @@ export async function temMinhaRotina(supabase: any, userId: string): Promise<boo
 export async function lerMinhaRotina(supabase: any, userId: string): Promise<{ rotina_am: PassoMinha[]; rotina_pm: PassoMinha[] }> {
   const { data, error } = await supabase
     .from('minha_rotina_passos')
-    .select('id, periodo, ordem, nome, ingrediente, instrucao, dias, colecao_item_id, aviso_nivel, aviso_texto, produto_estante:colecao_produtos(nome, marca, status)')
+    .select('id, periodo, ordem, nome, ingrediente, instrucao, dias, colecao_item_id, produto_catalogo_id, product_scan_id, aviso_nivel, aviso_texto, produto_estante:colecao_produtos(nome, marca, status)')
     .eq('user_id', userId)
     .order('ordem', { ascending: true })
   if (error) throw error
@@ -56,8 +56,12 @@ export async function lerMinhaRotina(supabase: any, userId: string): Promise<{ r
       instruction: r.instrucao ?? '',
       produto: prod,
       dias,
-      // Para a troca do período inteiro manter o produto de um passo equivalente.
+      // Para o passo que entra no lugar (troca de um passo ou do período) manter o produto
+      // de um passo equivalente que sai — da estante, do catálogo ou escaneado.
       _colecao: r.colecao_item_id ?? null,
+      _produto: refProduto(r),
+      _marca: r.produto_estante?.marca ?? null,
+      _produtoNome: r.produto_estante?.nome ?? null,
       _aviso: { nivel: r.aviso_nivel ?? 'nenhum', texto: r.aviso_texto ?? null },
     }
   })
@@ -89,6 +93,75 @@ function equivalente(novo: any, velho: PassoMinha, en = false): boolean {
   return true // limpeza/hidratante/protetor sem ativo: mesma categoria basta
 }
 
+// ── Herança do produto (24/dez/2026) ─────────────────────────────────────────
+// Antes, só a troca do período inteiro herdava, e só produto da estante: na troca de UM
+// passo o novo nascia sem produto, e o da usuária sumia sem aviso. Agora, na troca de um
+// passo (replace) e na do período (replace_period), o passo que ENTRA herda o produto
+// (e o aviso) de um passo que SAI do mesmo período e é equivalente. Não herda: passo
+// novo (add), remoção, passo que fica, tipo diferente, ou quando o chat cita outra marca
+// no passo novo. A trava do banco (gatilho) continua valendo para o produto herdado.
+
+type RefProduto = { colecao_item_id: string | null; produto_catalogo_id: string | null; product_scan_id: string | null }
+
+function refProduto(r: any): RefProduto | null {
+  const ref = {
+    colecao_item_id: r?.colecao_item_id ?? null,
+    produto_catalogo_id: r?.produto_catalogo_id ?? null,
+    product_scan_id: r?.product_scan_id ?? null,
+  }
+  return ref.colecao_item_id || ref.produto_catalogo_id || ref.product_scan_id ? ref : null
+}
+
+// Produto do passo antigo; `_colecao` sozinho vale (passo montado antes de `_produto` existir).
+function produtoDe(v: PassoMinha): RefProduto | null {
+  return (v._produto as RefProduto | null | undefined) ?? (v._colecao ? refProduto({ colecao_item_id: v._colecao }) : null)
+}
+
+// O chat cita OUTRO produto no passo novo? As marcas vêm entre parênteses
+// ("Gel de limpeza Effaclar (La Roche-Posay)"). É o mesmo produto quando a marca do antigo
+// aparece em qualquer lugar do texto novo, ou quando o que está entre parênteses é a marca
+// ou o nome do produto antigo (comparando sem acento, espaço nem pontuação: "Dr. Althea" =
+// "Dr.Althea"). Sem marca no antigo, ou sem parênteses no novo, não dá para dizer que é
+// outro → herda. Na dúvida (parêntese com outra coisa), não herda: o passo entra sem
+// produto e a confirmação avisa — nunca liga o produto errado.
+const compacto = (x: unknown) => normNome(x).replace(/[^a-z0-9]/g, '')
+function citaOutraMarca(novo: any, velho: PassoMinha): boolean {
+  const marca = compacto(velho._marca)
+  if (!marca) return false
+  const nomeVelho = compacto(velho._produtoNome)
+  const texto = `${novo.name ?? ''} ${novo._raw?.ingredient ?? novo.ingredient ?? ''}`
+  if (compacto(texto).includes(marca)) return false
+  const citadas = [...texto.matchAll(/\(([^)]+)\)/g)].map((m) => compacto(m[1])).filter((c) => c.length >= 3 && !/^\d/.test(c))
+  if (!citadas.length) return false
+  const mesmo = (c: string) => c.includes(marca) || marca.includes(c) || (!!nomeVelho && (nomeVelho.includes(c) || c.includes(nomeVelho)))
+  return !citadas.some(mesmo)
+}
+
+/** Passos que podem passar o produto adiante: os que SAEM do período, com produto, numa troca. */
+function passosHerdaveis(action: string | undefined, velhos: PassoMinha[], novos: any[]): PassoMinha[] {
+  if (action !== 'replace' && action !== 'replace_period') return []
+  const ficam = new Set(novos.map((s) => s._rowId).filter(Boolean))
+  return velhos.filter((v) => !(v._rowId && ficam.has(v._rowId)) && produtoDe(v))
+}
+
+/** Tira de `herdaveis` o passo de onde `novo` herda o produto (ou null). */
+function tirarHerdado(herdaveis: PassoMinha[], novo: any, en: boolean): PassoMinha | null {
+  const k = herdaveis.findIndex((v) => equivalente(novo, v, en) && !citaOutraMarca(novo, v))
+  return k >= 0 ? herdaveis.splice(k, 1)[0] : null
+}
+
+function camposHerdados(herda: PassoMinha | null) {
+  const ref = herda ? produtoDe(herda) : null
+  const aviso = herda?._aviso as { nivel: string; texto: string | null } | undefined
+  return {
+    colecao_item_id: ref?.colecao_item_id ?? null,
+    produto_catalogo_id: ref?.produto_catalogo_id ?? null,
+    product_scan_id: ref?.product_scan_id ?? null,
+    aviso_nivel: ref && aviso ? aviso.nivel : 'nenhum',
+    aviso_texto: ref && aviso ? aviso.texto : null,
+  }
+}
+
 /** Esta conta grava pela `aplicar_rotina`? (chave `rotina_config.gravador`; erro = não). */
 export async function usaGravadorUnico(supabase: any, userId: string): Promise<boolean> {
   const { data, error } = await supabase.rpc('usa_gravador_unico', { p_uid: userId })
@@ -111,6 +184,8 @@ export type ResultadoGravacao = {
   barrados: { nome: string }[]
   /** Entraram, mas sem o produto (o gatilho tirou o produto contraindicado). */
   semProduto: { nome: string }[]
+  /** Passos NOVOS que entraram sem produto nenhum (não havia o que herdar). A confirmação avisa. */
+  semProdutoNovo?: { nome: string }[]
   /** A rotina ficou como estava: todo passo novo foi barrado e nada saiu (a confirmação diz que não aplicou). */
   nadaMudou?: boolean
 }
@@ -118,9 +193,9 @@ export type ResultadoGravacao = {
 /**
  * Grava na Minha rotina o resultado de `applyProposal` sobre `lerMinhaRotina`, só no
  * período da mudança, numa transação só (`aplicar_rotina`, origem 'chat'): o que saiu sai,
- * o que entrou é criado (origem 'chat'), o resto fica com o mesmo id. Passo criado vem sem
- * produto — exceto na troca do período inteiro, em que herda o produto (e o aviso) de um
- * passo antigo equivalente.
+ * o que entrou é criado (origem 'chat'), o resto fica com o mesmo id. Na troca (de um passo
+ * ou do período), o passo criado herda o produto (e o aviso) de um passo equivalente que
+ * sai; os que entram sem produto voltam em `semProdutoNovo`, para a confirmação avisar.
  *
  * `revisao` (de `lerRevisao`, lida antes de `antes`): se a rotina mudou desde então, nada é
  * gravado e volta `status: 'conflito'` (quem chama relê e tenta de novo).
@@ -139,12 +214,14 @@ export async function gravarMudanca(
   const novos = per === 'am' ? depois.rotina_am : depois.rotina_pm
   const doOutro = per === 'am' ? antes.rotina_pm : antes.rotina_am
 
-  const herdaveis = changes.action === 'replace_period' ? [...velhos] : []
+  const herdaveis = passosHerdaveis(changes.action, velhos, novos)
+  const semProdutoPedido: string[] = []
   const doPeriodo = novos.map((s) => {
     if (s._rowId) return { id: s._rowId, periodo: per }
-    const k = herdaveis.findIndex((v) => v._colecao && equivalente(s, v, en))
-    const herda = k >= 0 ? herdaveis.splice(k, 1)[0] : null
-    const aviso = herda?._aviso as { nivel: string; texto: string | null } | undefined
+    const herdados = camposHerdados(tirarHerdado(herdaveis, s, en))
+    if (!herdados.colecao_item_id && !herdados.produto_catalogo_id && !herdados.product_scan_id) {
+      semProdutoPedido.push(String(s.name ?? ''))
+    }
     return {
       periodo: per,
       nome: s.name ?? null,
@@ -152,9 +229,7 @@ export async function gravarMudanca(
       instrucao: s.instruction ?? null,
       dias: diasApp(s._raw ? s._raw.schedule_days : changes.schedule_days),
       origem: 'chat',
-      colecao_item_id: herda?._colecao ?? null,
-      aviso_nivel: herda && aviso ? aviso.nivel : 'nenhum',
-      aviso_texto: herda && aviso ? aviso.texto : null,
+      ...herdados,
     }
   })
   const lista = [
@@ -182,6 +257,7 @@ export async function gravarMudanca(
     gravados: pedidos.filter((p) => !fora.has(p.nome)),
     barrados,
     semProduto: (r.sem_produto ?? []).map((b) => ({ nome: String(b.nome ?? '') })),
+    semProdutoNovo: r.status === 'igual' ? [] : semProdutoPedido.filter((n) => !fora.has(n)).map((nome) => ({ nome })),
   }
 }
 
@@ -189,8 +265,8 @@ export async function gravarMudanca(
  * CAMINHO DE ANTES (conta fora da chave `rotina_config.gravador`): grava direto, sem transação.
  * Grava na Minha rotina o resultado de `applyProposal` sobre `lerMinhaRotina`, só no
  * período da mudança: apaga o que saiu, cria o que entrou (origem 'chat') e renumera.
- * Passo criado vem sem produto — exceto na troca do período inteiro, em que herda o
- * produto (e o aviso) de um passo antigo equivalente.
+ * Na troca (de um passo ou do período), o passo criado herda o produto (e o aviso) de um
+ * passo equivalente que sai.
  */
 export async function gravarMudancaDireta(
   supabase: any, userId: string,
@@ -211,16 +287,13 @@ export async function gravarMudancaDireta(
   }
 
   const agora = new Date().toISOString()
-  const herdaveis = changes.action === 'replace_period' ? [...velhos] : []
+  const herdaveis = passosHerdaveis(changes.action, velhos, novos)
   for (let i = 0; i < novos.length; i++) {
     const s = novos[i]
     if (s._rowId) {
       const { error } = await supabase.from('minha_rotina_passos').update({ ordem: i + 1, updated_at: agora }).eq('id', s._rowId).eq('user_id', userId)
       if (error) throw error
     } else {
-      const k = herdaveis.findIndex((v) => v._colecao && equivalente(s, v, en))
-      const herda = k >= 0 ? herdaveis.splice(k, 1)[0] : null
-      const aviso = herda?._aviso as { nivel: string; texto: string | null } | undefined
       const { error } = await supabase.from('minha_rotina_passos').insert({
         user_id: userId, periodo: per, ordem: i + 1,
         nome: s.name ?? null,
@@ -228,9 +301,7 @@ export async function gravarMudancaDireta(
         instrucao: s.instruction ?? null,
         dias: diasApp(s._raw ? s._raw.schedule_days : changes.schedule_days),
         origem: 'chat',
-        colecao_item_id: herda?._colecao ?? null,
-        aviso_nivel: herda && aviso ? aviso.nivel : 'nenhum',
-        aviso_texto: herda && aviso ? aviso.texto : null,
+        ...camposHerdados(tirarHerdado(herdaveis, s, en)),
       })
       if (error) throw error
     }
